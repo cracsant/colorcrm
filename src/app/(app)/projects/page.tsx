@@ -1,0 +1,246 @@
+import Link from "next/link";
+import { FolderKanban } from "lucide-react";
+import { PageHeader } from "@/components/page-header";
+import { Button } from "@/components/ui/button";
+import { Input, Select } from "@/components/ui/input";
+import { Table, Td, Th, Tr } from "@/components/ui/table";
+import { Money } from "@/components/money";
+import { DueDate } from "@/components/due-date";
+import { PROJECT_STATUS_LABEL, StatusBadge } from "@/components/status-badge";
+import { EmptyState } from "@/components/empty-state";
+import { ProjectDialog } from "@/components/forms/project-dialog";
+import { getClientsBasic } from "@/lib/queries/clients";
+import { listProjects } from "@/lib/queries/projects";
+import { PROJECT_STATUSES } from "@/lib/constants";
+import { CURRENCIES } from "@/lib/money";
+import { buildQuery } from "@/lib/url";
+import { cn } from "@/lib/utils";
+
+const KANBAN_STATUSES = [
+  "LEAD",
+  "QUOTED",
+  "APPROVED",
+  "IN_PROGRESS",
+  "REVIEW",
+  "REVISIONS",
+  "DELIVERED",
+  "PAID",
+  "CLOSED",
+];
+
+export default async function ProjectsPage({
+  searchParams,
+}: {
+  searchParams: Promise<Record<string, string | string[] | undefined>>;
+}) {
+  const params = await searchParams;
+  const q = typeof params.q === "string" ? params.q : undefined;
+  const status = typeof params.status === "string" ? params.status : undefined;
+  const clientId = typeof params.clientId === "string" ? params.clientId : undefined;
+  const currency = typeof params.currency === "string" ? params.currency : undefined;
+  const onlyDebt = params.onlyDebt === "1";
+  const view = params.view === "kanban" ? "kanban" : "table";
+  const newOpen = params.new === "1";
+
+  const rows = listProjects({ q, status, clientId, currency, onlyDebt });
+  const clients = getClientsBasic();
+
+  const currentParams = {
+    q,
+    status,
+    clientId,
+    currency,
+    onlyDebt: onlyDebt ? "1" : undefined,
+  };
+
+  return (
+    <div>
+      <PageHeader
+        title="Проекты"
+        description={`${rows.length} в выборке`}
+        actions={
+          <ProjectDialog
+            key={newOpen ? "new" : "closed"}
+            clients={clients}
+            defaultOpen={newOpen}
+            triggerLabel="+ Проект"
+          />
+        }
+      />
+
+      <form method="get" className="mb-4 flex flex-wrap items-end gap-2">
+        <input type="hidden" name="view" value={view} />
+        <Input
+          name="q"
+          defaultValue={q ?? ""}
+          placeholder="Поиск по проекту или клиенту"
+          className="w-64"
+        />
+        <Select name="status" defaultValue={status ?? ""} className="w-40">
+          <option value="">Все статусы</option>
+          {PROJECT_STATUSES.map((item) => (
+            <option key={item} value={item}>
+              {PROJECT_STATUS_LABEL[item]}
+            </option>
+          ))}
+        </Select>
+        <Select name="clientId" defaultValue={clientId ?? ""} className="w-44">
+          <option value="">Все клиенты</option>
+          {clients.map((client) => (
+            <option key={client.id} value={client.id}>
+              {client.name}
+            </option>
+          ))}
+        </Select>
+        <Select name="currency" defaultValue={currency ?? ""} className="w-28">
+          <option value="">Валюта</option>
+          {CURRENCIES.map((item) => (
+            <option key={item} value={item}>
+              {item}
+            </option>
+          ))}
+        </Select>
+        <label className="flex h-9 items-center gap-2 text-sm text-muted">
+          <input
+            type="checkbox"
+            name="onlyDebt"
+            value="1"
+            defaultChecked={onlyDebt}
+            className="h-4 w-4 accent-[var(--color-accent)]"
+          />
+          с долгом
+        </label>
+        <Button type="submit" variant="secondary" size="sm">
+          Фильтр
+        </Button>
+        <Link href="/projects" className="text-sm text-muted hover:text-text">
+          Сбросить
+        </Link>
+      </form>
+
+      <div className="mb-3 flex w-fit gap-1 rounded-md border border-border p-1">
+        <Link
+          href={`/projects${buildQuery(currentParams, { view: "table" })}`}
+          className={cn(
+            "rounded px-3 py-1 text-xs",
+            view === "table" ? "bg-surface-2 text-text" : "text-muted hover:text-text",
+          )}
+        >
+          Таблица
+        </Link>
+        <Link
+          href={`/projects${buildQuery(currentParams, { view: "kanban" })}`}
+          className={cn(
+            "rounded px-3 py-1 text-xs",
+            view === "kanban" ? "bg-surface-2 text-text" : "text-muted hover:text-text",
+          )}
+        >
+          Канбан
+        </Link>
+      </div>
+
+      {rows.length === 0 ? (
+        <EmptyState
+          icon={FolderKanban}
+          title="Проектов не найдено"
+          description="Измени фильтры или добавь новый проект."
+          action={<ProjectDialog clients={clients} triggerLabel="Добавить проект" />}
+        />
+      ) : view === "table" ? (
+        <Table>
+          <thead>
+            <tr>
+              <Th>Проект</Th>
+              <Th>Клиент</Th>
+              <Th>Статус</Th>
+              <Th>Дедлайн</Th>
+              <Th className="text-right">Сумма</Th>
+              <Th className="text-right">Оплачено</Th>
+              <Th className="text-right">Долг</Th>
+            </tr>
+          </thead>
+          <tbody>
+            {rows.map((row) => (
+              <Tr key={row.project.id}>
+                <Td>
+                  <Link
+                    href={`/projects/${row.project.id}`}
+                    className="font-medium hover:text-accent"
+                  >
+                    {row.project.title}
+                  </Link>
+                </Td>
+                <Td className="text-muted">{row.client?.name ?? "—"}</Td>
+                <Td>
+                  <StatusBadge status={row.project.status} />
+                </Td>
+                <Td>
+                  <DueDate iso={row.project.deadline} />
+                </Td>
+                <Td className="text-right">
+                  <Money minor={row.contractMinor} currency={row.project.currency} />
+                </Td>
+                <Td className="text-right">
+                  <Money minor={row.paidMinor} currency={row.project.currency} />
+                </Td>
+                <Td className="text-right">
+                  {row.debtMinor > 0 ? (
+                    <Money
+                      minor={row.debtMinor}
+                      currency={row.project.currency}
+                      className="font-medium text-danger"
+                    />
+                  ) : (
+                    <span className="text-muted">—</span>
+                  )}
+                </Td>
+              </Tr>
+            ))}
+          </tbody>
+        </Table>
+      ) : (
+        <div className="flex gap-3 overflow-x-auto pb-2">
+          {KANBAN_STATUSES.map((statusKey) => {
+            const items = rows.filter((row) => row.project.status === statusKey);
+            return (
+              <div
+                key={statusKey}
+                className="w-64 shrink-0 rounded-lg border border-border bg-surface"
+              >
+                <div className="flex items-center justify-between border-b border-border px-3 py-2">
+                  <span className="text-xs font-medium text-muted">
+                    {PROJECT_STATUS_LABEL[statusKey]}
+                  </span>
+                  <span className="text-xs text-muted">{items.length}</span>
+                </div>
+                <div className="space-y-2 p-2">
+                  {items.map((row) => (
+                    <Link
+                      key={row.project.id}
+                      href={`/projects/${row.project.id}`}
+                      className="block rounded-md border border-border bg-bg px-3 py-2 hover:border-accent/40"
+                    >
+                      <p className="text-sm font-medium">{row.project.title}</p>
+                      <p className="mt-0.5 text-xs text-muted">{row.client?.name ?? "—"}</p>
+                      <div className="mt-2 flex items-center justify-between gap-2">
+                        <Money
+                          minor={row.contractMinor}
+                          currency={row.project.currency}
+                          className="text-xs"
+                        />
+                        <DueDate iso={row.project.deadline} />
+                      </div>
+                    </Link>
+                  ))}
+                  {items.length === 0 ? (
+                    <p className="px-1 py-2 text-xs text-muted">Пусто</p>
+                  ) : null}
+                </div>
+              </div>
+            );
+          })}
+        </div>
+      )}
+    </div>
+  );
+}

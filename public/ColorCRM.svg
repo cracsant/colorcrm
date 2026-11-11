@@ -1,0 +1,51 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 1024 1024">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1024" y2="1024" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#181D25"/>
+      <stop offset="1" stop-color="#090B0F"/>
+    </linearGradient>
+    <radialGradient id="glow" cx="300" cy="230" r="640" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#FFFFFF" stop-opacity="0.10"/>
+      <stop offset="1" stop-color="#FFFFFF" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="warm" x1="170" y1="150" x2="640" y2="740" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#FFC24B"/>
+      <stop offset="0.55" stop-color="#FF8A3D"/>
+      <stop offset="1" stop-color="#FF5E3A"/>
+    </linearGradient>
+    <linearGradient id="cool" x1="400" y1="340" x2="880" y2="900" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#35D6C2"/>
+      <stop offset="0.55" stop-color="#3FA9F5"/>
+      <stop offset="1" stop-color="#4F8CFF"/>
+    </linearGradient>
+    <clipPath id="warmClip">
+      <polygon points="-300,-300 1324,-300 -300,1324"/>
+    </clipPath>
+    <clipPath id="coolClip">
+      <polygon points="1324,1324 1324,-300 -300,1324"/>
+    </clipPath>
+    <mask id="ringMask">
+      <circle cx="512" cy="512" r="265" fill="none" stroke="#FFFFFF" stroke-width="150"/>
+    </mask>
+  </defs>
+
+  <rect width="1024" height="1024" rx="232" fill="url(#bg)"/>
+  <rect width="1024" height="1024" rx="232" fill="url(#glow)"/>
+
+  <g clip-path="url(#warmClip)">
+    <circle cx="512" cy="512" r="265" fill="none" stroke="url(#warm)" stroke-width="150"/>
+  </g>
+  <g clip-path="url(#coolClip)">
+    <circle cx="512" cy="512" r="265" fill="none" stroke="url(#cool)" stroke-width="150"/>
+  </g>
+
+  <g mask="url(#ringMask)">
+    <line x1="-300" y1="1324" x2="1324" y2="-300" stroke="#090B0F" stroke-width="12"/>
+  </g>
+
+  <circle cx="512" cy="512" r="340" fill="none" stroke="#FFFFFF" stroke-opacity="0.07" stroke-width="4"/>
+  <circle cx="512" cy="512" r="190" fill="none" stroke="#FFFFFF" stroke-opacity="0.09" stroke-width="6"/>
+  <rect x="3" y="3" width="1018" height="1018" rx="229" fill="none" stroke="#FFFFFF" stroke-opacity="0.08" stroke-width="6"/>
+
+  <path d="M512 474 L550 512 L512 550 L474 512 Z" fill="#E6E8EB" fill-opacity="0.92"/>
+</svg>

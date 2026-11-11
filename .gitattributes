@@ -1,0 +1,11 @@
+* text=auto
+
+# Windows-скрипты должны оставаться с CRLF, иначе cmd.exe ломается
+*.bat text eol=crlf
+*.cmd text eol=crlf
+
+# Бинарные файлы — без нормализации
+*.exe binary
+*.ico binary
+*.png binary
+*.db binary

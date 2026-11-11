@@ -1,0 +1,40 @@
+# Зависимости
+node_modules/
+.pnp
+.pnp.js
+
+# Сборка
+.next/
+out/
+dist/
+build/
+*.tsbuildinfo
+
+# База данных (данные живут в Documents\ColorCRM)
+*.db
+*.db-shm
+*.db-wal
+data/
+.tmp-data/
+
+# Состояние локального лаунчера
+.crm-server.json
+crm-server.log
+
+# Переменные окружения
+.env
+.env.*
+!.env.example
+
+# Логи и кэш
+*.log
+npm-debug.log*
+.cache/
+coverage/
+
+# ОС и редакторы
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/*
+!.vscode/extensions.json

@@ -21,7 +21,7 @@ git commit -am "что сделано"
 git switch main
 git merge dev
 npm run package:portable    # собрать dist\ColorCRM
-git tag v1.1.0
+git tag v2.1.0
 git switch dev
 ```
 

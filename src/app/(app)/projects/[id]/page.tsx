@@ -12,6 +12,7 @@ import { QuoteItemDialog } from "@/components/forms/quote-item-dialog";
 import { PaymentDialog } from "@/components/forms/payment-dialog";
 import { TimeEntryDialog } from "@/components/forms/time-entry-dialog";
 import { RevisionDialog } from "@/components/forms/revision-dialog";
+import { PaymentStateBadge } from "@/components/payment-state-badge";
 import { ConfirmButton } from "@/components/confirm-button";
 import { getProjectDetail } from "@/lib/queries/projects";
 import { deleteProject } from "@/lib/actions/projects";
@@ -46,6 +47,7 @@ export default async function ProjectDetailPage({ params }: { params: Promise<{ 
     paidMinor,
     debtMinor,
     taxMinor,
+    paymentState,
     planDays,
     factDays,
   } = detail;
@@ -112,7 +114,9 @@ export default async function ProjectDetailPage({ params }: { params: Promise<{ 
 
       <Card>
         <CardHeader className="flex flex-wrap items-center justify-between gap-2">
-          <CardTitle>Деньги</CardTitle>
+          <CardTitle className="flex items-center gap-2">
+            Деньги <PaymentStateBadge state={paymentState} />
+          </CardTitle>
           <div className="flex gap-2">
             <QuoteItemDialog projectId={project.id} />
             <PaymentDialog projects={projectOptions} projectId={project.id} />

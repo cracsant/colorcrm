@@ -76,7 +76,7 @@ npm run verify        # typecheck + lint + test + build
 
 ## Git-хуки
 
-Не обязательны в v1. Если понадобится:
+Не обязательны. Если понадобится:
 
 - `pre-commit`: Prettier + ESLint по изменённым файлам.
 - `pre-push`: `npm run verify`.
@@ -98,7 +98,7 @@ npm run verify        # typecheck + lint + test + build
 - [ ] нет ошибок в консоли браузера и сервера
 - [ ] выполнены пункты Definition of Done из `TASKS.md`
 
-## Чек-лист перед релизом v1
+## Чек-лист перед релизом
 
 - [ ] все milestone M0–M6 закрыты
 - [ ] `npm run verify` зелёный

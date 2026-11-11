@@ -16,7 +16,8 @@ export type DashboardData = {
 };
 
 export function getDashboard(): DashboardData {
-  const summaries = getProjectSummaries().filter((row) => row.project.archivedAt == null);
+  const all = getProjectSummaries();
+  const summaries = all.filter((row) => row.project.archivedAt == null);
 
   const burning = summaries
     .filter(
@@ -41,7 +42,7 @@ export function getDashboard(): DashboardData {
 
   const debtsByCurrency: Record<string, DebtTotal> = {};
 
-  for (const summary of getProjectSummaries()) {
+  for (const summary of all) {
     if (summary.debtMinor <= 0) continue;
     if (!isBillable(summary.project.status, summary.project.archivedAt)) continue;
     const currency = summary.project.currency;

@@ -1,6 +1,6 @@
 {
   "name": "colorcrm",
-  "version": "3.0.0",
+  "version": "3.0.1",
   "private": true,
   "engines": {
     "node": ">=22"
@@ -15,6 +15,7 @@
     "format:check": "prettier --check \"src/**/*.{ts,tsx}\"",
     "test": "vitest run",
     "test:watch": "vitest",
+    "audit:exports": "node scripts/audit-exports.mjs",
     "db:generate": "drizzle-kit generate",
     "db:migrate": "tsx scripts/migrate.ts",
     "db:studio": "drizzle-kit studio",

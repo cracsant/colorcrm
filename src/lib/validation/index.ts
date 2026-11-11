@@ -53,10 +53,6 @@ export const projectUnitsSchema = z.object({
   unitsDone: z.coerce.number().int().nonnegative("Количество не может быть отрицательным"),
 });
 
-export const projectIdSchema = z.object({
-  id: z.string().min(1, "Проект не найден"),
-});
-
 export const extraSchema = z.object({
   id: optionalString,
   projectId: z.string().min(1, "Проект не найден"),

@@ -53,6 +53,7 @@ npm run db:studio    # Drizzle Studio
 npm run test         # Vitest
 npm run backup       # ручной бэкап базы
 npm run package:portable  # собрать dist\ColorCRM и ярлык на рабочем столе
+npm run audit:exports     # найти неиспользуемые экспорты
 ```
 
 ## Структура

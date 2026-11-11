@@ -3,6 +3,16 @@ import { db } from "../src/lib/db";
 import { runMigrations } from "../src/lib/db/migrate";
 import { payments, projectExtras, projects, revisions, timeEntries } from "../src/lib/db/schema";
 
+// Демо-данные пишутся только в явно указанную папку, чтобы случайно
+// не засеять рабочую базу в Documents\ColorCRM.
+if (!process.env.CRM_DATA_DIR && !process.env.CRM_DB_PATH) {
+  console.error(
+    "Укажите CRM_DATA_DIR (или CRM_DB_PATH) — скрипт не должен трогать рабочую базу.\n" +
+      "Пример: CRM_DATA_DIR=.tmp-data npx tsx scripts/seed.ts",
+  );
+  process.exit(1);
+}
+
 runMigrations();
 
 const existingProjects = db.select().from(projects).all();

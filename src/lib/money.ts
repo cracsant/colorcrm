@@ -1,12 +1,5 @@
 export const CURRENCIES = ["RUB", "USD", "EUR"] as const;
 export type Currency = (typeof CURRENCIES)[number];
-export type Minor = number;
-
-export const CURRENCY_LABEL: Record<Currency, string> = {
-  RUB: "₽",
-  USD: "$",
-  EUR: "€",
-};
 
 const MONEY_RE = /^(-?)(\d+)(?:[.,](\d{1,2}))?$/;
 

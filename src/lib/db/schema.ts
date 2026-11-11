@@ -105,12 +105,7 @@ export const revisions = sqliteTable(
 );
 
 export type Project = typeof projects.$inferSelect;
-export type NewProject = typeof projects.$inferInsert;
 export type ProjectExtra = typeof projectExtras.$inferSelect;
-export type NewProjectExtra = typeof projectExtras.$inferInsert;
 export type Payment = typeof payments.$inferSelect;
-export type NewPayment = typeof payments.$inferInsert;
 export type TimeEntry = typeof timeEntries.$inferSelect;
-export type NewTimeEntry = typeof timeEntries.$inferInsert;
 export type Revision = typeof revisions.$inferSelect;
-export type NewRevision = typeof revisions.$inferInsert;

@@ -28,16 +28,6 @@ export const PROJECT_STATUS_LABEL: Record<string, string> = {
   DELIVERY: "Сдача",
 };
 
-/** Кто держит мяч: я или заказчик. */
-export const STATUS_OWNER: Record<string, "me" | "client"> = {
-  DISCUSSION: "me",
-  AWAITING_MATERIAL: "client",
-  IN_PROGRESS: "me",
-  REVIEW: "client",
-  REVISIONS: "me",
-  DELIVERY: "me",
-};
-
 /** Ждут меня — требуют действий. */
 export const AWAITING_ME_STATUSES = ["DISCUSSION", "IN_PROGRESS", "REVISIONS", "DELIVERY"] as const;
 
@@ -77,9 +67,4 @@ export const ENTITY_TYPES = ["INDIVIDUAL", "LEGAL"] as const;
 export const ENTITY_TYPE_LABEL: Record<string, string> = {
   INDIVIDUAL: "Физлицо",
   LEGAL: "Юрлицо",
-};
-
-export const TAX_RATE_PERCENT: Record<string, number> = {
-  INDIVIDUAL: 4,
-  LEGAL: 6,
 };

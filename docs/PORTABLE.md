@@ -8,7 +8,7 @@
 dist\ColorCRM\
 ├── ColorCRM.exe     # лаунчер: сервер + окно приложения
 ├── README.txt       # краткая памятка для переноса
-├── version.txt      # дата сборки и версии
+├── version.txt      # версия, дата сборки, Node, Next.js
 ├── app\             # Next.js standalone: server.js, .next, node_modules, public, drizzle
 ├── runtime\
 │   └── node.exe     # встроенный Node.js
@@ -66,6 +66,13 @@ npm run package:portable
 4. При желании — правый клик по `ColorCRM.exe` → «Отправить» → «Рабочий стол (создать ярлык)».
 
 Требования: Windows 10/11 x64, Microsoft Edge (в Windows 11 предустановлен). Node.js не нужен.
+
+## Иконки
+
+- `assets/icon/colorcrm.svg` — крупный вариант (64 px и выше): кольцо, шов, ромб в центре.
+- `assets/icon/colorcrm-small.svg` — оптимизированный для 16–48 px: толще кольцо, шире шов, без ромба и тонких окружностей. На маленьком размере детали крупной версии превращаются в грязь.
+- `npm run icons` пересобирает всё: `src/app/favicon.ico`, `public/ColorCRM.ico` (16–256, маленькие кадры в BMP, 256 в PNG), `public/icon-32/48/96/192.png`, `src/app/icon.png`, `apple-icon.png`.
+- Фавикон отдаётся с явными размерами в `<link rel="icon">`: Chromium иначе может взять 16-й кадр и растянуть его в панели задач.
 
 ## Если что-то не запускается
 

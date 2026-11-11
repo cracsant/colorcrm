@@ -1,6 +1,6 @@
 {
   "name": "colorcrm",
-  "version": "1.0.1",
+  "version": "1.0.2",
   "private": true,
   "engines": {
     "node": ">=22"
@@ -19,6 +19,7 @@
     "db:migrate": "tsx scripts/migrate.ts",
     "db:studio": "drizzle-kit studio",
     "backup": "tsx scripts/backup.ts",
+    "icons": "node scripts/build-icons.mjs",
     "package:portable": "node scripts/package-portable.mjs",
     "verify": "npm run typecheck && npm run lint && npm run test && npm run build"
   },

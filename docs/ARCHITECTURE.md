@@ -111,7 +111,7 @@ crm/
 ├── drizzle/                          # SQL-миграции
 ├── docs/
 ├── assets/
-│   └── icon/                         # векторный мастер иконки
+│   └── icon/                         # colorcrm.svg, colorcrm-small.svg (16–48 px)
 ├── scripts/
 │   ├── launcher/ColorCRM.cs          # C#-лаунчер портативной версии
 │   ├── dev/                          # .bat только для разработки

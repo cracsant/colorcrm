@@ -115,6 +115,7 @@ Next.js 15 · TypeScript · SQLite (better-sqlite3) · Drizzle ORM · Tailwind C
 | `npm run build` | Production-сборка |
 | `npm run start` | Запуск собранного приложения |
 | `npm run package:portable` | Собрать `dist\ColorCRM` и ярлык |
+| `npm run icons` | Пересобрать иконки и фавикон из SVG |
 | `npm run verify` | Типы + линт + тесты + сборка |
 | `npm run test` | Юнит-тесты |
 | `npm run db:generate` | Новая миграция из схемы |

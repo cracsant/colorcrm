@@ -1,0 +1,38 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 1024 1024">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1024" y2="1024" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#1A2029"/>
+      <stop offset="1" stop-color="#0A0D12"/>
+    </linearGradient>
+    <linearGradient id="warm" x1="170" y1="150" x2="640" y2="740" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#FFC24B"/>
+      <stop offset="1" stop-color="#FF6A38"/>
+    </linearGradient>
+    <linearGradient id="cool" x1="400" y1="340" x2="880" y2="900" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#35D6C2"/>
+      <stop offset="1" stop-color="#4F8CFF"/>
+    </linearGradient>
+    <clipPath id="warmClip">
+      <polygon points="-300,-300 1324,-300 -300,1324"/>
+    </clipPath>
+    <clipPath id="coolClip">
+      <polygon points="1324,1324 1324,-300 -300,1324"/>
+    </clipPath>
+    <mask id="ringMask">
+      <circle cx="512" cy="512" r="298" fill="none" stroke="#FFFFFF" stroke-width="244"/>
+    </mask>
+  </defs>
+
+  <rect width="1024" height="1024" rx="232" fill="url(#bg)"/>
+
+  <g clip-path="url(#warmClip)">
+    <circle cx="512" cy="512" r="298" fill="none" stroke="url(#warm)" stroke-width="244"/>
+  </g>
+  <g clip-path="url(#coolClip)">
+    <circle cx="512" cy="512" r="298" fill="none" stroke="url(#cool)" stroke-width="244"/>
+  </g>
+
+  <g mask="url(#ringMask)">
+    <line x1="-300" y1="1324" x2="1324" y2="-300" stroke="#0B0E13" stroke-width="40"/>
+  </g>
+</svg>

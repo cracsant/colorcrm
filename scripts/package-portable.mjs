@@ -185,6 +185,7 @@ fs.writeFileSync(
   path.join(target, "version.txt"),
   [
     "ColorCRM portable",
+    "Версия: " + JSON.parse(fs.readFileSync(path.join(root, "package.json"), "utf8")).version,
     "Собрано: " + new Date().toISOString(),
     "Node: " + process.version,
     "Next.js: " + JSON.parse(fs.readFileSync(path.join(root, "package.json"), "utf8")).dependencies.next,

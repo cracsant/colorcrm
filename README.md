@@ -47,6 +47,15 @@ npm run package:portable   # пересобирает dist\ColorCRM и ярлы�
 
 Разработческий запуск без портативной сборки — `scripts\dev\start-dev.bat`, остановка — `scripts\dev\stop-dev.bat`. Это только для разработки: использует Node из Cherry Studio и данные в `Documents\ColorCRM`.
 
+## Ветки и релизы
+
+| Ветка | Назначение |
+|---|---|
+| `dev` | Разработка, текущая работа |
+| `main` | Стабильное состояние, теги версий |
+
+Релиз — это собранная папка `dist\ColorCRM`, а не ветка: сборка ~157 МБ и воспроизводится командой `npm run package:portable`. Подробности — в [docs/RELEASES.md](docs/RELEASES.md).
+
 ## Что уже работает
 
 - **Клиенты** — CRUD, поиск, карточка с контактами, историей и долгом.
@@ -67,6 +76,7 @@ npm run package:portable   # пересобирает dist\ColorCRM и ярлы�
 | [docs/PRODUCT.md](docs/PRODUCT.md) | Зачем, для кого, что входит в v1 |
 | [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) | Стек, слои, запуск, бэкапы |
 | [docs/PORTABLE.md](docs/PORTABLE.md) | Портативная сборка, перенос, обновление |
+| [docs/RELEASES.md](docs/RELEASES.md) | Ветки `dev`/`main`, версии, сборка релиза |
 | [docs/DATA-MODEL.md](docs/DATA-MODEL.md) | Таблицы, поля, правила расчётов |
 | [docs/UI.md](docs/UI.md) | Экраны, макеты, токены, клавиши |
 | [docs/ROADMAP.md](docs/ROADMAP.md) | Этапы v1, v2, v3 |

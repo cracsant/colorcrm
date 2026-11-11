@@ -9,6 +9,8 @@ import { Input, Select, Textarea } from "@/components/ui/input";
 import { useActionForm } from "@/lib/actions/form";
 import { createProject, updateProject } from "@/lib/actions/projects";
 import {
+  BILLING_TYPES,
+  BILLING_TYPE_LABEL,
   DATE_MODES,
   DATE_MODE_LABEL,
   ENTITY_TYPES,
@@ -23,6 +25,10 @@ import { CURRENCIES } from "@/lib/money";
 
 function SectionTitle({ children }: { children: React.ReactNode }) {
   return <p className="text-xs font-medium uppercase tracking-wide text-muted">{children}</p>;
+}
+
+function amountValue(minor: number | null | undefined): string {
+  return minor == null ? "" : (minor / 100).toFixed(2);
 }
 
 export function ProjectDialog({
@@ -41,6 +47,8 @@ export function ProjectDialog({
   const [paymentMode, setPaymentMode] = useState(
     project?.paymentMode ?? (project?.paymentDueDate ? "DATE" : "UNKNOWN"),
   );
+  const [billingType, setBillingType] = useState(project?.billingType ?? "FIXED");
+  const [currency, setCurrency] = useState(project?.currency ?? "RUB");
 
   const action = project ? updateProject : createProject;
   const { onSubmit, error, fieldErrors, pending } = useActionForm(action, {
@@ -95,7 +103,7 @@ export function ProjectDialog({
                 </Select>
               </Field>
               <Field label="Статус" error={fieldErrors.status}>
-                <Select name="status" defaultValue={project?.status ?? "LEAD"}>
+                <Select name="status" defaultValue={project?.status ?? "DISCUSSION"}>
                   {PROJECT_STATUSES.map((status) => (
                     <option key={status} value={status}>
                       {PROJECT_STATUS_LABEL[status]}
@@ -104,10 +112,14 @@ export function ProjectDialog({
                 </Select>
               </Field>
               <Field label="Валюта" error={fieldErrors.currency}>
-                <Select name="currency" defaultValue={project?.currency ?? "RUB"}>
-                  {CURRENCIES.map((currency) => (
-                    <option key={currency} value={currency}>
-                      {currency}
+                <Select
+                  name="currency"
+                  value={currency}
+                  onChange={(event) => setCurrency(event.target.value)}
+                >
+                  {CURRENCIES.map((item) => (
+                    <option key={item} value={item}>
+                      {item}
                     </option>
                   ))}
                 </Select>
@@ -116,7 +128,57 @@ export function ProjectDialog({
           </div>
 
           <div className="space-y-3">
-            <SectionTitle>Деньги</SectionTitle>
+            <SectionTitle>Оплата</SectionTitle>
+            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+              <Field label="Как платит" error={fieldErrors.billingType}>
+                <Select
+                  name="billingType"
+                  value={billingType}
+                  onChange={(event) => setBillingType(event.target.value)}
+                >
+                  {BILLING_TYPES.map((type) => (
+                    <option key={type} value={type}>
+                      {BILLING_TYPE_LABEL[type]}
+                    </option>
+                  ))}
+                </Select>
+              </Field>
+
+              {billingType === "FIXED" ? (
+                <Field
+                  label={`Сумма, ${currency}`}
+                  error={fieldErrors.fixedAmount}
+                  hint="Можно заполнить позже"
+                >
+                  <Input
+                    name="fixedAmount"
+                    inputMode="decimal"
+                    placeholder="0,00"
+                    defaultValue={amountValue(project?.fixedAmountMinor)}
+                  />
+                </Field>
+              ) : (
+                <Field
+                  label={`Ставка за час, ${currency}`}
+                  error={fieldErrors.hourlyRate}
+                  hint="Заработано = ставка × часы"
+                >
+                  <Input
+                    name="hourlyRate"
+                    inputMode="decimal"
+                    placeholder="0,00"
+                    defaultValue={amountValue(project?.hourlyRateMinor)}
+                  />
+                </Field>
+              )}
+
+              {billingType === "FIXED" ? (
+                <input type="hidden" name="hourlyRate" value="" />
+              ) : (
+                <input type="hidden" name="fixedAmount" value="" />
+              )}
+            </div>
+
             <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
               <Field
                 label="Заказчик платит как"

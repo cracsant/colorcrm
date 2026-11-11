@@ -1,18 +1,22 @@
+import { BILLABLE_STATUSES } from "./constants";
+
 export type PaymentLike = {
   amountMinor: number;
   currency: string;
   fxRateToProject: number | null;
 };
 
-export type QuoteItemLike = {
-  amountMinor: number;
-};
-
 export type TimeEntryLike = {
-  days: number;
+  hours: number;
 };
 
 export type PaymentState = "PAID" | "PARTIAL" | "UNPAID";
+
+export type BillingLike = {
+  billingType: string;
+  fixedAmountMinor: number | null;
+  hourlyRateMinor: number | null;
+};
 
 const DEFAULT_TAX_RATE = 6;
 
@@ -26,8 +30,22 @@ export function taxRatePercent(entityType: string): number {
   return entityType === "INDIVIDUAL" ? 4 : DEFAULT_TAX_RATE;
 }
 
-export function contractAmountMinor(items: QuoteItemLike[]): number {
-  return items.reduce((sum, item) => sum + item.amountMinor, 0);
+/** Сумма часов по записям. */
+export function hoursTotal(entries: TimeEntryLike[]): number {
+  return entries.reduce((sum, entry) => sum + entry.hours, 0);
+}
+
+/** База проекта: фикс или ставка × часы. Доплаты добавляются отдельно. */
+export function billingBaseMinor(billing: BillingLike, hours: number): number {
+  if (billing.billingType === "HOURLY") {
+    return Math.round((billing.hourlyRateMinor ?? 0) * hours);
+  }
+  return billing.fixedAmountMinor ?? 0;
+}
+
+/** Заработано: база плюс доплаты. */
+export function earnedMinor(billing: BillingLike, hours: number, extrasMinor: number): number {
+  return billingBaseMinor(billing, hours) + extrasMinor;
 }
 
 export function paidInProjectCurrency(payments: PaymentLike[], projectCurrency: string): number {
@@ -40,12 +58,12 @@ export function paidInProjectCurrency(payments: PaymentLike[], projectCurrency: 
   }, 0);
 }
 
-export function debtMinor(contract: number, paid: number): number {
-  return contract - paid;
+export function debtMinor(earned: number, paid: number): number {
+  return earned - paid;
 }
 
-export function paymentState(contract: number, paid: number): PaymentState {
-  if (paid >= contract && (contract > 0 || paid > 0)) return "PAID";
+export function paymentState(earned: number, paid: number): PaymentState {
+  if (paid >= earned && (earned > 0 || paid > 0)) return "PAID";
   if (paid > 0) return "PARTIAL";
   return "UNPAID";
 }
@@ -62,10 +80,11 @@ export function overdueDays(dueDate: string | null, today: string): number {
   return Math.max(0, Math.round((now.getTime() - due.getTime()) / 86_400_000));
 }
 
-export function planDays(items: { kind: string; qty: number }[]): number {
-  return items.filter((item) => item.kind === "DAY").reduce((sum, item) => sum + item.qty, 0);
-}
-
-export function factDays(entries: TimeEntryLike[]): number {
-  return entries.reduce((sum, entry) => sum + entry.days, 0);
+/**
+ * Проект попадает в дебиторку, если он уже в работе или дальше,
+ * либо отправлен в архив с непогашенным долгом.
+ */
+export function isBillable(status: string, archivedAt: number | null): boolean {
+  if (archivedAt != null) return true;
+  return (BILLABLE_STATUSES as readonly string[]).includes(status);
 }

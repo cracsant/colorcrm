@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { FolderKanban } from "lucide-react";
+import { Archive, FolderKanban } from "lucide-react";
 import { PageHeader } from "@/components/page-header";
 import { Button } from "@/components/ui/button";
 import { Input, Select } from "@/components/ui/input";
@@ -9,23 +9,13 @@ import { DueDate } from "@/components/due-date";
 import { PROJECT_STATUS_LABEL, StatusBadge } from "@/components/status-badge";
 import { EmptyState } from "@/components/empty-state";
 import { ProjectDialog } from "@/components/forms/project-dialog";
-import { listProjects } from "@/lib/queries/projects";
+import { countArchived, listProjects } from "@/lib/queries/projects";
 import { PROJECT_STATUSES } from "@/lib/constants";
 import { CURRENCIES } from "@/lib/money";
 import { buildQuery } from "@/lib/url";
 import { cn } from "@/lib/utils";
 
-const KANBAN_STATUSES = [
-  "LEAD",
-  "QUOTED",
-  "APPROVED",
-  "IN_PROGRESS",
-  "REVIEW",
-  "REVISIONS",
-  "DELIVERED",
-  "PAID",
-  "CLOSED",
-];
+const KANBAN_STATUSES = [...PROJECT_STATUSES];
 
 export default async function ProjectsPage({
   searchParams,
@@ -37,22 +27,25 @@ export default async function ProjectsPage({
   const status = typeof params.status === "string" ? params.status : undefined;
   const currency = typeof params.currency === "string" ? params.currency : undefined;
   const onlyDebt = params.onlyDebt === "1";
+  const archived = params.archived === "1";
   const view = params.view === "kanban" ? "kanban" : "table";
   const newOpen = params.new === "1";
 
-  const rows = listProjects({ q, status, currency, onlyDebt });
+  const rows = listProjects({ q, status, currency, onlyDebt, archived });
+  const archivedCount = countArchived();
 
   const currentParams = {
     q,
     status,
     currency,
     onlyDebt: onlyDebt ? "1" : undefined,
+    archived: archived ? "1" : undefined,
   };
 
   return (
     <div>
       <PageHeader
-        title="Проекты"
+        title={archived ? "Архив" : "Проекты"}
         description={`${rows.length} в выборке`}
         actions={
           <ProjectDialog
@@ -63,8 +56,31 @@ export default async function ProjectsPage({
         }
       />
 
+      <div className="mb-3 flex w-fit gap-1 rounded-md border border-border p-1">
+        <Link
+          href="/projects"
+          className={cn(
+            "rounded px-3 py-1 text-xs",
+            !archived ? "bg-surface-2 text-text" : "text-muted hover:text-text",
+          )}
+        >
+          Активные
+        </Link>
+        <Link
+          href="/projects?archived=1"
+          className={cn(
+            "flex items-center gap-1 rounded px-3 py-1 text-xs",
+            archived ? "bg-surface-2 text-text" : "text-muted hover:text-text",
+          )}
+        >
+          <Archive className="h-3 w-3" />
+          Архив{archivedCount > 0 ? ` (${archivedCount})` : ""}
+        </Link>
+      </div>
+
       <form method="get" className="mb-4 flex flex-wrap items-end gap-2">
         <input type="hidden" name="view" value={view} />
+        {archived ? <input type="hidden" name="archived" value="1" /> : null}
         <Input
           name="q"
           defaultValue={q ?? ""}
@@ -100,7 +116,10 @@ export default async function ProjectsPage({
         <Button type="submit" variant="secondary" size="sm">
           Фильтр
         </Button>
-        <Link href="/projects" className="text-sm text-muted hover:text-text">
+        <Link
+          href={archived ? "/projects?archived=1" : "/projects"}
+          className="text-sm text-muted hover:text-text"
+        >
           Сбросить
         </Link>
       </form>
@@ -129,9 +148,13 @@ export default async function ProjectsPage({
       {rows.length === 0 ? (
         <EmptyState
           icon={FolderKanban}
-          title="Проектов не найдено"
-          description="Измени фильтры или добавь новый проект."
-          action={<ProjectDialog triggerLabel="Добавить проект" />}
+          title={archived ? "Архив пуст" : "Проектов не найдено"}
+          description={
+            archived
+              ? "Сюда попадают завершённые и отменённые проекты."
+              : "Измени фильтры или добавь новый проект."
+          }
+          action={archived ? undefined : <ProjectDialog triggerLabel="Добавить проект" />}
         />
       ) : view === "table" ? (
         <Table>
@@ -142,7 +165,7 @@ export default async function ProjectsPage({
               <Th>Статус</Th>
               <Th>Дедлайн</Th>
               <Th className="text-right">Объём</Th>
-              <Th className="text-right">Сумма</Th>
+              <Th className="text-right">Заработано</Th>
               <Th className="text-right">Оплачено</Th>
               <Th className="text-right">Долг</Th>
             </tr>
@@ -171,7 +194,7 @@ export default async function ProjectsPage({
                     : "—"}
                 </Td>
                 <Td className="text-right">
-                  <Money minor={row.contractMinor} currency={row.project.currency} />
+                  <Money minor={row.earnedMinor} currency={row.project.currency} />
                 </Td>
                 <Td className="text-right">
                   <Money minor={row.paidMinor} currency={row.project.currency} />
@@ -219,7 +242,7 @@ export default async function ProjectsPage({
                       </p>
                       <div className="mt-2 flex items-center justify-between gap-2">
                         <Money
-                          minor={row.contractMinor}
+                          minor={row.earnedMinor}
                           currency={row.project.currency}
                           className="text-xs"
                         />

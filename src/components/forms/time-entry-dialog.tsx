@@ -34,7 +34,7 @@ export function TimeEntryDialog({
   const { onSubmit, error, fieldErrors, pending } = useActionForm(action, {
     onSuccess: () => {
       setOpen(false);
-      toast.success(isEdit ? "Смена обновлена" : "Смена добавлена");
+      toast.success(isEdit ? "Часы обновлены" : "Часы добавлены");
     },
   });
 
@@ -45,7 +45,7 @@ export function TimeEntryDialog({
           variant="ghost"
           size="sm"
           onClick={() => setOpen(true)}
-          aria-label="Изменить смену"
+          aria-label="Изменить часы"
           title="Изменить"
         >
           <Pencil className="h-3.5 w-3.5" />
@@ -57,14 +57,14 @@ export function TimeEntryDialog({
           onClick={() => setOpen(true)}
           disabled={projects.length === 0}
         >
-          + Смена
+          + Часы
         </Button>
       )}
 
       <Dialog
         open={open}
         onOpenChange={setOpen}
-        title={isEdit ? "Редактировать смену" : "Новая смена"}
+        title={isEdit ? "Редактировать часы" : "Отработанные часы"}
       >
         <form onSubmit={onSubmit} className="space-y-4">
           {entry ? <input type="hidden" name="id" value={entry.id} /> : null}
@@ -89,13 +89,13 @@ export function TimeEntryDialog({
             <Field label="Дата" error={fieldErrors.date}>
               <Input name="date" type="date" defaultValue={entry?.date ?? todayISO()} required />
             </Field>
-            <Field label="Смен (1 или 0,5)" error={fieldErrors.days}>
+            <Field label="Часов" error={fieldErrors.hours}>
               <Input
-                name="days"
+                name="hours"
                 type="number"
                 step="0.5"
                 min="0.5"
-                defaultValue={entry ? String(entry.days) : "1"}
+                defaultValue={entry ? String(entry.hours) : "1"}
                 required
               />
             </Field>

@@ -9,7 +9,7 @@ const ITEMS = [
   { href: "/", label: "Сегодня", icon: LayoutDashboard },
   { href: "/projects", label: "Проекты", icon: FolderKanban },
   { href: "/finance", label: "Финансы", icon: Wallet },
-  { href: "/time", label: "Смены", icon: CalendarDays },
+  { href: "/time", label: "Часы", icon: CalendarDays },
 ];
 
 export function AppSidebar() {

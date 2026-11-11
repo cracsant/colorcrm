@@ -1,7 +1,7 @@
 import { daysUntil } from "@/lib/dates";
+import { AWAITING_CLIENT_STATUSES, AWAITING_ME_STATUSES } from "@/lib/constants";
+import { isBillable } from "@/lib/derived";
 import { getProjectSummaries, type ProjectSummary } from "./projects";
-
-const ACTIVE_STATUSES = ["LEAD", "QUOTED", "APPROVED", "IN_PROGRESS", "REVIEW", "REVISIONS"];
 
 export type DebtTotal = {
   total: number;
@@ -10,41 +10,45 @@ export type DebtTotal = {
 
 export type DashboardData = {
   burning: ProjectSummary[];
+  awaitingMe: ProjectSummary[];
+  awaitingClient: ProjectSummary[];
   debtsByCurrency: Record<string, DebtTotal>;
-  deliveredUnpaid: ProjectSummary[];
-  review: ProjectSummary[];
 };
 
 export function getDashboard(): DashboardData {
-  const summaries = getProjectSummaries();
+  const summaries = getProjectSummaries().filter((row) => row.project.archivedAt == null);
 
   const burning = summaries
     .filter(
       (summary) =>
-        ACTIVE_STATUSES.includes(summary.project.status) &&
         summary.project.deadlineMode === "DATE" &&
         summary.project.deadline != null &&
         daysUntil(summary.project.deadline) <= 3,
     )
     .sort((a, b) => (a.project.deadline ?? "").localeCompare(b.project.deadline ?? ""));
 
+  const awaitingMe = summaries
+    .filter((summary) =>
+      (AWAITING_ME_STATUSES as readonly string[]).includes(summary.project.status),
+    )
+    .sort((a, b) => a.project.statusChangedAt - b.project.statusChangedAt);
+
+  const awaitingClient = summaries
+    .filter((summary) =>
+      (AWAITING_CLIENT_STATUSES as readonly string[]).includes(summary.project.status),
+    )
+    .sort((a, b) => a.project.statusChangedAt - b.project.statusChangedAt);
+
   const debtsByCurrency: Record<string, DebtTotal> = {};
 
-  for (const summary of summaries) {
+  for (const summary of getProjectSummaries()) {
     if (summary.debtMinor <= 0) continue;
+    if (!isBillable(summary.project.status, summary.project.archivedAt)) continue;
     const currency = summary.project.currency;
     debtsByCurrency[currency] ??= { total: 0, projects: 0 };
     debtsByCurrency[currency].total += summary.debtMinor;
     debtsByCurrency[currency].projects += 1;
   }
 
-  const deliveredUnpaid = summaries
-    .filter((summary) => summary.project.status === "DELIVERED" && summary.debtMinor > 0)
-    .sort((a, b) => b.overdueDays - a.overdueDays);
-
-  const review = summaries
-    .filter((summary) => summary.project.status === "REVIEW")
-    .sort((a, b) => (a.project.deadline ?? "").localeCompare(b.project.deadline ?? ""));
-
-  return { burning, debtsByCurrency, deliveredUnpaid, review };
+  return { burning, awaitingMe, awaitingClient, debtsByCurrency };
 }

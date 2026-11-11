@@ -25,11 +25,16 @@ export function PaymentDialog({
   projectId: initialProjectId,
   payment,
   defaultOpen = false,
+  prefillAmount,
+  triggerLabel,
 }: {
   projects: ProjectOption[];
   projectId?: string;
   payment?: Payment;
   defaultOpen?: boolean;
+  /** Сумма в минорных единицах для предзаполнения при создании. */
+  prefillAmount?: number;
+  triggerLabel?: string;
 }) {
   const [open, setOpen] = useState(defaultOpen);
   const isEdit = payment != null;
@@ -71,7 +76,7 @@ export function PaymentDialog({
           onClick={() => setOpen(true)}
           disabled={projects.length === 0}
         >
-          + Платёж
+          {triggerLabel ?? "+ Платёж"}
         </Button>
       )}
 
@@ -110,7 +115,13 @@ export function PaymentDialog({
                 name="amount"
                 inputMode="decimal"
                 placeholder="0,00"
-                defaultValue={payment ? (payment.amountMinor / 100).toFixed(2) : ""}
+                defaultValue={
+                  payment
+                    ? (payment.amountMinor / 100).toFixed(2)
+                    : prefillAmount != null
+                      ? (prefillAmount / 100).toFixed(2)
+                      : ""
+                }
                 autoFocus
                 required
               />
@@ -158,7 +169,7 @@ export function PaymentDialog({
               />
             </Field>
             <Field label="Способ" error={fieldErrors.method}>
-              <Select name="method" defaultValue={payment?.method ?? "BANK"}>
+              <Select name="method" defaultValue={payment?.method ?? "TRANSFER"}>
                 {PAYMENT_METHODS.map((method) => (
                   <option key={method} value={method}>
                     {PAYMENT_METHOD_LABEL[method]}

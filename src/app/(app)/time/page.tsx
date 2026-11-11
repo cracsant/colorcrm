@@ -9,7 +9,7 @@ import { EmptyState } from "@/components/empty-state";
 import { TimeEntryDialog } from "@/components/forms/time-entry-dialog";
 import { getTime } from "@/lib/queries/time";
 import { getProjectOptions } from "@/lib/queries/projects";
-import { pluralDays, todayISO } from "@/lib/dates";
+import { todayISO } from "@/lib/dates";
 
 export default async function TimePage({
   searchParams,
@@ -20,14 +20,14 @@ export default async function TimePage({
   const month = typeof params.month === "string" ? params.month : todayISO().slice(0, 7);
   const newOpen = params.new === "1";
 
-  const { rows, totalDays, byProject } = getTime(month);
+  const { rows, totalHours, byProject } = getTime(month);
   const projects = getProjectOptions();
 
   return (
     <div>
       <PageHeader
-        title="Смены"
-        description="Журнал отработанных смен"
+        title="Часы"
+        description="Журнал отработанных часов"
         actions={
           <TimeEntryDialog
             key={newOpen ? "new" : "closed"}
@@ -50,8 +50,8 @@ export default async function TimePage({
             <CardTitle>Всего за период</CardTitle>
           </CardHeader>
           <CardContent>
-            <p className="text-2xl font-semibold tabular">{totalDays}</p>
-            <p className="text-xs text-muted">{pluralDays(totalDays)}</p>
+            <p className="text-2xl font-semibold tabular">{totalHours}</p>
+            <p className="text-xs text-muted">часов</p>
           </CardContent>
         </Card>
 
@@ -61,7 +61,7 @@ export default async function TimePage({
           </CardHeader>
           <CardContent>
             {byProject.length === 0 ? (
-              <p className="text-sm text-muted">Смен пока нет.</p>
+              <p className="text-sm text-muted">Записей пока нет.</p>
             ) : (
               <div className="space-y-1">
                 {byProject.map((item) => (
@@ -72,7 +72,7 @@ export default async function TimePage({
                     >
                       {item.title}
                     </Link>
-                    <span className="tabular font-medium">{item.days}</span>
+                    <span className="tabular font-medium">{item.hours}</span>
                   </div>
                 ))}
               </div>
@@ -84,8 +84,8 @@ export default async function TimePage({
       {rows.length === 0 ? (
         <EmptyState
           icon={CalendarDays}
-          title="Смен нет"
-          description="Добавь смену — она появится в журнале и в карточке проекта."
+          title="Часов нет"
+          description="Добавь часы — они появятся в журнале и в карточке проекта."
         />
       ) : (
         <Table>
@@ -94,7 +94,7 @@ export default async function TimePage({
               <Th>Дата</Th>
               <Th>Проект</Th>
               <Th>Заказчик</Th>
-              <Th className="text-right">Смен</Th>
+              <Th className="text-right">Часов</Th>
               <Th>Заметка</Th>
               <Th className="w-10" />
             </tr>
@@ -113,7 +113,7 @@ export default async function TimePage({
                   )}
                 </Td>
                 <Td className="text-muted">{project?.clientName ?? "—"}</Td>
-                <Td className="text-right tabular">{entry.days}</Td>
+                <Td className="text-right tabular">{entry.hours}</Td>
                 <Td className="text-muted">{entry.note ?? "—"}</Td>
                 <Td>
                   <TimeEntryDialog projects={projects} entry={entry} />

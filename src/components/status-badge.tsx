@@ -1,31 +1,15 @@
 import { Badge } from "@/components/ui/badge";
+import { PROJECT_STATUS_LABEL } from "@/lib/constants";
 
-export const PROJECT_STATUS_LABEL: Record<string, string> = {
-  LEAD: "Лид",
-  QUOTED: "Смета",
-  APPROVED: "Согласовано",
-  IN_PROGRESS: "В работе",
-  REVIEW: "На ревью",
-  REVISIONS: "Правки",
-  DELIVERED: "Сдан",
-  PAID: "Оплачен",
-  CLOSED: "Закрыт",
-  ON_HOLD: "Пауза",
-  CANCELLED: "Отменён",
-};
+export { PROJECT_STATUS_LABEL };
 
 const STATUS_VARIANT: Record<string, "default" | "accent" | "success" | "warning" | "danger"> = {
-  LEAD: "default",
-  QUOTED: "default",
-  APPROVED: "accent",
+  DISCUSSION: "default",
+  AWAITING_MATERIAL: "warning",
   IN_PROGRESS: "accent",
   REVIEW: "warning",
   REVISIONS: "warning",
-  DELIVERED: "success",
-  PAID: "success",
-  CLOSED: "default",
-  ON_HOLD: "default",
-  CANCELLED: "danger",
+  DELIVERY: "success",
 };
 
 export function StatusBadge({ status }: { status: string }) {

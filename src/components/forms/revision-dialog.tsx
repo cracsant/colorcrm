@@ -19,7 +19,6 @@ export function RevisionDialog({
   defaultOpen?: boolean;
 }) {
   const [open, setOpen] = useState(defaultOpen);
-  const [isPaid, setIsPaid] = useState("0");
 
   const { onSubmit, error, fieldErrors, pending } = useActionForm(createRevision, {
     onSuccess: () => {
@@ -34,7 +33,12 @@ export function RevisionDialog({
         + Круг
       </Button>
 
-      <Dialog open={open} onOpenChange={setOpen} title="Новый круг правок">
+      <Dialog
+        open={open}
+        onOpenChange={setOpen}
+        title="Новый круг правок"
+        description="Платные правки добавляйте как доплату в блоке «Деньги»"
+      >
         <form onSubmit={onSubmit} className="space-y-4">
           <input type="hidden" name="projectId" value={projectId} />
 
@@ -43,22 +47,12 @@ export function RevisionDialog({
               <Input name="roundNumber" type="number" min={1} defaultValue={nextRound} required />
             </Field>
             <Field label="Оплата" error={fieldErrors.isPaid}>
-              <Select
-                name="isPaid"
-                value={isPaid}
-                onChange={(event) => setIsPaid(event.target.value)}
-              >
+              <Select name="isPaid" defaultValue="0">
                 <option value="0">Бесплатный</option>
                 <option value="1">Платный</option>
               </Select>
             </Field>
           </div>
-
-          {isPaid === "1" ? (
-            <Field label="Сумма" error={fieldErrors.amount}>
-              <Input name="amount" inputMode="decimal" placeholder="0,00" />
-            </Field>
-          ) : null}
 
           <Field label="Заметка" error={fieldErrors.note}>
             <Textarea name="note" />

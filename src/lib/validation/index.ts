@@ -1,11 +1,11 @@
 import { z } from "zod";
 import {
+  BILLING_TYPES,
   DATE_MODES,
   ENTITY_TYPES,
   PAYMENT_METHODS,
   PROJECT_STATUSES,
   PROJECT_TYPES,
-  QUOTE_ITEM_KINDS,
 } from "@/lib/constants";
 import { CURRENCIES } from "@/lib/money";
 
@@ -35,6 +35,9 @@ export const projectSchema = z.object({
   status: z.enum(PROJECT_STATUSES),
   currency: z.enum(CURRENCIES),
   entityType: z.enum(ENTITY_TYPES),
+  billingType: z.enum(BILLING_TYPES),
+  fixedAmount: optionalString,
+  hourlyRate: optionalString,
   deadlineMode: z.enum(DATE_MODES),
   deadline: optionalDate,
   paymentMode: z.enum(DATE_MODES),
@@ -50,13 +53,16 @@ export const projectUnitsSchema = z.object({
   unitsDone: z.coerce.number().int().nonnegative("Количество не может быть отрицательным"),
 });
 
-export const quoteItemSchema = z.object({
+export const projectIdSchema = z.object({
+  id: z.string().min(1, "Проект не найден"),
+});
+
+export const extraSchema = z.object({
   id: optionalString,
   projectId: z.string().min(1, "Проект не найден"),
   title: z.string().trim().min(1, "Укажите название"),
-  kind: z.enum(QUOTE_ITEM_KINDS),
-  qty: z.coerce.number().positive("Количество должно быть больше нуля"),
-  unitPrice: z.string().trim().min(1, "Укажите цену"),
+  amount: z.string().trim().min(1, "Укажите сумму"),
+  date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Укажите дату"),
   note: optionalString,
 });
 
@@ -75,7 +81,7 @@ export const timeEntrySchema = z.object({
   id: optionalString,
   projectId: z.string().min(1, "Выберите проект"),
   date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Укажите дату"),
-  days: z.coerce.number().positive("Количество должно быть больше нуля"),
+  hours: z.coerce.number().positive("Количество должно быть больше нуля"),
   note: optionalString,
 });
 
@@ -83,7 +89,6 @@ export const revisionSchema = z.object({
   projectId: z.string().min(1, "Проект не найден"),
   roundNumber: z.coerce.number().int().positive("Укажите номер круга"),
   isPaid: z.enum(["0", "1"]),
-  amount: optionalString,
   note: optionalString,
 });
 

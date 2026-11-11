@@ -5,7 +5,6 @@ import { revalidatePath } from "next/cache";
 import { eq } from "drizzle-orm";
 import { db } from "@/lib/db";
 import { revisions } from "@/lib/db/schema";
-import { toMinor } from "@/lib/money";
 import { fieldErrors, formToObject, revisionSchema } from "@/lib/validation";
 import type { ActionResult } from "./types";
 
@@ -20,19 +19,6 @@ export async function createRevision(formData: FormData): Promise<ActionResult> 
     return { ok: false, error: "Проверьте поля", fieldErrors: fieldErrors(parsed.error) };
   }
 
-  let amountMinor: number | null = null;
-  if (parsed.data.isPaid === "1" && parsed.data.amount) {
-    try {
-      amountMinor = toMinor(parsed.data.amount);
-    } catch (error) {
-      return {
-        ok: false,
-        error: "Некорректная сумма",
-        fieldErrors: { amount: (error as Error).message },
-      };
-    }
-  }
-
   try {
     db.insert(revisions)
       .values({
@@ -40,7 +26,6 @@ export async function createRevision(formData: FormData): Promise<ActionResult> 
         projectId: parsed.data.projectId,
         roundNumber: parsed.data.roundNumber,
         isPaid: parsed.data.isPaid === "1" ? 1 : 0,
-        amountMinor,
         note: parsed.data.note,
         createdAt: Date.now(),
       })

@@ -9,8 +9,8 @@ export type TimeRow = {
 
 export type TimeData = {
   rows: TimeRow[];
-  totalDays: number;
-  byProject: { projectId: string; title: string; days: number }[];
+  totalHours: number;
+  byProject: { projectId: string; title: string; hours: number }[];
 };
 
 export function getTime(month?: string): TimeData {
@@ -28,22 +28,22 @@ export function getTime(month?: string): TimeData {
     project: projectsById.get(entry.projectId) ?? null,
   }));
 
-  const byProjectMap = new Map<string, { projectId: string; title: string; days: number }>();
+  const byProjectMap = new Map<string, { projectId: string; title: string; hours: number }>();
   for (const entry of filtered) {
     const project = projectsById.get(entry.projectId);
     const current = byProjectMap.get(entry.projectId);
-    if (current) current.days += entry.days;
+    if (current) current.hours += entry.hours;
     else
       byProjectMap.set(entry.projectId, {
         projectId: entry.projectId,
         title: project?.title ?? "Без проекта",
-        days: entry.days,
+        hours: entry.hours,
       });
   }
 
   return {
     rows,
-    totalDays: filtered.reduce((sum, entry) => sum + entry.days, 0),
-    byProject: [...byProjectMap.values()].sort((a, b) => b.days - a.days),
+    totalHours: filtered.reduce((sum, entry) => sum + entry.hours, 0),
+    byProject: [...byProjectMap.values()].sort((a, b) => b.hours - a.hours),
   };
 }

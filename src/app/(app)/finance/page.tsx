@@ -37,7 +37,7 @@ export default async function FinancePage({
     <div>
       <PageHeader
         title="Финансы"
-        description="Платежи, налог, дебиторка и сводка по валютам"
+        description="Поступления, налог, дебиторка и сводка по валютам"
         actions={
           <PaymentDialog
             key={newOpen ? "new" : "closed"}
@@ -73,7 +73,7 @@ export default async function FinancePage({
         <EmptyState
           icon={Wallet}
           title="Данных пока нет"
-          description="Добавь платёж или проект со сметой — здесь появится сводка."
+          description="Добавь платёж или проект со ставкой — здесь появится сводка."
         />
       ) : (
         <div className="mb-6 grid gap-3 md:grid-cols-3">
@@ -117,8 +117,8 @@ export default async function FinancePage({
       )}
 
       <p className="mb-4 text-xs text-muted">
-        Налог считается с поступивших платежей за выбранный месяц: 4% — если заказчик физлицо, 6% —
-        если юрлицо. Оценка, без вычета расходов.
+        «Пришло» и налог считаются по фактическим поступлениям за месяц. Налог: 4% — если заказчик
+        физлицо, 6% — если юрлицо. Оценка, без вычета расходов.
       </p>
 
       <h2 className="mb-2 text-sm font-semibold">Журнал платежей</h2>

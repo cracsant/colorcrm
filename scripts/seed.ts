@@ -1,7 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { db } from "../src/lib/db";
 import { runMigrations } from "../src/lib/db/migrate";
-import { payments, projects, quoteItems, revisions, stages, timeEntries } from "../src/lib/db/schema";
+import { payments, projectExtras, projects, revisions, timeEntries } from "../src/lib/db/schema";
 
 runMigrations();
 
@@ -13,16 +13,20 @@ if (existingProjects.length > 0) {
 
 const now = Date.now();
 
-const projectId = randomUUID();
+// 1. Фикс, юрлицо 6%, в работе, с доплатой.
+const fixedId = randomUUID();
 db.insert(projects)
   .values({
-    id: projectId,
+    id: fixedId,
     title: "Реклама «Ветер»",
     clientName: "Студия «Кадр»",
     type: "AD",
     status: "IN_PROGRESS",
+    statusChangedAt: now,
     currency: "RUB",
     entityType: "LEGAL",
+    billingType: "FIXED",
+    fixedAmountMinor: 15_000_000,
     deadline: "2026-11-14",
     deadlineMode: "DATE",
     paymentDueDate: "2026-11-20",
@@ -36,102 +40,69 @@ db.insert(projects)
   })
   .run();
 
-["CONFORM", "PRIMARY", "LOOK_DEV", "REVIEW", "REVISIONS", "FINAL", "DELIVERY"].forEach(
-  (kind, index) => {
-    db.insert(stages)
-      .values({
-        id: randomUUID(),
-        projectId,
-        kind,
-        status: index < 3 ? "DONE" : index === 3 ? "ACTIVE" : "PENDING",
-        orderIndex: index,
-        completedAt: index < 3 ? now : null,
-      })
-      .run();
-  },
-);
-
-db.insert(quoteItems)
+db.insert(projectExtras)
   .values({
     id: randomUUID(),
-    projectId,
-    title: "Фикс за проект",
-    kind: "FIXED",
-    qty: 1,
-    unitPriceMinor: 10_000_000,
-    amountMinor: 10_000_000,
-    orderIndex: 0,
-  })
-  .run();
-
-db.insert(quoteItems)
-  .values({
-    id: randomUUID(),
-    projectId,
-    title: "Смены на пересъёмку",
-    kind: "DAY",
-    qty: 2,
-    unitPriceMinor: 2_500_000,
-    amountMinor: 5_000_000,
-    orderIndex: 1,
+    projectId: fixedId,
+    title: "Доп. минуты",
+    amountMinor: 2_500_000,
+    date: "2026-11-08",
+    note: "Хронометраж вырос на 5 минут",
+    createdAt: now,
   })
   .run();
 
 db.insert(payments)
   .values({
     id: randomUUID(),
-    projectId,
+    projectId: fixedId,
     amountMinor: 10_000_000,
     currency: "RUB",
     paidAt: "2026-11-05",
-    method: "BANK",
+    method: "TRANSFER",
     note: "Аванс",
     createdAt: now,
   })
   .run();
 
-db.insert(timeEntries)
-  .values({
-    id: randomUUID(),
-    projectId,
-    date: "2026-11-10",
-    days: 1,
-    note: "Пересъёмка",
-    createdAt: now,
-  })
-  .run();
-
-db.insert(timeEntries)
-  .values({ id: randomUUID(), projectId, date: "2026-11-11", days: 1, createdAt: now })
-  .run();
+for (const [date, hours, note] of [
+  ["2026-11-10", 8, "Основной грейд"],
+  ["2026-11-11", 4, "Доделки"],
+] as const) {
+  db.insert(timeEntries)
+    .values({ id: randomUUID(), projectId: fixedId, date, hours, note, createdAt: now })
+    .run();
+}
 
 db.insert(revisions)
-  .values({ id: randomUUID(), projectId, roundNumber: 1, isPaid: 0, createdAt: now })
+  .values({ id: randomUUID(), projectId: fixedId, roundNumber: 1, isPaid: 0, createdAt: now })
   .run();
-
 db.insert(revisions)
   .values({
     id: randomUUID(),
-    projectId,
+    projectId: fixedId,
     roundNumber: 2,
     isPaid: 1,
-    amountMinor: 2_500_000,
-    note: "Доп. минуты",
+    note: "Платные — оформлены доплатой",
     createdAt: now,
   })
   .run();
 
-const youtubeId = randomUUID();
+// 2. Почасовая, физлицо 4%, на проверке, оплата плавающая.
+const hourlyId = randomUUID();
 db.insert(projects)
   .values({
-    id: youtubeId,
+    id: hourlyId,
     title: "YouTube-серия",
     clientName: "Бренд X",
     type: "YOUTUBE",
-    status: "DELIVERED",
-    currency: "USD",
+    status: "REVIEW",
+    statusChangedAt: now,
+    currency: "RUB",
     entityType: "INDIVIDUAL",
-    deadline: "2026-11-05",
+    billingType: "HOURLY",
+    hourlyRateMinor: 300_000,
+    deadline: "2026-11-20",
     deadlineMode: "DATE",
     paymentMode: "FLOATING",
     unitsLabel: "серий",
@@ -142,16 +113,59 @@ db.insert(projects)
   })
   .run();
 
-db.insert(quoteItems)
+for (const [date, hours] of [
+  ["2026-11-06", 12],
+  ["2026-11-09", 6],
+] as const) {
+  db.insert(timeEntries)
+    .values({ id: randomUUID(), projectId: hourlyId, date, hours, createdAt: now })
+    .run();
+}
+
+db.insert(payments)
   .values({
     id: randomUUID(),
-    projectId: youtubeId,
-    title: "Фикс за серию",
-    kind: "FIXED",
-    qty: 1,
-    unitPriceMinor: 120_000,
-    amountMinor: 120_000,
-    orderIndex: 0,
+    projectId: hourlyId,
+    amountMinor: 3_000_000,
+    currency: "RUB",
+    paidAt: "2026-11-07",
+    method: "CASH",
+    note: "Частично наличными",
+    createdAt: now,
+  })
+  .run();
+
+// 3. Архив с непогашенным долгом: должен остаться в дебиторке.
+const archivedId = randomUUID();
+db.insert(projects)
+  .values({
+    id: archivedId,
+    title: "Старый клип",
+    clientName: "Режиссёр А.",
+    type: "MUSIC_VIDEO",
+    status: "DELIVERY",
+    statusChangedAt: now,
+    currency: "USD",
+    entityType: "LEGAL",
+    billingType: "FIXED",
+    fixedAmountMinor: 12_000_000,
+    deadlineMode: "UNKNOWN",
+    paymentMode: "UNKNOWN",
+    createdAt: now,
+    updatedAt: now,
+    archivedAt: now,
+  })
+  .run();
+
+db.insert(payments)
+  .values({
+    id: randomUUID(),
+    projectId: archivedId,
+    amountMinor: 6_000_000,
+    currency: "USD",
+    paidAt: "2026-10-20",
+    method: "CRYPTO",
+    createdAt: now,
   })
   .run();
 

@@ -7,9 +7,13 @@ export const projects = sqliteTable(
     title: text("title").notNull(),
     clientName: text("client_name"),
     type: text("type").notNull(),
-    status: text("status").notNull().default("LEAD"),
+    status: text("status").notNull().default("DISCUSSION"),
+    statusChangedAt: integer("status_changed_at").notNull().default(0),
     currency: text("currency").notNull().default("RUB"),
     entityType: text("entity_type").notNull().default("LEGAL"),
+    billingType: text("billing_type").notNull().default("FIXED"),
+    fixedAmountMinor: integer("fixed_amount_minor"),
+    hourlyRateMinor: integer("hourly_rate_minor"),
     deadline: text("deadline"),
     deadlineMode: text("deadline_mode").notNull().default("UNKNOWN"),
     paymentDueDate: text("payment_due_date"),
@@ -29,39 +33,21 @@ export const projects = sqliteTable(
   ],
 );
 
-export const stages = sqliteTable(
-  "stages",
-  {
-    id: text("id").primaryKey(),
-    projectId: text("project_id")
-      .notNull()
-      .references(() => projects.id, { onDelete: "cascade" }),
-    kind: text("kind").notNull(),
-    status: text("status").notNull().default("PENDING"),
-    orderIndex: integer("order_index").notNull().default(0),
-    dueDate: text("due_date"),
-    completedAt: integer("completed_at"),
-    note: text("note"),
-  },
-  (table) => [index("stages_project_idx").on(table.projectId)],
-);
-
-export const quoteItems = sqliteTable(
-  "quote_items",
+/** Доплаты: доп. задачи, доп. минуты и прочие разовые начисления. */
+export const projectExtras = sqliteTable(
+  "project_extras",
   {
     id: text("id").primaryKey(),
     projectId: text("project_id")
       .notNull()
       .references(() => projects.id, { onDelete: "cascade" }),
     title: text("title").notNull(),
-    kind: text("kind").notNull(),
-    qty: real("qty").notNull().default(1),
-    unitPriceMinor: integer("unit_price_minor").notNull().default(0),
-    amountMinor: integer("amount_minor").notNull().default(0),
-    orderIndex: integer("order_index").notNull().default(0),
+    amountMinor: integer("amount_minor").notNull(),
+    date: text("date").notNull(),
     note: text("note"),
+    createdAt: integer("created_at").notNull(),
   },
-  (table) => [index("quote_items_project_idx").on(table.projectId)],
+  (table) => [index("project_extras_project_idx").on(table.projectId)],
 );
 
 export const payments = sqliteTable(
@@ -75,7 +61,7 @@ export const payments = sqliteTable(
     currency: text("currency").notNull(),
     fxRateToProject: real("fx_rate_to_project"),
     paidAt: text("paid_at").notNull(),
-    method: text("method").notNull().default("BANK"),
+    method: text("method").notNull().default("TRANSFER"),
     note: text("note"),
     createdAt: integer("created_at").notNull(),
   },
@@ -93,7 +79,7 @@ export const timeEntries = sqliteTable(
       .notNull()
       .references(() => projects.id, { onDelete: "cascade" }),
     date: text("date").notNull(),
-    days: real("days").notNull().default(1),
+    hours: real("hours").notNull().default(1),
     note: text("note"),
     createdAt: integer("created_at").notNull(),
   },
@@ -112,7 +98,6 @@ export const revisions = sqliteTable(
       .references(() => projects.id, { onDelete: "cascade" }),
     roundNumber: integer("round_number").notNull(),
     isPaid: integer("is_paid").notNull().default(0),
-    amountMinor: integer("amount_minor"),
     note: text("note"),
     createdAt: integer("created_at").notNull(),
   },
@@ -121,10 +106,8 @@ export const revisions = sqliteTable(
 
 export type Project = typeof projects.$inferSelect;
 export type NewProject = typeof projects.$inferInsert;
-export type Stage = typeof stages.$inferSelect;
-export type NewStage = typeof stages.$inferInsert;
-export type QuoteItem = typeof quoteItems.$inferSelect;
-export type NewQuoteItem = typeof quoteItems.$inferInsert;
+export type ProjectExtra = typeof projectExtras.$inferSelect;
+export type NewProjectExtra = typeof projectExtras.$inferInsert;
 export type Payment = typeof payments.$inferSelect;
 export type NewPayment = typeof payments.$inferInsert;
 export type TimeEntry = typeof timeEntries.$inferSelect;

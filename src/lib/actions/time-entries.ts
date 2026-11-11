@@ -26,7 +26,7 @@ export async function createTimeEntry(formData: FormData): Promise<ActionResult>
         id: randomUUID(),
         projectId: parsed.data.projectId,
         date: parsed.data.date,
-        days: parsed.data.days,
+        hours: parsed.data.hours,
         note: parsed.data.note,
         createdAt: Date.now(),
       })
@@ -41,7 +41,7 @@ export async function createTimeEntry(formData: FormData): Promise<ActionResult>
 
 export async function updateTimeEntry(formData: FormData): Promise<ActionResult> {
   const id = String(formData.get("id") ?? "");
-  if (!id) return { ok: false, error: "Смена не найдена" };
+  if (!id) return { ok: false, error: "Запись не найдена" };
 
   const parsed = timeEntrySchema.safeParse(formToObject(formData));
   if (!parsed.success) {
@@ -49,14 +49,14 @@ export async function updateTimeEntry(formData: FormData): Promise<ActionResult>
   }
 
   const entry = db.select().from(timeEntries).where(eq(timeEntries.id, id)).get();
-  if (!entry) return { ok: false, error: "Смена не найдена" };
+  if (!entry) return { ok: false, error: "Запись не найдена" };
 
   try {
     db.update(timeEntries)
       .set({
         projectId: parsed.data.projectId,
         date: parsed.data.date,
-        days: parsed.data.days,
+        hours: parsed.data.hours,
         note: parsed.data.note,
       })
       .where(eq(timeEntries.id, id))
@@ -73,11 +73,11 @@ export async function updateTimeEntry(formData: FormData): Promise<ActionResult>
 export async function deleteTimeEntry(formData: FormData): Promise<ActionResult> {
   const id = String(formData.get("id") ?? "");
   const projectId = String(formData.get("projectId") ?? "");
-  if (!id || !projectId) return { ok: false, error: "Смена не найдена" };
+  if (!id || !projectId) return { ok: false, error: "Запись не найдена" };
 
   const entry = db.select().from(timeEntries).where(eq(timeEntries.id, id)).get();
   if (!entry || entry.projectId !== projectId) {
-    return { ok: false, error: "Смена не найдена" };
+    return { ok: false, error: "Запись не найдена" };
   }
 
   db.delete(timeEntries).where(eq(timeEntries.id, id)).run();

@@ -1,24 +1,97 @@
 import { describe, expect, it } from "vitest";
 import {
-  contractAmountMinor,
+  billingBaseMinor,
   debtMinor,
-  factDays,
+  earnedMinor,
+  hoursTotal,
+  isBillable,
   isOverdue,
   overdueDays,
   paidInProjectCurrency,
   paymentState,
-  planDays,
   taxMinor,
   taxRatePercent,
 } from "./derived";
 
-describe("contractAmountMinor", () => {
-  it("sums items", () => {
-    expect(contractAmountMinor([{ amountMinor: 100_000 }, { amountMinor: 50_000 }])).toBe(150_000);
+describe("billingBaseMinor", () => {
+  it("returns fixed amount for FIXED billing", () => {
+    expect(
+      billingBaseMinor(
+        { billingType: "FIXED", fixedAmountMinor: 15_000_000, hourlyRateMinor: null },
+        24,
+      ),
+    ).toBe(15_000_000);
+  });
+
+  it("multiplies rate by hours for HOURLY billing", () => {
+    expect(
+      billingBaseMinor(
+        { billingType: "HOURLY", fixedAmountMinor: null, hourlyRateMinor: 250_000 },
+        24,
+      ),
+    ).toBe(6_000_000);
+  });
+
+  it("supports fractional hours", () => {
+    expect(
+      billingBaseMinor(
+        { billingType: "HOURLY", fixedAmountMinor: null, hourlyRateMinor: 250_000 },
+        2.5,
+      ),
+    ).toBe(625_000);
+  });
+
+  it("returns zero hourly billing without hours", () => {
+    expect(
+      billingBaseMinor(
+        { billingType: "HOURLY", fixedAmountMinor: null, hourlyRateMinor: 250_000 },
+        0,
+      ),
+    ).toBe(0);
+  });
+
+  it("returns zero fixed billing without amount", () => {
+    expect(
+      billingBaseMinor({ billingType: "FIXED", fixedAmountMinor: null, hourlyRateMinor: null }, 10),
+    ).toBe(0);
+  });
+});
+
+describe("earnedMinor", () => {
+  it("adds extras to fixed base", () => {
+    expect(
+      earnedMinor(
+        { billingType: "FIXED", fixedAmountMinor: 15_000_000, hourlyRateMinor: null },
+        0,
+        2_500_000,
+      ),
+    ).toBe(17_500_000);
+  });
+
+  it("adds extras to hourly base", () => {
+    expect(
+      earnedMinor(
+        { billingType: "HOURLY", fixedAmountMinor: null, hourlyRateMinor: 250_000 },
+        8,
+        1_000_000,
+      ),
+    ).toBe(3_000_000);
+  });
+
+  it("returns zero without billing and extras", () => {
+    expect(
+      earnedMinor({ billingType: "FIXED", fixedAmountMinor: null, hourlyRateMinor: null }, 0, 0),
+    ).toBe(0);
+  });
+});
+
+describe("hoursTotal", () => {
+  it("sums hours", () => {
+    expect(hoursTotal([{ hours: 8 }, { hours: 4 }, { hours: 0.5 }])).toBe(12.5);
   });
 
   it("returns zero for empty", () => {
-    expect(contractAmountMinor([])).toBe(0);
+    expect(hoursTotal([])).toBe(0);
   });
 });
 
@@ -82,8 +155,26 @@ describe("paymentState", () => {
     expect(paymentState(0, 0)).toBe("UNPAID");
   });
 
-  it("is PAID on payment without a quote", () => {
+  it("is PAID on payment without earnings", () => {
     expect(paymentState(0, 50_000)).toBe("PAID");
+  });
+});
+
+describe("isBillable", () => {
+  it("is false before work starts", () => {
+    expect(isBillable("DISCUSSION", null)).toBe(false);
+    expect(isBillable("AWAITING_MATERIAL", null)).toBe(false);
+  });
+
+  it("is true from work onward", () => {
+    expect(isBillable("IN_PROGRESS", null)).toBe(true);
+    expect(isBillable("REVIEW", null)).toBe(true);
+    expect(isBillable("REVISIONS", null)).toBe(true);
+    expect(isBillable("DELIVERY", null)).toBe(true);
+  });
+
+  it("is true for archived projects", () => {
+    expect(isBillable("DISCUSSION", 1_700_000_000_000)).toBe(true);
   });
 });
 
@@ -116,22 +207,6 @@ describe("overdueDays", () => {
 
   it("returns zero before due date", () => {
     expect(overdueDays("2026-11-20", "2026-11-11")).toBe(0);
-  });
-});
-
-describe("plan and fact days", () => {
-  it("counts only DAY items in plan", () => {
-    expect(
-      planDays([
-        { kind: "DAY", qty: 2 },
-        { kind: "FIXED", qty: 1 },
-        { kind: "DAY", qty: 0.5 },
-      ]),
-    ).toBe(2.5);
-  });
-
-  it("sums fact days", () => {
-    expect(factDays([{ days: 1 }, { days: 0.5 }])).toBe(1.5);
   });
 });
 

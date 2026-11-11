@@ -26,7 +26,7 @@ export function TopBar() {
         </Link>
         <Link href="/time?new=1" className={buttonVariants({ variant: "secondary", size: "sm" })}>
           <Plus className="h-4 w-4" />
-          Смена
+          Часы
         </Link>
       </div>
 

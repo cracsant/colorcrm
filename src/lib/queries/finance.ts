@@ -2,7 +2,7 @@ import { db } from "@/lib/db";
 import { payments, projects } from "@/lib/db/schema";
 import type { Payment, Project } from "@/lib/db/schema";
 import { taxMinor } from "@/lib/derived";
-import { getProjectSummaries, type ProjectSummary } from "./projects";
+import { getProjectSummaries, listDebtors, type ProjectSummary } from "./projects";
 
 export type JournalRow = {
   payment: Payment;
@@ -55,21 +55,21 @@ export function getFinance(month?: string, currency?: string): FinanceData {
       (tax[payment.currency] ?? 0) + taxMinor(payment.amountMinor, entityType);
   }
 
-  const summaries = getProjectSummaries();
+  const debtors = listDebtors().filter((row) => !currency || row.project.currency === currency);
+
   const debts: Record<string, { total: number; overdue: number }> = {};
-  for (const summary of summaries) {
-    if (summary.debtMinor <= 0) continue;
-    if (currency && summary.project.currency !== currency) continue;
+  for (const summary of debtors) {
     const projectCurrency = summary.project.currency;
     debts[projectCurrency] ??= { total: 0, overdue: 0 };
     debts[projectCurrency].total += summary.debtMinor;
     if (summary.overdue) debts[projectCurrency].overdue += summary.debtMinor;
   }
 
-  const debtors = summaries
-    .filter((summary) => summary.debtMinor > 0)
-    .filter((summary) => !currency || summary.project.currency === currency)
-    .sort((a, b) => b.overdueDays - a.overdueDays);
+  // Сводка должна показывать валюты, даже если долгов по ним нет.
+  for (const summary of getProjectSummaries()) {
+    if (summary.project.archivedAt != null) continue;
+    if (summary.earnedMinor > 0) debts[summary.project.currency] ??= { total: 0, overdue: 0 };
+  }
 
   return { journal, received, tax, debts, debtors };
 }

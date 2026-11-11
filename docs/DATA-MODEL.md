@@ -19,40 +19,38 @@ type Currency = "RUB" | "USD" | "EUR";
 
 type ProjectType = "AD" | "MUSIC_VIDEO" | "FILM" | "SERIES" | "YOUTUBE" | "OTHER";
 
+/** Единая шкала: статус и есть этап работы. */
 type ProjectStatus =
-  | "LEAD" | "QUOTED" | "APPROVED" | "IN_PROGRESS"
-  | "REVIEW" | "REVISIONS" | "DELIVERED" | "PAID" | "CLOSED"
-  | "ON_HOLD" | "CANCELLED";
-
-type StageKind =
-  | "CONFORM" | "PRIMARY" | "SECONDARY" | "LOOK_DEV"
-  | "REVIEW" | "REVISIONS" | "FINAL" | "DELIVERY";
-
-type StageStatus = "PENDING" | "ACTIVE" | "DONE";
-
-type QuoteItemKind = "FIXED" | "DAY" | "HOUR" | "MINUTE" | "CUSTOM";
-
-type PaymentMethod = "BANK" | "CARD" | "CASH" | "CRYPTO" | "OTHER";
+  | "DISCUSSION"         // Обсуждение — держу я
+  | "AWAITING_MATERIAL"  // Жду материал — держит заказчик
+  | "IN_PROGRESS"        // В работе — держу я
+  | "REVIEW"             // На проверке — держит заказчик
+  | "REVISIONS"          // Правки — держу я
+  | "DELIVERY";          // Сдача — держу я
 
 /** Срок: конкретная дата, плавающий (без даты) или неизвестен. */
 type DateMode = "DATE" | "FLOATING" | "UNKNOWN";
 
 /** Заказчик: физлицо (НПД 4%) или юрлицо (НПД 6%). */
 type EntityType = "INDIVIDUAL" | "LEGAL";
+
+/** Как считается база проекта. */
+type BillingType = "FIXED" | "HOURLY";
+
+type PaymentMethod = "TRANSFER" | "CASH" | "CRYPTO";
 ```
 
 ## ERD
 
 ```
-Project 1 ──── * Stage
+Project 1 ──── * ProjectExtra   (доплаты)
     │
-    ├── * QuoteItem
     ├── * Payment
-    ├── * TimeEntry
-    └── * Revision
+    ├── * TimeEntry             (часы)
+    └── * Revision              (журнал правок, без денег)
 ```
 
-Клиенты как отдельная сущность не ведутся: у проекта есть необязательное текстовое поле `client_name`. Отдельной таблицы настроек нет — все параметры проекта живут в самом проекте.
+Клиенты как отдельная сущность не ведутся: у проекта есть необязательное текстовое поле `client_name`. Этапов отдельной таблицей нет: этап — это статус проекта. Сметы из позиций нет: база проекта задаётся типом оплаты.
 
 ## Таблицы
 
@@ -64,52 +62,41 @@ Project 1 ──── * Stage
 | `title` | TEXT | да | Название проекта |
 | `client_name` | TEXT | нет | Заказчик, свободный текст |
 | `type` | TEXT | да | `ProjectType` |
-| `status` | TEXT | да | `ProjectStatus`, по умолчанию `LEAD` |
+| `status` | TEXT | да | `ProjectStatus`, по умолчанию `DISCUSSION` |
+| `status_changed_at` | INTEGER | да | Когда сменился статус |
 | `currency` | TEXT | да | Валюта договора |
 | `entity_type` | TEXT | да | `EntityType`, по умолчанию `LEGAL`; задаёт ставку налога |
-| `deadline` | TEXT | нет | Дедлайн, `YYYY-MM-DD`; заполнен только при `deadline_mode = DATE` |
+| `billing_type` | TEXT | да | `BillingType`, по умолчанию `FIXED` |
+| `fixed_amount_minor` | INTEGER | нет | Сумма для фикса |
+| `hourly_rate_minor` | INTEGER | нет | Ставка за час для почасовой |
+| `deadline` | TEXT | нет | Дедлайн; заполнен только при `deadline_mode = DATE` |
 | `deadline_mode` | TEXT | да | `DateMode`, по умолчанию `UNKNOWN` |
-| `payment_due_date` | TEXT | нет | Когда ожидается оплата; заполнен только при `payment_mode = DATE` |
+| `payment_due_date` | TEXT | нет | Когда ожидается оплата; только при `payment_mode = DATE` |
 | `payment_mode` | TEXT | да | `DateMode`, по умолчанию `UNKNOWN` |
-| `duration_minutes` | INTEGER | нет | Хронометраж для расчёта по минутам |
+| `duration_minutes` | INTEGER | нет | Хронометраж |
 | `units_label` | TEXT | нет | Что считаем: «сниппетов», «серий» |
 | `units_total` | INTEGER | нет | Сколько всего единиц |
 | `units_done` | INTEGER | да | Сколько закрыто, по умолчанию 0; не больше `units_total` |
 | `notes` | TEXT | нет | Заметки |
 | `created_at` | INTEGER | да | Unix ms |
 | `updated_at` | INTEGER | да | Unix ms |
-| `archived_at` | INTEGER | нет | Архив |
+| `archived_at` | INTEGER | нет | Архив: проект вне работы, долг остаётся в дебиторке |
 
 Индексы: `status`, `deadline`.
 
-### `stages`
+### `project_extras`
+
+Доплаты: доп. задачи, доп. минуты, пересъёмка.
 
 | Поле | Тип | Обяз. | Описание |
 |---|---|---|---|
 | `id` | TEXT PK | да | UUID |
-| `project_id` | TEXT FK → projects.id | да | Проект |
-| `kind` | TEXT | да | `StageKind` |
-| `status` | TEXT | да | `StageStatus`, по умолчанию `PENDING` |
-| `order_index` | INTEGER | да | Порядок в цепочке |
-| `due_date` | TEXT | нет | Срок этапа |
-| `completed_at` | INTEGER | нет | Когда завершён |
+| `project_id` | TEXT FK → projects.id | да | Проект, каскадное удаление |
+| `title` | TEXT | да | За что доплата |
+| `amount_minor` | INTEGER | да | Сумма |
+| `date` | TEXT | да | Дата, `YYYY-MM-DD` |
 | `note` | TEXT | нет | Заметка |
-
-Индексы: `project_id`.
-
-### `quote_items`
-
-| Поле | Тип | Обяз. | Описание |
-|---|---|---|---|
-| `id` | TEXT PK | да | UUID |
-| `project_id` | TEXT FK → projects.id | да | Проект |
-| `title` | TEXT | да | Название позиции |
-| `kind` | TEXT | да | `QuoteItemKind` |
-| `qty` | REAL | да | Количество (дни, минуты, штуки) |
-| `unit_price_minor` | INTEGER | да | Цена за единицу, минорные |
-| `amount_minor` | INTEGER | да | `round(qty × unit_price_minor)`, хранится для стабильности |
-| `order_index` | INTEGER | да | Порядок |
-| `note` | TEXT | нет | Заметка |
+| `created_at` | INTEGER | да | Unix ms |
 
 Индексы: `project_id`.
 
@@ -118,12 +105,12 @@ Project 1 ──── * Stage
 | Поле | Тип | Обяз. | Описание |
 |---|---|---|---|
 | `id` | TEXT PK | да | UUID |
-| `project_id` | TEXT FK → projects.id | да | Проект |
+| `project_id` | TEXT FK → projects.id | да | Проект, каскадное удаление |
 | `amount_minor` | INTEGER | да | Сумма в валюте платежа |
 | `currency` | TEXT | да | Валюта платежа |
 | `fx_rate_to_project` | REAL | нет | Курс к валюте проекта; обязателен, если валюты различаются |
 | `paid_at` | TEXT | да | Дата платежа, `YYYY-MM-DD` |
-| `method` | TEXT | да | `PaymentMethod` |
+| `method` | TEXT | да | `PaymentMethod`, по умолчанию `TRANSFER` |
 | `note` | TEXT | нет | Заметка |
 | `created_at` | INTEGER | да | Unix ms |
 
@@ -134,9 +121,9 @@ Project 1 ──── * Stage
 | Поле | Тип | Обяз. | Описание |
 |---|---|---|---|
 | `id` | TEXT PK | да | UUID |
-| `project_id` | TEXT FK → projects.id | да | Проект |
+| `project_id` | TEXT FK → projects.id | да | Проект, каскадное удаление |
 | `date` | TEXT | да | Дата, `YYYY-MM-DD` |
-| `days` | REAL | да | Количество смен (1, 0.5 и т.д.) |
+| `hours` | REAL | да | Отработано часов (1, 0.5, 8…) |
 | `note` | TEXT | нет | Заметка |
 | `created_at` | INTEGER | да | Unix ms |
 
@@ -144,13 +131,14 @@ Project 1 ──── * Stage
 
 ### `revisions`
 
+Журнал кругов правок. Денег не хранит: платные правки оформляются доплатой.
+
 | Поле | Тип | Обяз. | Описание |
 |---|---|---|---|
 | `id` | TEXT PK | да | UUID |
-| `project_id` | TEXT FK → projects.id | да | Проект |
+| `project_id` | TEXT FK → projects.id | да | Проект, каскадное удаление |
 | `round_number` | INTEGER | да | Номер круга |
 | `is_paid` | INTEGER | да | 0/1 |
-| `amount_minor` | INTEGER | нет | Сумма, если платный |
 | `note` | TEXT | нет | Заметка |
 | `created_at` | INTEGER | да | Unix ms |
 
@@ -160,10 +148,25 @@ Project 1 ──── * Stage
 
 Все расчёты — чистые функции в `src/lib/derived.ts`, покрыты тестами.
 
-### Сумма договора
+### Часы
 
 ```
-contractAmountMinor = Σ quote_items.amount_minor
+hours = Σ time_entries.hours
+```
+
+### База проекта
+
+```
+billingBaseMinor =
+  billing_type = HOURLY ? round(hourly_rate_minor × hours)
+                        : (fixed_amount_minor ?? 0)
+```
+
+### Заработано
+
+```
+extrasMinor = Σ project_extras.amount_minor
+earnedMinor = billingBaseMinor + extrasMinor
 ```
 
 ### Оплачено (в валюте проекта)
@@ -177,20 +180,29 @@ paidInProjectCurrency = Σ payments:
 ### Долг
 
 ```
-debtMinor = contractAmountMinor − paidInProjectCurrency
+debtMinor = earnedMinor − paidInProjectCurrency
 ```
 
-Отрицательный долг = переплата, показывается отдельно.
+Отрицательный долг = переплата.
 
 ### Статус оплаты
 
 | Условие | Статус |
 |---|---|
-| `debt == 0` | `PAID` |
-| `0 < paid < contract` | `PARTIAL` |
+| `paid >= earned` и `earned > 0` или `paid > 0` | `PAID` |
+| `0 < paid < earned` | `PARTIAL` |
 | `paid == 0` | `UNPAID` |
 
-> `projects.status` — рабочий статус, который пользователь двигает вручную (в нём есть `PAID` как этап закрытия). `paymentState` — вычисляемый и в БД не хранится. Если рабочий статус `PAID`, а долг больше нуля, интерфейс показывает расхождение, а не скрывает его.
+`paymentState` вычисляется и в БД не хранится.
+
+### Кто попадает в дебиторку
+
+```
+isBillable = archived_at != null
+          OR status ∈ { IN_PROGRESS, REVIEW, REVISIONS, DELIVERY }
+```
+
+Проекты в «Обсуждении» и «Жду материал» показывают сумму в карточке, но не попадают в общий долг: деньги ещё не заработаны. Архив с долгом остаётся в дебиторке.
 
 ### Просрочка
 
@@ -202,7 +214,7 @@ isOverdue = debtMinor > 0 AND dueDate != null AND dueDate < today
 overdueDays = differenceInCalendarDays(today, dueDate)
 ```
 
-Режимы `FLOATING` и `UNKNOWN` не создают дату: такие проекты не попадают в просрочку и в блок «Горит». При смене режима дата очищается (`null`), чтобы в базе не оставался устаревший срок.
+Режимы `FLOATING` и `UNKNOWN` не создают дату: такие проекты не попадают в просрочку и в блок «Горит».
 
 ### Налог НПД
 
@@ -223,23 +235,18 @@ unitsDone   — закрыто, 0 ≤ unitsDone ≤ unitsTotal
 progress    = unitsTotal > 0 ? round(unitsDone / unitsTotal × 100) : 0
 ```
 
-Объём не связан со сметой и этапами: это отдельный счётчик готовности.
-
-### План и факт смен
-
-```
-planDays = Σ quote_items.qty WHERE kind = 'DAY'
-factDays = Σ time_entries.days
-```
+Объём не связан с оплатой: это отдельный счётчик готовности.
 
 ### Показатели дашборда
 
 | Блок | Правило |
 |---|---|
-| «Горит» | `deadline_mode = DATE`, `deadline` в ближайшие 3 дня или просрочен, статус не `CLOSED`/`CANCELLED` |
-| «Должны мне» | `Σ debtMinor` по проектам, сгруппировано по `project.currency`, с числом проектов |
-| «Сдано, но не оплачено» | `status = DELIVERED AND debtMinor > 0` |
-| «На ревью» | `status = REVIEW`, сортировка по давности |
+| «Ждут меня» | статус `DISCUSSION`, `IN_PROGRESS`, `REVISIONS`, `DELIVERY`; сортировка по давности статуса |
+| «Ждут заказчика» | статус `AWAITING_MATERIAL`, `REVIEW` |
+| «Горит» | `deadline_mode = DATE`, `deadline` в ближайшие 3 дня или просрочен |
+| «Должны мне» | `Σ debtMinor` по `isBillable`, раздельно по валютам, с числом проектов |
+
+Архивные проекты в «Ждут меня», «Ждут заказчика» и «Горит» не попадают.
 
 ## Мультивалютность
 
@@ -259,11 +266,13 @@ factDays = Σ time_entries.days
 - При старте приложение проверяет и применяет миграции автоматически.
 - Миграции только вперёд; откат — через бэкап.
 - Миграции выполняются с `PRAGMA foreign_keys = OFF` (переключается до транзакции в `migrate.ts`), после — `PRAGMA foreign_key_check`. Это нужно для пересборки таблиц: SQLite не умеет удалять колонку с внешним ключом.
+- `0003` переносит старые данные: сумма позиций сметы → `fixed_amount_minor`, дни → часы (×8), старые статусы → новые, способы оплаты → новые. `0004` удаляет `stages`, `quote_items`, `amount_minor` у правок и колонку `days`.
 
 ## Целостность
 
 - `PRAGMA foreign_keys = ON` в рабочем режиме.
 - `PRAGMA journal_mode = WAL`.
-- Удаление проекта удаляет связанные `stages`, `quote_items`, `payments`, `time_entries`, `revisions` (каскад).
+- Удаление проекта удаляет связанные `project_extras`, `payments`, `time_entries`, `revisions` (каскад).
 - `units_done` не может превышать `units_total`: ограничение проверяется в Server Action.
 - Даты хранятся только для режима `DATE`; при других режимах — `NULL`.
+- `fixed_amount_minor` и `hourly_rate_minor` — `NULL`, если не заданы; пустая строка формы в `NULL` не превращается сама, это делает action.

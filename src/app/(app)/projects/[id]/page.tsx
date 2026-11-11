@@ -6,26 +6,25 @@ import { Money } from "@/components/money";
 import { DueDate } from "@/components/due-date";
 import { ProjectStatusSelect } from "@/components/project-status-select";
 import { ProjectUnits } from "@/components/project-units";
-import { StageList } from "@/components/stage-list";
+import { PaymentStateBadge } from "@/components/payment-state-badge";
 import { ProjectDialog } from "@/components/forms/project-dialog";
-import { QuoteItemDialog } from "@/components/forms/quote-item-dialog";
+import { ExtraDialog } from "@/components/forms/extra-dialog";
 import { PaymentDialog } from "@/components/forms/payment-dialog";
 import { TimeEntryDialog } from "@/components/forms/time-entry-dialog";
 import { RevisionDialog } from "@/components/forms/revision-dialog";
-import { PaymentStateBadge } from "@/components/payment-state-badge";
 import { ConfirmButton } from "@/components/confirm-button";
 import { getProjectDetail } from "@/lib/queries/projects";
-import { deleteProject } from "@/lib/actions/projects";
-import { deleteQuoteItem } from "@/lib/actions/quote-items";
+import { archiveProject, deleteProject, unarchiveProject } from "@/lib/actions/projects";
+import { deleteExtra } from "@/lib/actions/extras";
 import { deletePayment } from "@/lib/actions/payments";
 import { deleteTimeEntry } from "@/lib/actions/time-entries";
 import { deleteRevision } from "@/lib/actions/revisions";
 import {
+  BILLING_TYPE_LABEL,
   DATE_MODE_LABEL,
   ENTITY_TYPE_LABEL,
   PAYMENT_METHOD_LABEL,
   PROJECT_TYPE_LABEL,
-  QUOTE_ITEM_KIND_LABEL,
 } from "@/lib/constants";
 import { taxRatePercent } from "@/lib/derived";
 import { formatMoney, isCurrency } from "@/lib/money";
@@ -38,29 +37,35 @@ export default async function ProjectDetailPage({ params }: { params: Promise<{ 
 
   const {
     project,
-    stages,
-    items,
+    extras,
     payments,
     timeEntries,
     revisions,
-    contractMinor,
+    baseMinor,
+    extrasMinor,
+    earnedMinor,
     paidMinor,
     debtMinor,
     taxMinor,
     paymentState,
-    planDays,
-    factDays,
+    hours,
   } = detail;
 
   const projectOptions = [{ id: project.id, title: project.title, currency: project.currency }];
   const nextRound = revisions.reduce((max, revision) => Math.max(max, revision.roundNumber), 0) + 1;
   const currency = isCurrency(project.currency) ? project.currency : "RUB";
   const taxRate = taxRatePercent(project.entityType);
+  const archived = project.archivedAt != null;
+
+  const billingLine =
+    project.billingType === "HOURLY"
+      ? `${formatMoney(project.hourlyRateMinor ?? 0, currency)}/ч × ${hours} ч = ${formatMoney(baseMinor, currency)}`
+      : `Фикс ${formatMoney(project.fixedAmountMinor ?? 0, currency)}`;
 
   return (
     <div className="space-y-4">
       <Link
-        href="/projects"
+        href={archived ? "/projects?archived=1" : "/projects"}
         className="inline-flex items-center gap-1 text-sm text-muted hover:text-text"
       >
         <ArrowLeft className="h-4 w-4" /> Проекты
@@ -68,7 +73,14 @@ export default async function ProjectDetailPage({ params }: { params: Promise<{ 
 
       <div className="flex flex-wrap items-start justify-between gap-4">
         <div>
-          <h1 className="text-xl font-semibold tracking-tight">{project.title}</h1>
+          <h1 className="flex items-center gap-2 text-xl font-semibold tracking-tight">
+            {project.title}
+            {archived ? (
+              <span className="rounded-full border border-border px-2 py-0.5 text-xs font-normal text-muted">
+                В архиве
+              </span>
+            ) : null}
+          </h1>
           <p className="mt-1 text-sm text-muted">
             {project.clientName ?? "Без заказчика"}
             {" · "}
@@ -83,11 +95,28 @@ export default async function ProjectDetailPage({ params }: { params: Promise<{ 
         <div className="flex flex-wrap items-center gap-2">
           <ProjectStatusSelect projectId={project.id} status={project.status} />
           <ProjectDialog project={project} />
+          {archived ? (
+            <ConfirmButton
+              action={unarchiveProject}
+              fields={{ id: project.id }}
+              label="Вернуть"
+              confirmText="Вернуть проект из архива?"
+              successText="Проект возвращён"
+            />
+          ) : (
+            <ConfirmButton
+              action={archiveProject}
+              fields={{ id: project.id }}
+              label="В архив"
+              confirmText="Убрать проект в архив? Долг останется в дебиторке."
+              successText="Проект в архиве"
+            />
+          )}
           <ConfirmButton
             action={deleteProject}
             fields={{ id: project.id }}
             label="Удалить"
-            confirmText="Удалить проект со сметой, платежами, сменами и правками?"
+            confirmText="Удалить проект с доплатами, платежами, часами и правками?"
             variant="danger"
           />
         </div>
@@ -118,43 +147,56 @@ export default async function ProjectDetailPage({ params }: { params: Promise<{ 
             Деньги <PaymentStateBadge state={paymentState} />
           </CardTitle>
           <div className="flex gap-2">
-            <QuoteItemDialog projectId={project.id} />
-            <PaymentDialog projects={projectOptions} projectId={project.id} />
+            <ExtraDialog projectId={project.id} />
+            <PaymentDialog
+              projects={projectOptions}
+              projectId={project.id}
+              prefillAmount={debtMinor > 0 ? debtMinor : undefined}
+              triggerLabel={debtMinor > 0 ? "Оплачено" : "+ Платёж"}
+            />
           </div>
         </CardHeader>
         <CardContent className="space-y-4">
-          {items.length === 0 ? (
-            <p className="text-sm text-muted">Смета пуста.</p>
-          ) : (
+          <div className="rounded-md border border-border px-3 py-2 text-sm">
+            <span className="text-muted">
+              {BILLING_TYPE_LABEL[project.billingType] ?? project.billingType}:{" "}
+            </span>
+            {billingLine}
+          </div>
+
+          {extras.length > 0 ? (
             <div className="divide-y divide-border rounded-md border border-border">
-              {items.map((item) => (
-                <div key={item.id} className="flex items-center justify-between gap-3 px-3 py-2">
+              {extras.map((extra) => (
+                <div key={extra.id} className="flex items-center justify-between gap-3 px-3 py-2">
                   <div className="min-w-0">
-                    <p className="truncate text-sm">{item.title}</p>
+                    <p className="truncate text-sm">{extra.title}</p>
                     <p className="text-xs text-muted">
-                      {QUOTE_ITEM_KIND_LABEL[item.kind] ?? item.kind} · {item.qty} ×{" "}
-                      <Money minor={item.unitPriceMinor} currency={project.currency} />
+                      {extra.date}
+                      {extra.note ? ` · ${extra.note}` : ""}
                     </p>
                   </div>
                   <div className="flex items-center gap-2">
-                    <Money minor={item.amountMinor} currency={project.currency} />
-                    <QuoteItemDialog projectId={project.id} item={item} />
+                    <Money minor={extra.amountMinor} currency={project.currency} />
+                    <ExtraDialog projectId={project.id} extra={extra} />
                     <ConfirmButton
-                      action={deleteQuoteItem}
-                      fields={{ id: item.id, projectId: project.id }}
+                      action={deleteExtra}
+                      fields={{ id: extra.id, projectId: project.id }}
                       label="×"
-                      confirmText="Удалить позицию сметы?"
+                      confirmText="Удалить доплату?"
                     />
                   </div>
                 </div>
               ))}
             </div>
+          ) : (
+            <p className="text-sm text-muted">Доплат нет.</p>
           )}
 
           <div className="grid grid-cols-2 gap-3 rounded-md bg-surface-2 p-3 text-sm sm:grid-cols-4">
             <div>
-              <p className="text-xs text-muted">Смета</p>
-              <Money minor={contractMinor} currency={project.currency} className="font-medium" />
+              <p className="text-xs text-muted">Заработано</p>
+              <Money minor={earnedMinor} currency={project.currency} className="font-medium" />
+              {extrasMinor > 0 ? <p className="text-[11px] text-muted">база + доплаты</p> : null}
             </div>
             <div>
               <p className="text-xs text-muted">Оплачено</p>
@@ -184,13 +226,6 @@ export default async function ProjectDetailPage({ params }: { params: Promise<{ 
             total={project.unitsTotal}
             done={project.unitsDone}
           />
-
-          {project.status === "PAID" && debtMinor > 0 ? (
-            <p className="rounded-md border border-warning/30 bg-warning/10 px-3 py-2 text-xs text-warning">
-              Статус «Оплачен», но по расчёту долг {formatMoney(debtMinor, currency)}. Проверьте
-              платежи или статус.
-            </p>
-          ) : null}
 
           {payments.length > 0 ? (
             <div className="space-y-1">
@@ -224,31 +259,20 @@ export default async function ProjectDetailPage({ params }: { params: Promise<{ 
 
       <div className="grid gap-4 lg:grid-cols-2">
         <Card>
-          <CardHeader>
-            <CardTitle>Этапы</CardTitle>
-          </CardHeader>
-          <CardContent>
-            <StageList projectId={project.id} stages={stages} />
-          </CardContent>
-        </Card>
-
-        <Card>
           <CardHeader className="flex items-center justify-between">
-            <CardTitle>Смены</CardTitle>
+            <CardTitle>Часы</CardTitle>
             <TimeEntryDialog projects={projectOptions} projectId={project.id} />
           </CardHeader>
           <CardContent>
-            <p className="mb-2 text-xs text-muted">
-              План: {planDays} · Факт: {factDays}
-            </p>
+            <p className="mb-2 text-xs text-muted">Всего: {hours} ч</p>
             {timeEntries.length === 0 ? (
-              <p className="text-sm text-muted">Смен пока нет.</p>
+              <p className="text-sm text-muted">Записей нет.</p>
             ) : (
               <div className="space-y-1">
                 {timeEntries.map((entry) => (
                   <div key={entry.id} className="flex items-center justify-between gap-2 text-sm">
                     <span className="min-w-0 truncate text-muted">
-                      {entry.date} · {entry.days} смен{entry.note ? ` · ${entry.note}` : ""}
+                      {entry.date} · {entry.hours} ч{entry.note ? ` · ${entry.note}` : ""}
                     </span>
                     <span className="flex items-center gap-2">
                       <TimeEntryDialog
@@ -260,7 +284,7 @@ export default async function ProjectDetailPage({ params }: { params: Promise<{ 
                         action={deleteTimeEntry}
                         fields={{ id: entry.id, projectId: project.id }}
                         label="×"
-                        confirmText="Удалить смену?"
+                        confirmText="Удалить запись часов?"
                       />
                     </span>
                   </div>
@@ -287,9 +311,6 @@ export default async function ProjectDetailPage({ params }: { params: Promise<{ 
                   >
                     <span className="min-w-0 truncate text-muted">
                       Круг {revision.roundNumber} · {revision.isPaid ? "платно" : "бесплатно"}
-                      {revision.amountMinor != null
-                        ? ` · ${formatMoney(revision.amountMinor, currency)}`
-                        : ""}
                       {revision.note ? ` · ${revision.note}` : ""}
                     </span>
                     <ConfirmButton

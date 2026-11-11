@@ -94,18 +94,9 @@ if (!csc) {
 
 console.log("→ Сборка папки dist/ColorCRM…");
 
-// Папка data — это база пользователя. Пересборка не должна её трогать:
-// откладываем в сторону и возвращаем после сборки.
+// Пересборка полностью очищает dist\ColorCRM, включая data\.
+// Рабочие данные живут в отдельной папке, которую пользователь копирует сам.
 const dataDir = path.join(target, "data");
-const dataStash = target + ".data-stash";
-let hasData = false;
-
-if (fs.existsSync(dataDir)) {
-  fs.rmSync(dataStash, { recursive: true, force: true });
-  fs.renameSync(dataDir, dataStash);
-  hasData = true;
-  console.log("  data/ сохранена и будет возвращена.");
-}
 
 fs.rmSync(target, { recursive: true, force: true });
 fs.mkdirSync(target, { recursive: true });
@@ -147,29 +138,23 @@ execFileSync(
   { stdio: "inherit" },
 );
 
-if (hasData) {
-  fs.rmSync(dataDir, { recursive: true, force: true });
-  fs.renameSync(dataStash, dataDir);
-  console.log("  data/ возвращена на место.");
-} else {
-  fs.mkdirSync(dataDir, { recursive: true });
-  fs.writeFileSync(
-    path.join(dataDir, "README.txt"),
-    [
-      "Здесь хранятся данные ColorCRM.",
-      "",
-      "crm.db        — база данных",
-      "backups\\      — автоматические бэкапы (30 последних)",
-      "logs\\         — логи запуска и сервера",
-      "browser\\      — профиль окна Edge (кэш, можно удалить)",
-      "",
-      "Чтобы перенести данные на другой ПК, скопируйте всю папку ColorCRM целиком.",
-      "Папку data\\ не удаляйте — в ней вся история.",
-      "",
-    ].join("\r\n"),
-    "utf8",
-  );
-}
+fs.mkdirSync(dataDir, { recursive: true });
+fs.writeFileSync(
+  path.join(dataDir, "README.txt"),
+  [
+    "Здесь хранятся данные ColorCRM.",
+    "",
+    "crm.db        — база данных",
+    "backups\\      — автоматические бэкапы (30 последних)",
+    "logs\\         — логи запуска и сервера",
+    "browser\\      — профиль окна Edge (кэш, можно удалить)",
+    "",
+    "Чтобы перенести данные на другой ПК, скопируйте всю папку ColorCRM целиком.",
+    "Папку data\\ не удаляйте — в ней вся история.",
+    "",
+  ].join("\r\n"),
+  "utf8",
+);
 
 fs.writeFileSync(
   path.join(target, "README.txt"),

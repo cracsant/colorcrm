@@ -40,7 +40,9 @@ export function getFinance(month?: string, currency?: string): FinanceData {
   const projectRows = db.select().from(projects).all();
   const projectsById = new Map(projectRows.map((project) => [project.id, project]));
 
-  const monthPayments = paymentRows.filter((payment) => !month || payment.paidAt.startsWith(month));
+  const monthPayments = paymentRows
+    .filter((payment) => !month || payment.paidAt.startsWith(month))
+    .filter((payment) => !currency || payment.currency === currency);
 
   const received: Record<string, number> = {};
   const tax: Record<string, number> = {};

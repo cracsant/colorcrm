@@ -84,7 +84,6 @@ crm/
 │   │   │   ├── projects/
 │   │   │   │   ├── page.tsx          # список / канбан
 │   │   │   │   └── [id]/page.tsx     # карточка
-│   │   │   ├── clients/
 │   │   │   ├── finance/
 │   │   │   ├── time/
 │   │   │   └── settings/

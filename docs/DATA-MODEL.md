@@ -17,8 +17,6 @@
 ```ts
 type Currency = "RUB" | "USD" | "EUR";
 
-type ClientKind = "STUDIO" | "PRODUCTION" | "DIRECTOR" | "BRAND" | "AGENCY" | "OTHER";
-
 type ProjectType = "AD" | "MUSIC_VIDEO" | "FILM" | "SERIES" | "YOUTUBE" | "OTHER";
 
 type ProjectStatus =
@@ -36,63 +34,53 @@ type QuoteItemKind = "FIXED" | "DAY" | "HOUR" | "MINUTE" | "CUSTOM";
 
 type PaymentMethod = "BANK" | "CARD" | "CASH" | "CRYPTO" | "OTHER";
 
-type TaxRegime = "SELF_EMPLOYED" | "IP" | "INDIVIDUAL";
+/** Срок: конкретная дата, плавающий (без даты) или неизвестен. */
+type DateMode = "DATE" | "FLOATING" | "UNKNOWN";
+
+/** Заказчик: физлицо (НПД 4%) или юрлицо (НПД 6%). */
+type EntityType = "INDIVIDUAL" | "LEGAL";
 ```
 
 ## ERD
 
 ```
-Client 1 ──── * Project 1 ──── * Stage
-                   │
-                   ├── * QuoteItem
-                   ├── * Payment
-                   ├── * TimeEntry
-                   └── * Revision
-
-Setting — отдельная key-value таблица
+Project 1 ──── * Stage
+    │
+    ├── * QuoteItem
+    ├── * Payment
+    ├── * TimeEntry
+    └── * Revision
 ```
 
+Клиенты как отдельная сущность не ведутся: у проекта есть необязательное текстовое поле `client_name`. Отдельной таблицы настроек нет — все параметры проекта живут в самом проекте.
+
 ## Таблицы
-
-### `clients`
-
-| Поле | Тип | Обяз. | Описание |
-|---|---|---|---|
-| `id` | TEXT PK | да | UUID |
-| `name` | TEXT | да | Название клиента / студии |
-| `kind` | TEXT | да | `ClientKind` |
-| `contact_name` | TEXT | нет | Контактное лицо |
-| `email` | TEXT | нет | Почта |
-| `phone` | TEXT | нет | Телефон |
-| `telegram` | TEXT | нет | Telegram |
-| `legal_name` | TEXT | нет | Юрлицо / ИП |
-| `inn` | TEXT | нет | ИНН |
-| `default_currency` | TEXT | да | Валюта по умолчанию, `RUB` |
-| `note` | TEXT | нет | Заметка |
-| `created_at` | INTEGER | да | Unix ms |
-| `updated_at` | INTEGER | да | Unix ms |
-
-Индексы: `name`.
 
 ### `projects`
 
 | Поле | Тип | Обяз. | Описание |
 |---|---|---|---|
 | `id` | TEXT PK | да | UUID |
-| `client_id` | TEXT FK → clients.id | да | Клиент |
 | `title` | TEXT | да | Название проекта |
+| `client_name` | TEXT | нет | Заказчик, свободный текст |
 | `type` | TEXT | да | `ProjectType` |
 | `status` | TEXT | да | `ProjectStatus`, по умолчанию `LEAD` |
 | `currency` | TEXT | да | Валюта договора |
-| `deadline` | TEXT | нет | Дедлайн, `YYYY-MM-DD` |
-| `payment_due_date` | TEXT | нет | Когда ожидается оплата; если нет — берётся `deadline` |
+| `entity_type` | TEXT | да | `EntityType`, по умолчанию `LEGAL`; задаёт ставку налога |
+| `deadline` | TEXT | нет | Дедлайн, `YYYY-MM-DD`; заполнен только при `deadline_mode = DATE` |
+| `deadline_mode` | TEXT | да | `DateMode`, по умолчанию `UNKNOWN` |
+| `payment_due_date` | TEXT | нет | Когда ожидается оплата; заполнен только при `payment_mode = DATE` |
+| `payment_mode` | TEXT | да | `DateMode`, по умолчанию `UNKNOWN` |
 | `duration_minutes` | INTEGER | нет | Хронометраж для расчёта по минутам |
+| `units_label` | TEXT | нет | Что считаем: «сниппетов», «серий» |
+| `units_total` | INTEGER | нет | Сколько всего единиц |
+| `units_done` | INTEGER | да | Сколько закрыто, по умолчанию 0; не больше `units_total` |
 | `notes` | TEXT | нет | Заметки |
 | `created_at` | INTEGER | да | Unix ms |
 | `updated_at` | INTEGER | да | Unix ms |
 | `archived_at` | INTEGER | нет | Архив |
 
-Индексы: `client_id`, `status`, `deadline`.
+Индексы: `status`, `deadline`.
 
 ### `stages`
 
@@ -168,15 +156,6 @@ Setting — отдельная key-value таблица
 
 Индексы: `project_id`.
 
-### `settings`
-
-| Поле | Тип | Обяз. | Описание |
-|---|---|---|---|
-| `key` | TEXT PK | да | Ключ |
-| `value` | TEXT | да | JSON-значение |
-
-Ключи v1: `baseCurrency`, `taxRegime`, `taxRate`, `stageTemplates`, `backupKeep`, `lastBackupAt`.
-
 ## Расчёты
 
 Все расчёты — чистые функции в `src/lib/derived.ts`, покрыты тестами.
@@ -216,10 +195,35 @@ debtMinor = contractAmountMinor − paidInProjectCurrency
 ### Просрочка
 
 ```
-dueDate = payment_due_date ?? deadline
-isOverdue = debtMinor > 0 AND dueDate < today
+dueDate = payment_mode = DATE и payment_due_date задан ? payment_due_date
+        : deadline_mode = DATE и deadline задан      ? deadline
+        : null
+isOverdue = debtMinor > 0 AND dueDate != null AND dueDate < today
 overdueDays = differenceInCalendarDays(today, dueDate)
 ```
+
+Режимы `FLOATING` и `UNKNOWN` не создают дату: такие проекты не попадают в просрочку и в блок «Горит». При смене режима дата очищается (`null`), чтобы в базе не оставался устаревший срок.
+
+### Налог НПД
+
+```
+taxRate = entity_type = INDIVIDUAL ? 4 : 6      (проценты)
+taxMinor(amount, entityType) = round(amount × taxRate / 100)
+```
+
+- В карточке проекта налог считается с оплаченной суммы.
+- В «Финансах» — с поступивших платежей за выбранный месяц, раздельно по валютам платежей.
+- Это оценка: расходы не вычитаются, валюты не конвертируются.
+
+### Объём проекта
+
+```
+unitsTotal  — план (например, 6 сниппетов)
+unitsDone   — закрыто, 0 ≤ unitsDone ≤ unitsTotal
+progress    = unitsTotal > 0 ? round(unitsDone / unitsTotal × 100) : 0
+```
+
+Объём не связан со сметой и этапами: это отдельный счётчик готовности.
 
 ### План и факт смен
 
@@ -232,8 +236,8 @@ factDays = Σ time_entries.days
 
 | Блок | Правило |
 |---|---|
-| «Горит» | `deadline` в ближайшие 3 дня или просрочен, статус не `CLOSED`/`CANCELLED` |
-| «Должны мне» | `Σ debtMinor` по проектам, сгруппировано по `project.currency` |
+| «Горит» | `deadline_mode = DATE`, `deadline` в ближайшие 3 дня или просрочен, статус не `CLOSED`/`CANCELLED` |
+| «Должны мне» | `Σ debtMinor` по проектам, сгруппировано по `project.currency`, с числом проектов |
 | «Сдано, но не оплачено» | `status = DELIVERED AND debtMinor > 0` |
 | «На ревью» | `status = REVIEW`, сортировка по давности |
 
@@ -254,10 +258,12 @@ factDays = Σ time_entries.days
 - `npm run db:migrate` применяет.
 - При старте приложение проверяет и применяет миграции автоматически.
 - Миграции только вперёд; откат — через бэкап.
+- Миграции выполняются с `PRAGMA foreign_keys = OFF` (переключается до транзакции в `migrate.ts`), после — `PRAGMA foreign_key_check`. Это нужно для пересборки таблиц: SQLite не умеет удалять колонку с внешним ключом.
 
 ## Целостность
 
-- `PRAGMA foreign_keys = ON`.
+- `PRAGMA foreign_keys = ON` в рабочем режиме.
 - `PRAGMA journal_mode = WAL`.
-- Удаление клиента с проектами запрещено на уровне UI: сначала архивировать проекты.
 - Удаление проекта удаляет связанные `stages`, `quote_items`, `payments`, `time_entries`, `revisions` (каскад).
+- `units_done` не может превышать `units_total`: ограничение проверяется в Server Action.
+- Даты хранятся только для режима `DATE`; при других режимах — `NULL`.

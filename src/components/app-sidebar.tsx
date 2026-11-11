@@ -2,13 +2,12 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { CalendarDays, FolderKanban, LayoutDashboard, Settings, Users, Wallet } from "lucide-react";
+import { CalendarDays, FolderKanban, LayoutDashboard, Settings, Wallet } from "lucide-react";
 import { cn } from "@/lib/utils";
 
 const ITEMS = [
   { href: "/", label: "Сегодня", icon: LayoutDashboard },
   { href: "/projects", label: "Проекты", icon: FolderKanban },
-  { href: "/clients", label: "Клиенты", icon: Users },
   { href: "/finance", label: "Финансы", icon: Wallet },
   { href: "/time", label: "Смены", icon: CalendarDays },
 ];

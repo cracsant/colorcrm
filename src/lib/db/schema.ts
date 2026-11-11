@@ -1,46 +1,29 @@
 import { index, integer, real, sqliteTable, text } from "drizzle-orm/sqlite-core";
 
-export const clients = sqliteTable(
-  "clients",
-  {
-    id: text("id").primaryKey(),
-    name: text("name").notNull(),
-    kind: text("kind").notNull(),
-    contactName: text("contact_name"),
-    email: text("email"),
-    phone: text("phone"),
-    telegram: text("telegram"),
-    legalName: text("legal_name"),
-    inn: text("inn"),
-    defaultCurrency: text("default_currency").notNull().default("RUB"),
-    note: text("note"),
-    createdAt: integer("created_at").notNull(),
-    updatedAt: integer("updated_at").notNull(),
-  },
-  (table) => [index("clients_name_idx").on(table.name)],
-);
-
 export const projects = sqliteTable(
   "projects",
   {
     id: text("id").primaryKey(),
-    clientId: text("client_id")
-      .notNull()
-      .references(() => clients.id, { onDelete: "restrict" }),
     title: text("title").notNull(),
+    clientName: text("client_name"),
     type: text("type").notNull(),
     status: text("status").notNull().default("LEAD"),
     currency: text("currency").notNull().default("RUB"),
+    entityType: text("entity_type").notNull().default("LEGAL"),
     deadline: text("deadline"),
+    deadlineMode: text("deadline_mode").notNull().default("UNKNOWN"),
     paymentDueDate: text("payment_due_date"),
+    paymentMode: text("payment_mode").notNull().default("UNKNOWN"),
     durationMinutes: integer("duration_minutes"),
+    unitsLabel: text("units_label"),
+    unitsTotal: integer("units_total"),
+    unitsDone: integer("units_done").notNull().default(0),
     notes: text("notes"),
     createdAt: integer("created_at").notNull(),
     updatedAt: integer("updated_at").notNull(),
     archivedAt: integer("archived_at"),
   },
   (table) => [
-    index("projects_client_idx").on(table.clientId),
     index("projects_status_idx").on(table.status),
     index("projects_deadline_idx").on(table.deadline),
   ],
@@ -136,13 +119,6 @@ export const revisions = sqliteTable(
   (table) => [index("revisions_project_idx").on(table.projectId)],
 );
 
-export const settings = sqliteTable("settings", {
-  key: text("key").primaryKey(),
-  value: text("value").notNull(),
-});
-
-export type Client = typeof clients.$inferSelect;
-export type NewClient = typeof clients.$inferInsert;
 export type Project = typeof projects.$inferSelect;
 export type NewProject = typeof projects.$inferInsert;
 export type Stage = typeof stages.$inferSelect;

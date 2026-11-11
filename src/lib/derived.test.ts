@@ -8,6 +8,8 @@ import {
   paidInProjectCurrency,
   paymentState,
   planDays,
+  taxMinor,
+  taxRatePercent,
 } from "./derived";
 
 describe("contractAmountMinor", () => {
@@ -130,5 +132,33 @@ describe("plan and fact days", () => {
 
   it("sums fact days", () => {
     expect(factDays([{ days: 1 }, { days: 0.5 }])).toBe(1.5);
+  });
+});
+
+describe("taxMinor", () => {
+  it("takes 4% from individuals", () => {
+    expect(taxMinor(100_000, "INDIVIDUAL")).toBe(4_000);
+  });
+
+  it("takes 6% from legal entities", () => {
+    expect(taxMinor(100_000, "LEGAL")).toBe(6_000);
+  });
+
+  it("rounds to whole minor units", () => {
+    expect(taxMinor(33_333, "LEGAL")).toBe(2_000);
+    expect(taxMinor(1, "INDIVIDUAL")).toBe(0);
+  });
+
+  it("treats unknown entity type as legal", () => {
+    expect(taxMinor(100_000, "SOMETHING")).toBe(6_000);
+  });
+
+  it("returns zero for zero income", () => {
+    expect(taxMinor(0, "LEGAL")).toBe(0);
+  });
+
+  it("exposes the rate for the UI", () => {
+    expect(taxRatePercent("INDIVIDUAL")).toBe(4);
+    expect(taxRatePercent("LEGAL")).toBe(6);
   });
 });

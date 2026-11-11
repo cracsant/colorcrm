@@ -1,24 +1,8 @@
 import { cache } from "react";
 import { asc, desc, eq } from "drizzle-orm";
 import { db } from "@/lib/db";
-import {
-  clients,
-  payments,
-  projects,
-  quoteItems,
-  revisions,
-  stages,
-  timeEntries,
-} from "@/lib/db/schema";
-import type {
-  Client,
-  Payment,
-  Project,
-  QuoteItem,
-  Revision,
-  Stage,
-  TimeEntry,
-} from "@/lib/db/schema";
+import { payments, projects, quoteItems, revisions, stages, timeEntries } from "@/lib/db/schema";
+import type { Payment, Project, QuoteItem, Revision, Stage, TimeEntry } from "@/lib/db/schema";
 import {
   contractAmountMinor,
   debtMinor,
@@ -26,17 +10,25 @@ import {
   overdueDays,
   paidInProjectCurrency,
   paymentState,
+  taxMinor,
   type PaymentState,
 } from "@/lib/derived";
 import { todayISO } from "@/lib/dates";
 import { groupBy } from "./helpers";
 
+/** Срок оплаты с учётом режима: плавающий и неизвестный не дают даты. */
+export function effectiveDueDate(project: Project): string | null {
+  if (project.paymentMode === "DATE" && project.paymentDueDate) return project.paymentDueDate;
+  if (project.deadlineMode === "DATE" && project.deadline) return project.deadline;
+  return null;
+}
+
 export type ProjectSummary = {
   project: Project;
-  client: Client | null;
   contractMinor: number;
   paidMinor: number;
   debtMinor: number;
+  taxMinor: number;
   paymentState: PaymentState;
   overdue: boolean;
   overdueDays: number;
@@ -46,12 +38,10 @@ export type ProjectSummary = {
 
 export const getProjectSummaries = cache((): ProjectSummary[] => {
   const projectRows = db.select().from(projects).orderBy(desc(projects.updatedAt)).all();
-  const clientRows = db.select().from(clients).all();
   const itemRows = db.select().from(quoteItems).all();
   const paymentRows = db.select().from(payments).all();
   const timeRows = db.select().from(timeEntries).all();
 
-  const clientsById = new Map(clientRows.map((client) => [client.id, client]));
   const itemsByProject = groupBy(itemRows, (item) => item.projectId);
   const paymentsByProject = groupBy(paymentRows, (payment) => payment.projectId);
   const timeByProject = groupBy(timeRows, (entry) => entry.projectId);
@@ -65,15 +55,15 @@ export const getProjectSummaries = cache((): ProjectSummary[] => {
     const contract = contractAmountMinor(items);
     const paid = paidInProjectCurrency(projectPayments, project.currency);
     const debt = debtMinor(contract, paid);
-    const dueDate = project.paymentDueDate ?? project.deadline;
+    const dueDate = effectiveDueDate(project);
     const overdue = isOverdue(debt, dueDate, today);
 
     return {
       project,
-      client: clientsById.get(project.clientId) ?? null,
       contractMinor: contract,
       paidMinor: paid,
       debtMinor: debt,
+      taxMinor: taxMinor(paid, project.entityType),
       paymentState: paymentState(contract, paid),
       overdue,
       overdueDays: overdue ? overdueDays(dueDate, today) : 0,
@@ -98,7 +88,6 @@ export function getProjectOptions(): ProjectOption[] {
 export type ProjectFilters = {
   q?: string;
   status?: string;
-  clientId?: string;
   currency?: string;
   onlyDebt?: boolean;
 };
@@ -111,11 +100,10 @@ export function listProjects(filters: ProjectFilters = {}): ProjectSummary[] {
     rows = rows.filter(
       (row) =>
         row.project.title.toLowerCase().includes(query) ||
-        (row.client?.name.toLowerCase().includes(query) ?? false),
+        (row.project.clientName?.toLowerCase().includes(query) ?? false),
     );
   }
   if (filters.status) rows = rows.filter((row) => row.project.status === filters.status);
-  if (filters.clientId) rows = rows.filter((row) => row.project.clientId === filters.clientId);
   if (filters.currency) rows = rows.filter((row) => row.project.currency === filters.currency);
   if (filters.onlyDebt) rows = rows.filter((row) => row.debtMinor > 0);
 
@@ -124,7 +112,6 @@ export function listProjects(filters: ProjectFilters = {}): ProjectSummary[] {
 
 export type ProjectDetail = {
   project: Project;
-  client: Client | null;
   stages: Stage[];
   items: QuoteItem[];
   payments: Payment[];
@@ -133,6 +120,7 @@ export type ProjectDetail = {
   contractMinor: number;
   paidMinor: number;
   debtMinor: number;
+  taxMinor: number;
   paymentState: PaymentState;
   overdue: boolean;
   overdueDays: number;
@@ -144,7 +132,6 @@ export function getProjectDetail(id: string): ProjectDetail | null {
   const project = db.select().from(projects).where(eq(projects.id, id)).get();
   if (!project) return null;
 
-  const client = db.select().from(clients).where(eq(clients.id, project.clientId)).get() ?? null;
   const projectStages = db
     .select()
     .from(stages)
@@ -179,13 +166,12 @@ export function getProjectDetail(id: string): ProjectDetail | null {
   const contract = contractAmountMinor(items);
   const paid = paidInProjectCurrency(projectPayments, project.currency);
   const debt = debtMinor(contract, paid);
-  const dueDate = project.paymentDueDate ?? project.deadline;
+  const dueDate = effectiveDueDate(project);
   const today = todayISO();
   const overdue = isOverdue(debt, dueDate, today);
 
   return {
     project,
-    client,
     stages: projectStages,
     items,
     payments: projectPayments,
@@ -194,6 +180,7 @@ export function getProjectDetail(id: string): ProjectDetail | null {
     contractMinor: contract,
     paidMinor: paid,
     debtMinor: debt,
+    taxMinor: taxMinor(paid, project.entityType),
     paymentState: paymentState(contract, paid),
     overdue,
     overdueDays: overdue ? overdueDays(dueDate, today) : 0,

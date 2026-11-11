@@ -6,7 +6,6 @@ import { useRouter } from "next/navigation";
 const ROUTES: Record<string, string> = {
   t: "/",
   p: "/projects",
-  c: "/clients",
   f: "/finance",
   s: "/time",
 };

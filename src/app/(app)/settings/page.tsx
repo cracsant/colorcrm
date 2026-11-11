@@ -1,32 +1,21 @@
 import { Database, FolderOpen } from "lucide-react";
 import { PageHeader } from "@/components/page-header";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { SettingsForm } from "@/components/settings-form";
 import { BackupButton, CopyPath } from "@/components/backup-button";
-import { getSettings } from "@/lib/queries/settings";
 import { listBackups } from "@/lib/backup";
 import { getBackupsDir, getDbPath } from "@/lib/paths";
+import packageJson from "../../../../package.json";
 
 export default function SettingsPage() {
-  const values = getSettings();
   const dbPath = getDbPath();
   const backupsDir = getBackupsDir();
   const backups = listBackups();
 
   return (
     <div className="max-w-4xl">
-      <PageHeader title="Настройки" description="Валюта, налоги и резервные копии" />
+      <PageHeader title="Настройки" description="Данные, резервные копии и версия" />
 
       <div className="space-y-4">
-        <Card>
-          <CardHeader>
-            <CardTitle>Основное</CardTitle>
-          </CardHeader>
-          <CardContent>
-            <SettingsForm values={values} />
-          </CardContent>
-        </Card>
-
         <Card>
           <CardHeader>
             <CardTitle className="flex items-center gap-2">
@@ -82,8 +71,11 @@ export default function SettingsPage() {
             <CardTitle>О приложении</CardTitle>
           </CardHeader>
           <CardContent className="text-sm text-muted">
-            <p>ColorCRM 0.1.0 — локальная CRM для колориста.</p>
+            <p>ColorCRM {packageJson.version} — локальная CRM для колориста.</p>
             <p className="mt-1">Данные не покидают этот компьютер.</p>
+            <p className="mt-1">
+              Налог НПД: 4% с физлиц, 6% с юрлиц. Указывается в карточке проекта.
+            </p>
           </CardContent>
         </Card>
       </div>

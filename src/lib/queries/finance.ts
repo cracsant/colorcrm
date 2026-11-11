@@ -1,17 +1,18 @@
 import { db } from "@/lib/db";
-import { clients, payments, projects } from "@/lib/db/schema";
-import type { Client, Payment, Project } from "@/lib/db/schema";
+import { payments, projects } from "@/lib/db/schema";
+import type { Payment, Project } from "@/lib/db/schema";
+import { taxMinor } from "@/lib/derived";
 import { getProjectSummaries, type ProjectSummary } from "./projects";
 
 export type JournalRow = {
   payment: Payment;
   project: Project | null;
-  client: Client | null;
 };
 
 export type FinanceData = {
   journal: JournalRow[];
   received: Record<string, number>;
+  tax: Record<string, number>;
   debts: Record<string, { total: number; overdue: number }>;
   debtors: ProjectSummary[];
 };
@@ -19,34 +20,37 @@ export type FinanceData = {
 export function getPaymentJournal(month?: string, currency?: string): JournalRow[] {
   const paymentRows = db.select().from(payments).all();
   const projectRows = db.select().from(projects).all();
-  const clientRows = db.select().from(clients).all();
 
   const projectsById = new Map(projectRows.map((project) => [project.id, project]));
-  const clientsById = new Map(clientRows.map((client) => [client.id, client]));
 
   return paymentRows
     .filter((payment) => !month || payment.paidAt.startsWith(month))
     .filter((payment) => !currency || payment.currency === currency)
     .sort((a, b) => b.paidAt.localeCompare(a.paidAt))
-    .map((payment) => {
-      const project = projectsById.get(payment.projectId) ?? null;
-      return {
-        payment,
-        project,
-        client: project ? (clientsById.get(project.clientId) ?? null) : null,
-      };
-    });
+    .map((payment) => ({
+      payment,
+      project: projectsById.get(payment.projectId) ?? null,
+    }));
 }
 
 export function getFinance(month?: string, currency?: string): FinanceData {
   const journal = getPaymentJournal(month, currency);
 
   const paymentRows = db.select().from(payments).all();
+  const projectRows = db.select().from(projects).all();
+  const projectsById = new Map(projectRows.map((project) => [project.id, project]));
+
   const monthPayments = paymentRows.filter((payment) => !month || payment.paidAt.startsWith(month));
 
   const received: Record<string, number> = {};
+  const tax: Record<string, number> = {};
+
   for (const payment of monthPayments) {
     received[payment.currency] = (received[payment.currency] ?? 0) + payment.amountMinor;
+    const project = projectsById.get(payment.projectId);
+    const entityType = project?.entityType ?? "LEGAL";
+    tax[payment.currency] =
+      (tax[payment.currency] ?? 0) + taxMinor(payment.amountMinor, entityType);
   }
 
   const summaries = getProjectSummaries();
@@ -65,5 +69,5 @@ export function getFinance(month?: string, currency?: string): FinanceData {
     .filter((summary) => !currency || summary.project.currency === currency)
     .sort((a, b) => b.overdueDays - a.overdueDays);
 
-  return { journal, received, debts, debtors };
+  return { journal, received, tax, debts, debtors };
 }

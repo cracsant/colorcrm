@@ -5,6 +5,7 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Money } from "@/components/money";
 import { DueDate } from "@/components/due-date";
 import { ProjectStatusSelect } from "@/components/project-status-select";
+import { ProjectUnits } from "@/components/project-units";
 import { StageList } from "@/components/stage-list";
 import { ProjectDialog } from "@/components/forms/project-dialog";
 import { QuoteItemDialog } from "@/components/forms/quote-item-dialog";
@@ -13,13 +14,19 @@ import { TimeEntryDialog } from "@/components/forms/time-entry-dialog";
 import { RevisionDialog } from "@/components/forms/revision-dialog";
 import { ConfirmButton } from "@/components/confirm-button";
 import { getProjectDetail } from "@/lib/queries/projects";
-import { getClientsBasic } from "@/lib/queries/clients";
 import { deleteProject } from "@/lib/actions/projects";
 import { deleteQuoteItem } from "@/lib/actions/quote-items";
 import { deletePayment } from "@/lib/actions/payments";
 import { deleteTimeEntry } from "@/lib/actions/time-entries";
 import { deleteRevision } from "@/lib/actions/revisions";
-import { PAYMENT_METHOD_LABEL, PROJECT_TYPE_LABEL, QUOTE_ITEM_KIND_LABEL } from "@/lib/constants";
+import {
+  DATE_MODE_LABEL,
+  ENTITY_TYPE_LABEL,
+  PAYMENT_METHOD_LABEL,
+  PROJECT_TYPE_LABEL,
+  QUOTE_ITEM_KIND_LABEL,
+} from "@/lib/constants";
+import { taxRatePercent } from "@/lib/derived";
 import { formatMoney, isCurrency } from "@/lib/money";
 import { cn } from "@/lib/utils";
 
@@ -30,7 +37,6 @@ export default async function ProjectDetailPage({ params }: { params: Promise<{ 
 
   const {
     project,
-    client,
     stages,
     items,
     payments,
@@ -39,14 +45,15 @@ export default async function ProjectDetailPage({ params }: { params: Promise<{ 
     contractMinor,
     paidMinor,
     debtMinor,
+    taxMinor,
     planDays,
     factDays,
   } = detail;
 
-  const clients = getClientsBasic();
   const projectOptions = [{ id: project.id, title: project.title, currency: project.currency }];
   const nextRound = revisions.reduce((max, revision) => Math.max(max, revision.roundNumber), 0) + 1;
   const currency = isCurrency(project.currency) ? project.currency : "RUB";
+  const taxRate = taxRatePercent(project.entityType);
 
   return (
     <div className="space-y-4">
@@ -61,19 +68,19 @@ export default async function ProjectDetailPage({ params }: { params: Promise<{ 
         <div>
           <h1 className="text-xl font-semibold tracking-tight">{project.title}</h1>
           <p className="mt-1 text-sm text-muted">
-            <Link href={`/clients/${project.clientId}`} className="hover:text-text">
-              {client?.name ?? "Без клиента"}
-            </Link>
+            {project.clientName ?? "Без заказчика"}
             {" · "}
             {PROJECT_TYPE_LABEL[project.type] ?? project.type}
             {" · "}
             {project.currency}
+            {" · "}
+            {ENTITY_TYPE_LABEL[project.entityType] ?? project.entityType}
           </p>
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
           <ProjectStatusSelect projectId={project.id} status={project.status} />
-          <ProjectDialog clients={clients} project={project} />
+          <ProjectDialog project={project} />
           <ConfirmButton
             action={deleteProject}
             fields={{ id: project.id }}
@@ -86,9 +93,20 @@ export default async function ProjectDetailPage({ params }: { params: Promise<{ 
 
       <div className="flex flex-wrap items-center gap-4 text-sm text-muted">
         <span>
-          Дедлайн: <DueDate iso={project.deadline} />
+          Дедлайн: <DueDate iso={project.deadline} mode={project.deadlineMode} />
         </span>
-        {project.paymentDueDate ? <span>Оплата до: {project.paymentDueDate}</span> : null}
+        <span>
+          Оплата до:{" "}
+          {project.paymentMode === "DATE" && project.paymentDueDate ? (
+            project.paymentDueDate
+          ) : (
+            <span className="text-xs">
+              {project.paymentMode === "DATE"
+                ? "как дедлайн"
+                : (DATE_MODE_LABEL[project.paymentMode] ?? "—").toLowerCase()}
+            </span>
+          )}
+        </span>
         {project.durationMinutes ? <span>Хронометраж: {project.durationMinutes} мин</span> : null}
       </div>
 
@@ -129,7 +147,7 @@ export default async function ProjectDetailPage({ params }: { params: Promise<{ 
             </div>
           )}
 
-          <div className="grid grid-cols-3 gap-3 rounded-md bg-surface-2 p-3 text-sm">
+          <div className="grid grid-cols-2 gap-3 rounded-md bg-surface-2 p-3 text-sm sm:grid-cols-4">
             <div>
               <p className="text-xs text-muted">Смета</p>
               <Money minor={contractMinor} currency={project.currency} className="font-medium" />
@@ -150,7 +168,18 @@ export default async function ProjectDetailPage({ params }: { params: Promise<{ 
                 className={cn("font-medium", debtMinor > 0 ? "text-danger" : "text-muted")}
               />
             </div>
+            <div>
+              <p className="text-xs text-muted">Налог {taxRate}%</p>
+              <Money minor={taxMinor} currency={project.currency} className="font-medium" />
+            </div>
           </div>
+
+          <ProjectUnits
+            projectId={project.id}
+            label={project.unitsLabel}
+            total={project.unitsTotal}
+            done={project.unitsDone}
+          />
 
           {project.status === "PAID" && debtMinor > 0 ? (
             <p className="rounded-md border border-warning/30 bg-warning/10 px-3 py-2 text-xs text-warning">

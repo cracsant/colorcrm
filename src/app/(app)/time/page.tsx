@@ -93,14 +93,14 @@ export default async function TimePage({
             <tr>
               <Th>Дата</Th>
               <Th>Проект</Th>
-              <Th>Клиент</Th>
+              <Th>Заказчик</Th>
               <Th className="text-right">Смен</Th>
               <Th>Заметка</Th>
               <Th className="w-10" />
             </tr>
           </thead>
           <tbody>
-            {rows.map(({ entry, project, client }) => (
+            {rows.map(({ entry, project }) => (
               <Tr key={entry.id}>
                 <Td className="text-muted">{entry.date}</Td>
                 <Td>
@@ -112,7 +112,7 @@ export default async function TimePage({
                     "—"
                   )}
                 </Td>
-                <Td className="text-muted">{client?.name ?? "—"}</Td>
+                <Td className="text-muted">{project?.clientName ?? "—"}</Td>
                 <Td className="text-right tabular">{entry.days}</Td>
                 <Td className="text-muted">{entry.note ?? "—"}</Td>
                 <Td>

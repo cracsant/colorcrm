@@ -1,21 +1,3 @@
-export const CLIENT_KINDS = [
-  "STUDIO",
-  "PRODUCTION",
-  "DIRECTOR",
-  "BRAND",
-  "AGENCY",
-  "OTHER",
-] as const;
-
-export const CLIENT_KIND_LABEL: Record<string, string> = {
-  STUDIO: "Студия",
-  PRODUCTION: "Продакшн",
-  DIRECTOR: "Режиссёр",
-  BRAND: "Бренд",
-  AGENCY: "Агентство",
-  OTHER: "Другое",
-};
-
 export const PROJECT_TYPES = ["AD", "MUSIC_VIDEO", "FILM", "SERIES", "YOUTUBE", "OTHER"] as const;
 
 export const PROJECT_TYPE_LABEL: Record<string, string> = {
@@ -85,12 +67,26 @@ export const PAYMENT_METHOD_LABEL: Record<string, string> = {
   OTHER: "Другое",
 };
 
-export const TAX_REGIMES = ["SELF_EMPLOYED", "IP", "INDIVIDUAL"] as const;
+/** Режим срока: конкретная дата, плавающий срок или неизвестен. */
+export const DATE_MODES = ["DATE", "FLOATING", "UNKNOWN"] as const;
 
-export const TAX_REGIME_LABEL: Record<string, string> = {
-  SELF_EMPLOYED: "Самозанятый",
-  IP: "ИП",
+export const DATE_MODE_LABEL: Record<string, string> = {
+  DATE: "Дата",
+  FLOATING: "Плавающий",
+  UNKNOWN: "Неизвестно",
+};
+
+/** Заказчик: физлицо (НПД 4%) или юрлицо (НПД 6%). */
+export const ENTITY_TYPES = ["INDIVIDUAL", "LEGAL"] as const;
+
+export const ENTITY_TYPE_LABEL: Record<string, string> = {
   INDIVIDUAL: "Физлицо",
+  LEGAL: "Юрлицо",
+};
+
+export const TAX_RATE_PERCENT: Record<string, number> = {
+  INDIVIDUAL: 4,
+  LEGAL: 6,
 };
 
 export const DEFAULT_STAGE_TEMPLATES: Record<string, string[]> = {

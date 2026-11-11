@@ -14,15 +14,15 @@ export async function GET(request: Request) {
 
   const journal = getPaymentJournal(month, currency);
 
-  const header = ["Дата", "Проект", "Клиент", "Сумма", "Валюта", "Способ", "Заметка"]
+  const header = ["Дата", "Проект", "Заказчик", "Сумма", "Валюта", "Способ", "Заметка"]
     .map(escapeCsv)
     .join(",");
 
-  const lines = journal.map(({ payment, project, client }) =>
+  const lines = journal.map(({ payment, project }) =>
     [
       payment.paidAt,
       project?.title ?? "",
-      client?.name ?? "",
+      project?.clientName ?? "",
       formatAmount(payment.amountMinor).replace(/\s/g, " "),
       payment.currency,
       PAYMENT_METHOD_LABEL[payment.method] ?? payment.method,

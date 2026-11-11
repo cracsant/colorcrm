@@ -5,7 +5,7 @@ const ACTIVE_STATUSES = ["LEAD", "QUOTED", "APPROVED", "IN_PROGRESS", "REVIEW", 
 
 export type DebtTotal = {
   total: number;
-  clients: number;
+  projects: number;
 };
 
 export type DashboardData = {
@@ -22,26 +22,20 @@ export function getDashboard(): DashboardData {
     .filter(
       (summary) =>
         ACTIVE_STATUSES.includes(summary.project.status) &&
+        summary.project.deadlineMode === "DATE" &&
         summary.project.deadline != null &&
         daysUntil(summary.project.deadline) <= 3,
     )
     .sort((a, b) => (a.project.deadline ?? "").localeCompare(b.project.deadline ?? ""));
 
   const debtsByCurrency: Record<string, DebtTotal> = {};
-  const debtClients: Record<string, Set<string>> = {};
 
   for (const summary of summaries) {
     if (summary.debtMinor <= 0) continue;
     const currency = summary.project.currency;
-    debtsByCurrency[currency] = {
-      total: (debtsByCurrency[currency]?.total ?? 0) + summary.debtMinor,
-      clients: 0,
-    };
-    (debtClients[currency] ??= new Set()).add(summary.project.clientId);
-  }
-
-  for (const currency of Object.keys(debtsByCurrency)) {
-    debtsByCurrency[currency].clients = debtClients[currency]?.size ?? 0;
+    debtsByCurrency[currency] ??= { total: 0, projects: 0 };
+    debtsByCurrency[currency].total += summary.debtMinor;
+    debtsByCurrency[currency].projects += 1;
   }
 
   const deliveredUnpaid = summaries

@@ -24,9 +24,11 @@ export default async function FinancePage({
   const currency = typeof params.currency === "string" ? params.currency : undefined;
   const newOpen = params.new === "1";
 
-  const { journal, received, debts, debtors } = getFinance(month, currency);
+  const { journal, received, tax, debts, debtors } = getFinance(month, currency);
   const projects = getProjectOptions();
-  const currencies = Array.from(new Set([...Object.keys(received), ...Object.keys(debts)])).sort();
+  const currencies = Array.from(
+    new Set([...Object.keys(received), ...Object.keys(tax), ...Object.keys(debts)]),
+  ).sort();
 
   const exportQuery = new URLSearchParams({ month });
   if (currency) exportQuery.set("currency", currency);
@@ -35,7 +37,7 @@ export default async function FinancePage({
     <div>
       <PageHeader
         title="Финансы"
-        description="Платежи, дебиторка и сводка по валютам"
+        description="Платежи, налог, дебиторка и сводка по валютам"
         actions={
           <PaymentDialog
             key={newOpen ? "new" : "closed"}
@@ -90,6 +92,10 @@ export default async function FinancePage({
                   />
                 </div>
                 <div className="flex items-baseline justify-between">
+                  <span className="text-muted">Налог (4/6%)</span>
+                  <Money minor={tax[item] ?? 0} currency={item} className="font-medium" />
+                </div>
+                <div className="flex items-baseline justify-between">
                   <span className="text-muted">Ожидается</span>
                   <Money
                     minor={(debts[item]?.total ?? 0) - (debts[item]?.overdue ?? 0)}
@@ -110,6 +116,11 @@ export default async function FinancePage({
         </div>
       )}
 
+      <p className="mb-4 text-xs text-muted">
+        Налог считается с поступивших платежей за выбранный месяц: 4% — если заказчик физлицо, 6% —
+        если юрлицо. Оценка, без вычета расходов.
+      </p>
+
       <h2 className="mb-2 text-sm font-semibold">Журнал платежей</h2>
       {journal.length === 0 ? (
         <p className="mb-6 text-sm text-muted">За выбранный период платежей нет.</p>
@@ -120,7 +131,7 @@ export default async function FinancePage({
               <tr>
                 <Th>Дата</Th>
                 <Th>Проект</Th>
-                <Th>Клиент</Th>
+                <Th>Заказчик</Th>
                 <Th className="text-right">Сумма</Th>
                 <Th>Способ</Th>
                 <Th>Заметка</Th>
@@ -128,7 +139,7 @@ export default async function FinancePage({
               </tr>
             </thead>
             <tbody>
-              {journal.map(({ payment, project, client }) => (
+              {journal.map(({ payment, project }) => (
                 <Tr key={payment.id}>
                   <Td className="text-muted">{payment.paidAt}</Td>
                   <Td>
@@ -140,7 +151,7 @@ export default async function FinancePage({
                       "—"
                     )}
                   </Td>
-                  <Td className="text-muted">{client?.name ?? "—"}</Td>
+                  <Td className="text-muted">{project?.clientName ?? "—"}</Td>
                   <Td className="text-right">
                     <Money minor={payment.amountMinor} currency={payment.currency} />
                   </Td>
@@ -165,8 +176,8 @@ export default async function FinancePage({
         <Table>
           <thead>
             <tr>
-              <Th>Клиент</Th>
               <Th>Проект</Th>
+              <Th>Заказчик</Th>
               <Th>Валюта</Th>
               <Th className="text-right">Долг</Th>
               <Th className="text-right">Просрочка</Th>
@@ -175,12 +186,12 @@ export default async function FinancePage({
           <tbody>
             {debtors.map((row) => (
               <Tr key={row.project.id}>
-                <Td>{row.client?.name ?? "—"}</Td>
                 <Td>
                   <Link href={`/projects/${row.project.id}`} className="hover:text-accent">
                     {row.project.title}
                   </Link>
                 </Td>
+                <Td className="text-muted">{row.project.clientName ?? "—"}</Td>
                 <Td className="text-muted">{row.project.currency}</Td>
                 <Td className="text-right">
                   <Money

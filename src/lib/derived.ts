@@ -14,6 +14,18 @@ export type TimeEntryLike = {
 
 export type PaymentState = "PAID" | "PARTIAL" | "UNPAID";
 
+const DEFAULT_TAX_RATE = 6;
+
+/** Налог НПД с суммы: 4% для физлиц, 6% для юрлиц. */
+export function taxMinor(amountMinor: number, entityType: string): number {
+  const rate = entityType === "INDIVIDUAL" ? 4 : DEFAULT_TAX_RATE;
+  return Math.round((amountMinor * rate) / 100);
+}
+
+export function taxRatePercent(entityType: string): number {
+  return entityType === "INDIVIDUAL" ? 4 : DEFAULT_TAX_RATE;
+}
+
 export function contractAmountMinor(items: QuoteItemLike[]): number {
   return items.reduce((sum, item) => sum + item.amountMinor, 0);
 }

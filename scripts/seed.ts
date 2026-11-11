@@ -1,53 +1,36 @@
 import { randomUUID } from "node:crypto";
 import { db } from "../src/lib/db";
 import { runMigrations } from "../src/lib/db/migrate";
-import {
-  clients,
-  payments,
-  projects,
-  quoteItems,
-  revisions,
-  stages,
-  timeEntries,
-} from "../src/lib/db/schema";
+import { payments, projects, quoteItems, revisions, stages, timeEntries } from "../src/lib/db/schema";
 
 runMigrations();
 
-const existingClients = db.select().from(clients).all();
-if (existingClients.length > 0) {
+const existingProjects = db.select().from(projects).all();
+if (existingProjects.length > 0) {
   console.log("База не пуста — демо-данные не добавлены.");
   process.exit(0);
 }
 
 const now = Date.now();
 
-const clientId = randomUUID();
-db.insert(clients)
-  .values({
-    id: clientId,
-    name: "Студия «Кадр»",
-    kind: "STUDIO",
-    contactName: "Ирина",
-    email: "irina@example.com",
-    telegram: "@kadr",
-    defaultCurrency: "RUB",
-    createdAt: now,
-    updatedAt: now,
-  })
-  .run();
-
 const projectId = randomUUID();
 db.insert(projects)
   .values({
     id: projectId,
-    clientId,
     title: "Реклама «Ветер»",
+    clientName: "Студия «Кадр»",
     type: "AD",
     status: "IN_PROGRESS",
     currency: "RUB",
+    entityType: "LEGAL",
     deadline: "2026-11-14",
+    deadlineMode: "DATE",
     paymentDueDate: "2026-11-20",
+    paymentMode: "DATE",
     durationMinutes: 90,
+    unitsLabel: "сниппетов",
+    unitsTotal: 6,
+    unitsDone: 3,
     createdAt: now,
     updatedAt: now,
   })
@@ -138,28 +121,22 @@ db.insert(revisions)
   })
   .run();
 
-const brandId = randomUUID();
-db.insert(clients)
-  .values({
-    id: brandId,
-    name: "Бренд X",
-    kind: "BRAND",
-    defaultCurrency: "USD",
-    createdAt: now,
-    updatedAt: now,
-  })
-  .run();
-
 const youtubeId = randomUUID();
 db.insert(projects)
   .values({
     id: youtubeId,
-    clientId: brandId,
     title: "YouTube-серия",
+    clientName: "Бренд X",
     type: "YOUTUBE",
     status: "DELIVERED",
     currency: "USD",
+    entityType: "INDIVIDUAL",
     deadline: "2026-11-05",
+    deadlineMode: "DATE",
+    paymentMode: "FLOATING",
+    unitsLabel: "серий",
+    unitsTotal: 3,
+    unitsDone: 3,
     createdAt: now,
     updatedAt: now,
   })

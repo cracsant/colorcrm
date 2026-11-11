@@ -8,25 +8,40 @@ import { Field } from "@/components/ui/field";
 import { Input, Select, Textarea } from "@/components/ui/input";
 import { useActionForm } from "@/lib/actions/form";
 import { createProject, updateProject } from "@/lib/actions/projects";
-import { PROJECT_STATUSES, PROJECT_TYPES, PROJECT_TYPE_LABEL } from "@/lib/constants";
-import type { Client, Project } from "@/lib/db/schema";
+import {
+  DATE_MODES,
+  DATE_MODE_LABEL,
+  ENTITY_TYPES,
+  ENTITY_TYPE_LABEL,
+  PROJECT_STATUSES,
+  PROJECT_TYPES,
+  PROJECT_TYPE_LABEL,
+} from "@/lib/constants";
+import type { Project } from "@/lib/db/schema";
 import { PROJECT_STATUS_LABEL } from "@/components/status-badge";
 import { CURRENCIES } from "@/lib/money";
 
+function SectionTitle({ children }: { children: React.ReactNode }) {
+  return <p className="text-xs font-medium uppercase tracking-wide text-muted">{children}</p>;
+}
+
 export function ProjectDialog({
-  clients,
   project,
-  defaultClientId,
   defaultOpen = false,
   triggerLabel,
 }: {
-  clients: Client[];
   project?: Project;
-  defaultClientId?: string;
   defaultOpen?: boolean;
   triggerLabel?: string;
 }) {
   const [open, setOpen] = useState(defaultOpen);
+  const [deadlineMode, setDeadlineMode] = useState(
+    project?.deadlineMode ?? (project?.deadline ? "DATE" : "UNKNOWN"),
+  );
+  const [paymentMode, setPaymentMode] = useState(
+    project?.paymentMode ?? (project?.paymentDueDate ? "DATE" : "UNKNOWN"),
+  );
+
   const action = project ? updateProject : createProject;
   const { onSubmit, error, fieldErrors, pending } = useActionForm(action, {
     onSuccess: () => {
@@ -51,78 +66,156 @@ export function ProjectDialog({
         title={project ? "Редактировать проект" : "Новый проект"}
         className="max-w-2xl"
       >
-        <form onSubmit={onSubmit} className="space-y-4">
+        <form onSubmit={onSubmit} className="space-y-5">
           {project ? <input type="hidden" name="id" value={project.id} /> : null}
 
-          <div className="grid grid-cols-2 gap-4">
-            <Field label="Клиент" error={fieldErrors.clientId}>
-              <Select
-                name="clientId"
-                defaultValue={project?.clientId ?? defaultClientId ?? ""}
-                required
+          <div className="space-y-3">
+            <SectionTitle>Основное</SectionTitle>
+            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+              <Field label="Название" error={fieldErrors.title}>
+                <Input name="title" defaultValue={project?.title ?? ""} autoFocus required />
+              </Field>
+              <Field label="Заказчик" error={fieldErrors.clientName} hint="Необязательно">
+                <Input
+                  name="clientName"
+                  defaultValue={project?.clientName ?? ""}
+                  placeholder="Студия, режиссёр, бренд"
+                />
+              </Field>
+            </div>
+
+            <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
+              <Field label="Тип" error={fieldErrors.type}>
+                <Select name="type" defaultValue={project?.type ?? "AD"}>
+                  {PROJECT_TYPES.map((type) => (
+                    <option key={type} value={type}>
+                      {PROJECT_TYPE_LABEL[type]}
+                    </option>
+                  ))}
+                </Select>
+              </Field>
+              <Field label="Статус" error={fieldErrors.status}>
+                <Select name="status" defaultValue={project?.status ?? "LEAD"}>
+                  {PROJECT_STATUSES.map((status) => (
+                    <option key={status} value={status}>
+                      {PROJECT_STATUS_LABEL[status]}
+                    </option>
+                  ))}
+                </Select>
+              </Field>
+              <Field label="Валюта" error={fieldErrors.currency}>
+                <Select name="currency" defaultValue={project?.currency ?? "RUB"}>
+                  {CURRENCIES.map((currency) => (
+                    <option key={currency} value={currency}>
+                      {currency}
+                    </option>
+                  ))}
+                </Select>
+              </Field>
+            </div>
+          </div>
+
+          <div className="space-y-3">
+            <SectionTitle>Деньги</SectionTitle>
+            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+              <Field
+                label="Заказчик платит как"
+                error={fieldErrors.entityType}
+                hint="Физлицо — налог 4%, юрлицо — 6%"
               >
-                <option value="">Выберите клиента</option>
-                {clients.map((client) => (
-                  <option key={client.id} value={client.id}>
-                    {client.name}
-                  </option>
-                ))}
-              </Select>
-            </Field>
-            <Field label="Название" error={fieldErrors.title}>
-              <Input name="title" defaultValue={project?.title ?? ""} required />
-            </Field>
+                <Select name="entityType" defaultValue={project?.entityType ?? "LEGAL"}>
+                  {ENTITY_TYPES.map((entity) => (
+                    <option key={entity} value={entity}>
+                      {ENTITY_TYPE_LABEL[entity]}
+                    </option>
+                  ))}
+                </Select>
+              </Field>
+              <Field label="Хронометраж, мин" error={fieldErrors.durationMinutes}>
+                <Input
+                  name="durationMinutes"
+                  type="number"
+                  min={0}
+                  defaultValue={project?.durationMinutes ?? ""}
+                />
+              </Field>
+            </div>
           </div>
 
-          <div className="grid grid-cols-3 gap-4">
-            <Field label="Тип" error={fieldErrors.type}>
-              <Select name="type" defaultValue={project?.type ?? "AD"}>
-                {PROJECT_TYPES.map((type) => (
-                  <option key={type} value={type}>
-                    {PROJECT_TYPE_LABEL[type]}
-                  </option>
-                ))}
-              </Select>
-            </Field>
-            <Field label="Статус" error={fieldErrors.status}>
-              <Select name="status" defaultValue={project?.status ?? "LEAD"}>
-                {PROJECT_STATUSES.map((status) => (
-                  <option key={status} value={status}>
-                    {PROJECT_STATUS_LABEL[status]}
-                  </option>
-                ))}
-              </Select>
-            </Field>
-            <Field label="Валюта" error={fieldErrors.currency}>
-              <Select name="currency" defaultValue={project?.currency ?? "RUB"}>
-                {CURRENCIES.map((currency) => (
-                  <option key={currency} value={currency}>
-                    {currency}
-                  </option>
-                ))}
-              </Select>
-            </Field>
+          <div className="space-y-3">
+            <SectionTitle>Сроки</SectionTitle>
+            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+              <Field label="Дедлайн" error={fieldErrors.deadline}>
+                <div className="flex flex-col gap-2 sm:flex-row">
+                  <Select
+                    name="deadlineMode"
+                    value={deadlineMode}
+                    onChange={(event) => setDeadlineMode(event.target.value)}
+                    className="w-full shrink-0 sm:w-36"
+                  >
+                    {DATE_MODES.map((mode) => (
+                      <option key={mode} value={mode}>
+                        {DATE_MODE_LABEL[mode]}
+                      </option>
+                    ))}
+                  </Select>
+                  <Input
+                    name="deadline"
+                    type="date"
+                    defaultValue={project?.deadline ?? ""}
+                    disabled={deadlineMode !== "DATE"}
+                  />
+                </div>
+              </Field>
+
+              <Field
+                label="Оплата до"
+                error={fieldErrors.paymentDueDate}
+                hint="Если пусто — дедлайн"
+              >
+                <div className="flex flex-col gap-2 sm:flex-row">
+                  <Select
+                    name="paymentMode"
+                    value={paymentMode}
+                    onChange={(event) => setPaymentMode(event.target.value)}
+                    className="w-full shrink-0 sm:w-36"
+                  >
+                    {DATE_MODES.map((mode) => (
+                      <option key={mode} value={mode}>
+                        {DATE_MODE_LABEL[mode]}
+                      </option>
+                    ))}
+                  </Select>
+                  <Input
+                    name="paymentDueDate"
+                    type="date"
+                    defaultValue={project?.paymentDueDate ?? ""}
+                    disabled={paymentMode !== "DATE"}
+                  />
+                </div>
+              </Field>
+            </div>
           </div>
 
-          <div className="grid grid-cols-3 gap-4">
-            <Field label="Дедлайн" error={fieldErrors.deadline}>
-              <Input name="deadline" type="date" defaultValue={project?.deadline ?? ""} />
-            </Field>
-            <Field label="Оплата до" error={fieldErrors.paymentDueDate} hint="Если пусто — дедлайн">
-              <Input
-                name="paymentDueDate"
-                type="date"
-                defaultValue={project?.paymentDueDate ?? ""}
-              />
-            </Field>
-            <Field label="Хронометраж, мин" error={fieldErrors.durationMinutes}>
-              <Input
-                name="durationMinutes"
-                type="number"
-                min={0}
-                defaultValue={project?.durationMinutes ?? ""}
-              />
-            </Field>
+          <div className="space-y-3">
+            <SectionTitle>Объём</SectionTitle>
+            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+              <Field label="Что считаем" error={fieldErrors.unitsLabel} hint="Например, сниппеты">
+                <Input
+                  name="unitsLabel"
+                  defaultValue={project?.unitsLabel ?? ""}
+                  placeholder="сниппетов"
+                />
+              </Field>
+              <Field label="Всего, шт." error={fieldErrors.unitsTotal}>
+                <Input
+                  name="unitsTotal"
+                  type="number"
+                  min={1}
+                  defaultValue={project?.unitsTotal ?? ""}
+                />
+              </Field>
+            </div>
           </div>
 
           <Field label="Заметки" error={fieldErrors.notes}>

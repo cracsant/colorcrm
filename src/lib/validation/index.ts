@@ -1,11 +1,11 @@
 import { z } from "zod";
 import {
-  CLIENT_KINDS,
+  DATE_MODES,
+  ENTITY_TYPES,
   PAYMENT_METHODS,
   PROJECT_STATUSES,
   PROJECT_TYPES,
   QUOTE_ITEM_KINDS,
-  TAX_REGIMES,
 } from "@/lib/constants";
 import { CURRENCIES } from "@/lib/money";
 
@@ -28,29 +28,26 @@ const optionalNonNegativeInt = z.preprocess(
   z.coerce.number().int().nonnegative().optional(),
 );
 
-export const clientSchema = z.object({
-  name: z.string().trim().min(1, "Укажите название"),
-  kind: z.enum(CLIENT_KINDS),
-  contactName: optionalString,
-  email: optionalString,
-  phone: optionalString,
-  telegram: optionalString,
-  legalName: optionalString,
-  inn: optionalString,
-  defaultCurrency: z.enum(CURRENCIES),
-  note: optionalString,
-});
-
 export const projectSchema = z.object({
-  clientId: z.string().min(1, "Выберите клиента"),
   title: z.string().trim().min(1, "Укажите название"),
+  clientName: optionalString,
   type: z.enum(PROJECT_TYPES),
   status: z.enum(PROJECT_STATUSES),
   currency: z.enum(CURRENCIES),
+  entityType: z.enum(ENTITY_TYPES),
+  deadlineMode: z.enum(DATE_MODES),
   deadline: optionalDate,
+  paymentMode: z.enum(DATE_MODES),
   paymentDueDate: optionalDate,
   durationMinutes: optionalNonNegativeInt,
+  unitsLabel: optionalString,
+  unitsTotal: optionalNonNegativeInt,
   notes: optionalString,
+});
+
+export const projectUnitsSchema = z.object({
+  projectId: z.string().min(1, "Проект не найден"),
+  unitsDone: z.coerce.number().int().nonnegative("Количество не может быть отрицательным"),
 });
 
 export const quoteItemSchema = z.object({
@@ -88,12 +85,6 @@ export const revisionSchema = z.object({
   isPaid: z.enum(["0", "1"]),
   amount: optionalString,
   note: optionalString,
-});
-
-export const settingsSchema = z.object({
-  baseCurrency: z.enum(CURRENCIES),
-  taxRegime: z.enum(TAX_REGIMES),
-  taxRate: optionalString,
 });
 
 export function formToObject(formData: FormData): Record<string, string> {

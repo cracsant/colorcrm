@@ -9,7 +9,6 @@ import { DueDate } from "@/components/due-date";
 import { PROJECT_STATUS_LABEL, StatusBadge } from "@/components/status-badge";
 import { EmptyState } from "@/components/empty-state";
 import { ProjectDialog } from "@/components/forms/project-dialog";
-import { getClientsBasic } from "@/lib/queries/clients";
 import { listProjects } from "@/lib/queries/projects";
 import { PROJECT_STATUSES } from "@/lib/constants";
 import { CURRENCIES } from "@/lib/money";
@@ -36,19 +35,16 @@ export default async function ProjectsPage({
   const params = await searchParams;
   const q = typeof params.q === "string" ? params.q : undefined;
   const status = typeof params.status === "string" ? params.status : undefined;
-  const clientId = typeof params.clientId === "string" ? params.clientId : undefined;
   const currency = typeof params.currency === "string" ? params.currency : undefined;
   const onlyDebt = params.onlyDebt === "1";
   const view = params.view === "kanban" ? "kanban" : "table";
   const newOpen = params.new === "1";
 
-  const rows = listProjects({ q, status, clientId, currency, onlyDebt });
-  const clients = getClientsBasic();
+  const rows = listProjects({ q, status, currency, onlyDebt });
 
   const currentParams = {
     q,
     status,
-    clientId,
     currency,
     onlyDebt: onlyDebt ? "1" : undefined,
   };
@@ -61,7 +57,6 @@ export default async function ProjectsPage({
         actions={
           <ProjectDialog
             key={newOpen ? "new" : "closed"}
-            clients={clients}
             defaultOpen={newOpen}
             triggerLabel="+ Проект"
           />
@@ -73,7 +68,7 @@ export default async function ProjectsPage({
         <Input
           name="q"
           defaultValue={q ?? ""}
-          placeholder="Поиск по проекту или клиенту"
+          placeholder="Поиск по проекту или заказчику"
           className="w-64"
         />
         <Select name="status" defaultValue={status ?? ""} className="w-40">
@@ -81,14 +76,6 @@ export default async function ProjectsPage({
           {PROJECT_STATUSES.map((item) => (
             <option key={item} value={item}>
               {PROJECT_STATUS_LABEL[item]}
-            </option>
-          ))}
-        </Select>
-        <Select name="clientId" defaultValue={clientId ?? ""} className="w-44">
-          <option value="">Все клиенты</option>
-          {clients.map((client) => (
-            <option key={client.id} value={client.id}>
-              {client.name}
             </option>
           ))}
         </Select>
@@ -144,16 +131,17 @@ export default async function ProjectsPage({
           icon={FolderKanban}
           title="Проектов не найдено"
           description="Измени фильтры или добавь новый проект."
-          action={<ProjectDialog clients={clients} triggerLabel="Добавить проект" />}
+          action={<ProjectDialog triggerLabel="Добавить проект" />}
         />
       ) : view === "table" ? (
         <Table>
           <thead>
             <tr>
               <Th>Проект</Th>
-              <Th>Клиент</Th>
+              <Th>Заказчик</Th>
               <Th>Статус</Th>
               <Th>Дедлайн</Th>
+              <Th className="text-right">Объём</Th>
               <Th className="text-right">Сумма</Th>
               <Th className="text-right">Оплачено</Th>
               <Th className="text-right">Долг</Th>
@@ -170,12 +158,17 @@ export default async function ProjectsPage({
                     {row.project.title}
                   </Link>
                 </Td>
-                <Td className="text-muted">{row.client?.name ?? "—"}</Td>
+                <Td className="text-muted">{row.project.clientName ?? "—"}</Td>
                 <Td>
                   <StatusBadge status={row.project.status} />
                 </Td>
                 <Td>
-                  <DueDate iso={row.project.deadline} />
+                  <DueDate iso={row.project.deadline} mode={row.project.deadlineMode} />
+                </Td>
+                <Td className="text-right tabular text-muted">
+                  {row.project.unitsTotal
+                    ? `${row.project.unitsDone}/${row.project.unitsTotal}`
+                    : "—"}
                 </Td>
                 <Td className="text-right">
                   <Money minor={row.contractMinor} currency={row.project.currency} />
@@ -221,14 +214,16 @@ export default async function ProjectsPage({
                       className="block rounded-md border border-border bg-bg px-3 py-2 hover:border-accent/40"
                     >
                       <p className="text-sm font-medium">{row.project.title}</p>
-                      <p className="mt-0.5 text-xs text-muted">{row.client?.name ?? "—"}</p>
+                      <p className="mt-0.5 text-xs text-muted">
+                        {row.project.clientName ?? "Без заказчика"}
+                      </p>
                       <div className="mt-2 flex items-center justify-between gap-2">
                         <Money
                           minor={row.contractMinor}
                           currency={row.project.currency}
                           className="text-xs"
                         />
-                        <DueDate iso={row.project.deadline} />
+                        <DueDate iso={row.project.deadline} mode={row.project.deadlineMode} />
                       </div>
                     </Link>
                   ))}

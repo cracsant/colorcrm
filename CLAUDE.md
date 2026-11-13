@@ -88,10 +88,14 @@ drizzle/                    # SQL-миграции
 docs/                       # документация
 assets/icon/                # векторный мастер иконки
 scripts/
-├── launcher/               # C#-лаунчер ColorCRM.exe
+├── launcher/ColorCRM.cs    # C#-лаунчер ColorCRM.exe
 ├── dev/                    # start-dev.bat / stop-dev.bat (только разработка)
 ├── package-portable.mjs    # сборка dist\ColorCRM
-└── backup.ts
+├── build-icons.mjs         # иконки из SVG
+├── audit-exports.mjs       # поиск мёртвых экспортов
+├── seed.ts                 # демо-данные (только с CRM_DATA_DIR)
+├── backup.ts / migrate.ts
+└── launch.mjs / stop.mjs   # dev-лаунчер
 dist/ColorCRM/              # портативная сборка (не коммитится)
 ├── ColorCRM.exe            # лаунчер: сервер + окно Edge, авто-стоп
 ├── app/                    # Next.js standalone
@@ -101,11 +105,11 @@ dist/ColorCRM/              # портативная сборка (не комм
 
 ## Текущий этап
 
-**v3.0.0: одна шкала статусов, оплата фиксом или почасовой, доплаты, часы вместо смен, архив.** Идёт приёмка на реальных данных. Запуск — `dist\ColorCRM\ColorCRM.exe` или ярлык на рабочем столе. Полный список — в `TASKS.md`.
+**v3.0.1: одна шкала статусов, оплата фиксом или почасовой, доплаты, часы вместо смен, архив. Проведён аудит.** Идёт приёмка на реальных данных. Запуск — `dist\ColorCRM\ColorCRM.exe` или ярлык на рабочем столе. Полный список — в `TASKS.md`.
 
 ## Куда смотреть
 
-- Продукт и границы v1 — `docs/PRODUCT.md`
+- Продукт и границы — `docs/PRODUCT.md`
 - Архитектура и запуск — `docs/ARCHITECTURE.md`
 - Портативная сборка и перенос — `docs/PORTABLE.md`
 - Ветки, версии, релизы — `docs/RELEASES.md`

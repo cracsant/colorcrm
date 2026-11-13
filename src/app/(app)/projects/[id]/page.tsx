@@ -118,6 +118,7 @@ export default async function ProjectDetailPage({ params }: { params: Promise<{ 
             label="Удалить"
             confirmText="Удалить проект с доплатами, платежами, часами и правками?"
             variant="danger"
+            redirectTo="/projects"
           />
         </div>
       </div>

@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { CalendarDays, FolderKanban, LayoutDashboard, Settings, Wallet } from "lucide-react";
+import { ColorCrmLogo } from "@/components/logo";
 import { cn } from "@/lib/utils";
 
 const ITEMS = [
@@ -18,7 +19,7 @@ export function AppSidebar() {
   return (
     <aside className="flex w-56 shrink-0 flex-col border-r border-border bg-surface">
       <div className="flex h-14 items-center gap-2 border-b border-border px-5">
-        <span className="h-2.5 w-2.5 rounded-full bg-accent" />
+        <ColorCrmLogo />
         <span className="text-sm font-semibold tracking-wide">ColorCRM</span>
       </div>
 

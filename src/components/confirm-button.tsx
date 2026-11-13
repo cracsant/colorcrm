@@ -14,6 +14,9 @@ export function ConfirmButton({
   variant = "ghost",
   size = "sm",
   successText = "Удалено",
+  icon,
+  title,
+  redirectTo,
 }: {
   action: (formData: FormData) => Promise<ActionResult>;
   fields: Record<string, string>;
@@ -22,6 +25,11 @@ export function ConfirmButton({
   variant?: ButtonProps["variant"];
   size?: ButtonProps["size"];
   successText?: string;
+  /** Иконка вместо текста: в таблицах текстовая кнопка в каждой строке шумит. */
+  icon?: React.ReactNode;
+  title?: string;
+  /** Куда перейти после успеха — например, со страницы удалённого проекта. */
+  redirectTo?: string;
 }) {
   const router = useRouter();
   const [pending, startTransition] = useTransition();
@@ -36,6 +44,7 @@ export function ConfirmButton({
       const result = await action(formData);
       if (result.ok) {
         toast.success(successText);
+        if (redirectTo) router.push(redirectTo);
         router.refresh();
       } else {
         toast.error(result.error);
@@ -44,8 +53,15 @@ export function ConfirmButton({
   }
 
   return (
-    <Button variant={variant} size={size} onClick={onClick} disabled={pending}>
-      {pending ? "…" : label}
+    <Button
+      variant={variant}
+      size={size}
+      onClick={onClick}
+      disabled={pending}
+      aria-label={title ?? label}
+      title={title ?? (icon ? label : undefined)}
+    >
+      {pending ? "…" : (icon ?? label)}
     </Button>
   );
 }

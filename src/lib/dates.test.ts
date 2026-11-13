@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { daysUntil, pluralDays } from "./dates";
+import { daysSince, daysUntil, pluralDays } from "./dates";
 
 const FROM = new Date(2026, 10, 11); // 11 ноября 2026, локальное время
 
@@ -28,5 +28,24 @@ describe("pluralDays", () => {
     expect(pluralDays(5)).toBe("5 дней");
     expect(pluralDays(11)).toBe("11 дней");
     expect(pluralDays(21)).toBe("21 день");
+  });
+});
+
+describe("daysSince", () => {
+  it("counts whole days from a timestamp", () => {
+    const tenDaysAgo = new Date(2026, 10, 1, 14, 30).getTime();
+    expect(daysSince(tenDaysAgo, FROM)).toBe(10);
+  });
+
+  it("returns zero for the same day", () => {
+    expect(daysSince(new Date(2026, 10, 11, 9, 0).getTime(), FROM)).toBe(0);
+  });
+
+  it("never returns negative for a future timestamp", () => {
+    expect(daysSince(new Date(2026, 10, 20).getTime(), FROM)).toBe(0);
+  });
+
+  it("treats an empty timestamp as zero", () => {
+    expect(daysSince(0, FROM)).toBe(0);
   });
 });

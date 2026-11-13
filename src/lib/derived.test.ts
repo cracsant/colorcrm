@@ -11,6 +11,7 @@ import {
   paymentState,
   taxMinor,
   taxRatePercent,
+  yearTotals,
 } from "./derived";
 
 describe("billingBaseMinor", () => {
@@ -235,5 +236,52 @@ describe("taxMinor", () => {
   it("exposes the rate for the UI", () => {
     expect(taxRatePercent("INDIVIDUAL")).toBe(4);
     expect(taxRatePercent("LEGAL")).toBe(6);
+  });
+});
+
+describe("yearTotals", () => {
+  const payments = [
+    { amountMinor: 100_000, currency: "RUB", paidAt: "2026-01-15", entityType: "LEGAL" },
+    { amountMinor: 50_000, currency: "RUB", paidAt: "2026-01-20", entityType: "INDIVIDUAL" },
+    { amountMinor: 200_000, currency: "RUB", paidAt: "2026-11-05", entityType: "LEGAL" },
+    { amountMinor: 90_000, currency: "USD", paidAt: "2026-03-01", entityType: "INDIVIDUAL" },
+    { amountMinor: 999_900, currency: "RUB", paidAt: "2025-12-31", entityType: "LEGAL" },
+    { amountMinor: 111_100, currency: "EUR", paidAt: "2027-01-02", entityType: "LEGAL" },
+  ];
+
+  it("returns 12 months for every currency present in the year", () => {
+    const totals = yearTotals(payments, 2026);
+    expect(totals.map((row) => row.currency)).toEqual(["RUB", "USD"]);
+    for (const row of totals) expect(row.months).toHaveLength(12);
+  });
+
+  it("sums payments into their month", () => {
+    const rub = yearTotals(payments, 2026).find((row) => row.currency === "RUB")!;
+    expect(rub.months[0].receivedMinor).toBe(150_000);
+    expect(rub.months[10].receivedMinor).toBe(200_000);
+    expect(rub.months[5].receivedMinor).toBe(0);
+  });
+
+  it("computes tax per payment by entity type", () => {
+    const rub = yearTotals(payments, 2026).find((row) => row.currency === "RUB")!;
+    // 100 000 × 6% + 50 000 × 4%
+    expect(rub.months[0].taxMinor).toBe(6_000 + 2_000);
+    expect(rub.months[10].taxMinor).toBe(12_000);
+  });
+
+  it("ignores other years", () => {
+    const rub = yearTotals(payments, 2026).find((row) => row.currency === "RUB")!;
+    expect(rub.receivedMinor).toBe(350_000);
+    expect(yearTotals(payments, 2026).map((row) => row.currency)).not.toContain("EUR");
+  });
+
+  it("keeps currencies apart", () => {
+    const usd = yearTotals(payments, 2026).find((row) => row.currency === "USD")!;
+    expect(usd.receivedMinor).toBe(90_000);
+    expect(usd.months[2].taxMinor).toBe(3_600);
+  });
+
+  it("returns empty list for a year without payments", () => {
+    expect(yearTotals(payments, 2024)).toEqual([]);
   });
 });

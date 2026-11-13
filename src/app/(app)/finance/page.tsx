@@ -7,8 +7,9 @@ import { Input, Select } from "@/components/ui/input";
 import { Table, Td, Th, Tr } from "@/components/ui/table";
 import { Money } from "@/components/money";
 import { EmptyState } from "@/components/empty-state";
+import { YearSummary } from "@/components/year-summary";
 import { PaymentDialog } from "@/components/forms/payment-dialog";
-import { getFinance } from "@/lib/queries/finance";
+import { getFinance, getPaymentYears, getYearTotals } from "@/lib/queries/finance";
 import { getProjectOptions } from "@/lib/queries/projects";
 import { CURRENCIES } from "@/lib/money";
 import { PAYMENT_METHOD_LABEL } from "@/lib/constants";
@@ -23,8 +24,16 @@ export default async function FinancePage({
   const month = typeof params.month === "string" ? params.month : todayISO().slice(0, 7);
   const currency = typeof params.currency === "string" ? params.currency : undefined;
   const newOpen = params.new === "1";
+  const currentYear = Number(todayISO().slice(0, 4));
+  const parsedYear = Number(params.year);
+  const year =
+    Number.isInteger(parsedYear) && parsedYear > 1900 && parsedYear < 2200
+      ? parsedYear
+      : currentYear;
 
   const { journal, received, tax, debts, debtors } = getFinance(month, currency);
+  const yearRows = getYearTotals(year, currency);
+  const years = Array.from(new Set([currentYear, ...getPaymentYears()])).sort((a, b) => b - a);
   const projects = getProjectOptions();
   const currencies = Array.from(
     new Set([...Object.keys(received), ...Object.keys(tax), ...Object.keys(debts)]),
@@ -32,6 +41,9 @@ export default async function FinancePage({
 
   const exportQuery = new URLSearchParams({ month });
   if (currency) exportQuery.set("currency", currency);
+
+  const monthOfSelected = Number(month.slice(5, 7));
+  const highlightMonth = Number(month.slice(0, 4)) === year ? monthOfSelected : undefined;
 
   return (
     <div>
@@ -49,6 +61,13 @@ export default async function FinancePage({
 
       <form method="get" className="mb-4 flex flex-wrap items-end gap-2">
         <Input type="month" name="month" defaultValue={month} className="w-40" />
+        <Select name="year" defaultValue={String(year)} className="w-28">
+          {years.map((item) => (
+            <option key={item} value={item}>
+              {item}
+            </option>
+          ))}
+        </Select>
         <Select name="currency" defaultValue={currency ?? ""} className="w-32">
           <option value="">Все валюты</option>
           {CURRENCIES.map((item) => (
@@ -120,6 +139,10 @@ export default async function FinancePage({
         «Пришло» и налог считаются по фактическим поступлениям за месяц. Налог: 4% — если заказчик
         физлицо, 6% — если юрлицо. Оценка, без вычета расходов.
       </p>
+
+      <div className="mb-6">
+        <YearSummary year={year} totals={yearRows} currentMonth={highlightMonth} />
+      </div>
 
       <h2 className="mb-2 text-sm font-semibold">Журнал платежей</h2>
       {journal.length === 0 ? (

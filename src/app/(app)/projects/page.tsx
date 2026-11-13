@@ -1,15 +1,18 @@
 import Link from "next/link";
-import { Archive, FolderKanban } from "lucide-react";
+import { Archive, FolderKanban, Trash2 } from "lucide-react";
 import { PageHeader } from "@/components/page-header";
 import { Button } from "@/components/ui/button";
 import { Input, Select } from "@/components/ui/input";
 import { Table, Td, Th, Tr } from "@/components/ui/table";
 import { Money } from "@/components/money";
 import { DueDate } from "@/components/due-date";
+import { StatusAge } from "@/components/status-age";
 import { PROJECT_STATUS_LABEL, StatusBadge } from "@/components/status-badge";
 import { EmptyState } from "@/components/empty-state";
+import { ConfirmButton } from "@/components/confirm-button";
 import { ProjectDialog } from "@/components/forms/project-dialog";
 import { countArchived, listProjects } from "@/lib/queries/projects";
+import { deleteProject } from "@/lib/actions/projects";
 import { PROJECT_STATUSES } from "@/lib/constants";
 import { CURRENCIES } from "@/lib/money";
 import { buildQuery } from "@/lib/url";
@@ -168,6 +171,7 @@ export default async function ProjectsPage({
               <Th className="text-right">Заработано</Th>
               <Th className="text-right">Оплачено</Th>
               <Th className="text-right">Долг</Th>
+              <Th className="w-10" />
             </tr>
           </thead>
           <tbody>
@@ -184,6 +188,7 @@ export default async function ProjectsPage({
                 <Td className="text-muted">{row.project.clientName ?? "—"}</Td>
                 <Td>
                   <StatusBadge status={row.project.status} />
+                  <StatusAge since={row.project.statusChangedAt} className="ml-2" />
                 </Td>
                 <Td>
                   <DueDate iso={row.project.deadline} mode={row.project.deadlineMode} />
@@ -209,6 +214,19 @@ export default async function ProjectsPage({
                   ) : (
                     <span className="text-muted">—</span>
                   )}
+                </Td>
+                <Td>
+                  <ConfirmButton
+                    action={deleteProject}
+                    fields={{ id: row.project.id }}
+                    label="Удалить"
+                    title={`Удалить «${row.project.title}»`}
+                    icon={<Trash2 className="h-3.5 w-3.5" />}
+                    confirmText={`Удалить проект «${row.project.title}» с доплатами, платежами, часами и правками?`}
+                    variant="ghost"
+                    size="sm"
+                    successText="Проект удалён"
+                  />
                 </Td>
               </Tr>
             ))}

@@ -23,9 +23,13 @@ static class Program
     private const int BrowserStartTimeoutMs = 20000;
     private const int MonitorIntervalMs = 1000;
     private const int MissesToConsiderClosed = 3;
+    /// <summary>Сколько ждём checkpoint перед принудительным завершением процесса.</summary>
+    private const int ShutdownTimeoutMs = 8000;
 
     private static readonly object LogLock = new object();
     private static string _logPath;
+    /// <summary>Секрет для /api/shutdown: только лаунчер может просить сохранить WAL.</summary>
+    private static string _shutdownToken;
 
     [STAThread]
     private static int Main(string[] args)
@@ -82,10 +86,12 @@ static class Program
 
         TryCleanupStale(pidFile, portFile, urlFile, nodePath);
 
+        _shutdownToken = Guid.NewGuid().ToString("N");
+
         Process server = null;
+        string url = null;
         try
         {
-            string url = null;
             int port = 0;
 
             for (int attempt = 1; attempt <= 2 && url == null; attempt += 1)
@@ -203,6 +209,12 @@ static class Program
         }
         finally
         {
+            // Перед принудительным завершением просим сервер перенести данные
+            // из WAL в основной файл базы. Иначе после работы в `crm.db` почти
+            // ничего нет, а вся история — в `crm.db-wal`, и копирование папки
+            // теряет данные.
+            RequestShutdown(url);
+
             KillTree(server);
             TryDelete(pidFile);
             TryDelete(portFile);
@@ -245,6 +257,7 @@ static class Program
         psi.EnvironmentVariables["PORT"] = port.ToString();
         psi.EnvironmentVariables["HOSTNAME"] = "127.0.0.1";
         psi.EnvironmentVariables["CRM_DATA_DIR"] = dataDir;
+        psi.EnvironmentVariables["CRM_SHUTDOWN_TOKEN"] = _shutdownToken;
         psi.EnvironmentVariables["NODE_ENV"] = "production";
         psi.EnvironmentVariables["NEXT_TELEMETRY_DISABLED"] = "1";
 
@@ -273,6 +286,36 @@ static class Program
             Thread.Sleep(350);
         }
         return false;
+    }
+
+    /// <summary>
+    /// Просит сервер сделать checkpoint WAL перед остановкой. Ждёт ответа
+    /// ограниченное время и никогда не бросает исключений: это последний шаг
+    /// перед завершением, сбой здесь не должен мешать закрытию приложения.
+    /// </summary>
+    private static void RequestShutdown(string url)
+    {
+        if (string.IsNullOrEmpty(url) || string.IsNullOrEmpty(_shutdownToken)) return;
+
+        try
+        {
+            HttpWebRequest request = (HttpWebRequest)WebRequest.Create(url + "/api/shutdown");
+            request.Method = "POST";
+            request.Proxy = null;
+            request.Timeout = ShutdownTimeoutMs;
+            request.ReadWriteTimeout = ShutdownTimeoutMs;
+            request.ContentLength = 0;
+            request.Headers.Add("x-crm-token", _shutdownToken);
+
+            using (HttpWebResponse response = (HttpWebResponse)request.GetResponse())
+            {
+                Log("Checkpoint перед выходом: " + (int)response.StatusCode);
+            }
+        }
+        catch (Exception ex)
+        {
+            Log("Checkpoint перед выходом не удался: " + ex.Message);
+        }
     }
 
     private static bool Ping(string url)

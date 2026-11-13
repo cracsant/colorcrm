@@ -1,7 +1,7 @@
 import { db } from "@/lib/db";
 import { payments, projects } from "@/lib/db/schema";
 import type { Payment, Project } from "@/lib/db/schema";
-import { taxMinor } from "@/lib/derived";
+import { taxMinor, yearTotals, type YearTotals } from "@/lib/derived";
 import { getProjectSummaries, listDebtors, type ProjectSummary } from "./projects";
 
 export type JournalRow = {
@@ -72,4 +72,29 @@ export function getFinance(month?: string, currency?: string): FinanceData {
   }
 
   return { journal, received, tax, debts, debtors };
+}
+
+/** Годовая сводка: поступления и налог по месяцам, раздельно по валютам. */
+export function getYearTotals(year: number, currency?: string): YearTotals[] {
+  const paymentRows = db.select().from(payments).all();
+  const projectRows = db.select().from(projects).all();
+  const projectsById = new Map(projectRows.map((project) => [project.id, project]));
+
+  const taxable = paymentRows
+    .filter((payment) => !currency || payment.currency === currency)
+    .map((payment) => ({
+      amountMinor: payment.amountMinor,
+      currency: payment.currency,
+      paidAt: payment.paidAt,
+      entityType: projectsById.get(payment.projectId)?.entityType ?? "LEGAL",
+    }));
+
+  return yearTotals(taxable, year);
+}
+
+/** Годы, за которые есть хотя бы один платёж, — для выбора периода. */
+export function getPaymentYears(): number[] {
+  const rows = db.select({ paidAt: payments.paidAt }).from(payments).all();
+  const years = new Set(rows.map((row) => Number(row.paidAt.slice(0, 4))));
+  return [...years].filter((year) => Number.isFinite(year) && year > 1900).sort((a, b) => b - a);
 }

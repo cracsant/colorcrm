@@ -1,21 +1,56 @@
-import { Database, FolderOpen } from "lucide-react";
+import { AlertTriangle, Database, FolderOpen } from "lucide-react";
 import { PageHeader } from "@/components/page-header";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { BackupButton, CopyPath } from "@/components/backup-button";
+import { CancelRestoreButton, RestoreBackupButton } from "@/components/restore-backup";
 import { listBackups } from "@/lib/backup";
 import { getBackupsDir, getDbPath } from "@/lib/paths";
+import { getPendingRestore } from "@/lib/restore";
 import packageJson from "../../../../package.json";
+
+function formatStamp(mtime: number): string {
+  return new Intl.DateTimeFormat("ru-RU", {
+    day: "2-digit",
+    month: "2-digit",
+    year: "numeric",
+    hour: "2-digit",
+    minute: "2-digit",
+  }).format(new Date(mtime));
+}
 
 export default function SettingsPage() {
   const dbPath = getDbPath();
   const backupsDir = getBackupsDir();
   const backups = listBackups();
+  const pending = getPendingRestore();
 
   return (
     <div className="max-w-4xl">
       <PageHeader title="Настройки" description="Данные, резервные копии и версия" />
 
       <div className="space-y-4">
+        {pending ? (
+          <Card className="border-warning/40">
+            <CardHeader>
+              <CardTitle className="flex items-center gap-2 text-warning">
+                <AlertTriangle className="h-4 w-4" /> Заказано восстановление
+              </CardTitle>
+            </CardHeader>
+            <CardContent className="space-y-3 text-sm">
+              <p>
+                База будет заменена копией <span className="font-medium">{pending.source}</span> при
+                следующем запуске приложения. Сейчас данные ещё не тронуты.
+              </p>
+              <div className="flex flex-wrap items-center gap-2">
+                <CancelRestoreButton />
+                <span className="text-xs text-muted">
+                  Отмена безопасна: заказанная копия просто не будет применена.
+                </span>
+              </div>
+            </CardContent>
+          </Card>
+        ) : null}
+
         <Card>
           <CardHeader>
             <CardTitle className="flex items-center gap-2">
@@ -51,17 +86,23 @@ export default function SettingsPage() {
               <div className="space-y-1 text-sm">
                 {backups.slice(0, 10).map((backup) => (
                   <div key={backup.name} className="flex items-center justify-between gap-3">
-                    <span className="min-w-0 truncate text-muted">{backup.name}</span>
-                    <span className="tabular text-xs text-muted">
-                      {(backup.size / 1024).toFixed(0)} КБ
+                    <span className="min-w-0">
+                      <span className="block truncate text-muted">{backup.name}</span>
+                      <span className="text-xs text-muted">
+                        {formatStamp(backup.mtime)} · {(backup.size / 1024).toFixed(0)} КБ
+                        {backup.safety ? " · копия перед восстановлением" : ""}
+                      </span>
                     </span>
+                    <RestoreBackupButton name={backup.name} />
                   </div>
                 ))}
               </div>
             )}
             <p className="mt-3 text-xs text-muted">
-              Восстановление: закройте приложение, замените файл базы выбранной копией и запустите
-              снова. Автоматическое восстановление появится в v2.
+              «Восстановить» заменяет базу выбранной копией при следующем запуске. Перед заменой
+              автоматически сохраняется копия текущей базы — файл
+              <span className="font-medium"> crm-before-restore-*.db</span>: из него тоже можно
+              восстановиться, если выбрали не ту копию.
             </p>
           </CardContent>
         </Card>

@@ -4,6 +4,7 @@ import { PageHeader } from "@/components/page-header";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Money } from "@/components/money";
 import { DueDate } from "@/components/due-date";
+import { StatusAge } from "@/components/status-age";
 import { EmptyState } from "@/components/empty-state";
 import { ProjectDialog } from "@/components/forms/project-dialog";
 import { getDashboard } from "@/lib/queries/dashboard";
@@ -80,14 +81,17 @@ export default function DashboardPage() {
                       key={row.project.id}
                       row={row}
                       trailing={
-                        <span className="whitespace-nowrap text-xs text-muted">
-                          {row.project.status === "DISCUSSION"
-                            ? "обсуждение"
-                            : row.project.status === "IN_PROGRESS"
-                              ? "в работе"
-                              : row.project.status === "REVISIONS"
-                                ? "правки"
-                                : "сдача"}
+                        <span className="flex flex-col items-end whitespace-nowrap text-xs text-muted">
+                          <span>
+                            {row.project.status === "DISCUSSION"
+                              ? "обсуждение"
+                              : row.project.status === "IN_PROGRESS"
+                                ? "в работе"
+                                : row.project.status === "REVISIONS"
+                                  ? "правки"
+                                  : "сдача"}
+                          </span>
+                          <StatusAge since={row.project.statusChangedAt} />
                         </span>
                       }
                     />
@@ -113,8 +117,11 @@ export default function DashboardPage() {
                       key={row.project.id}
                       row={row}
                       trailing={
-                        <span className="whitespace-nowrap text-xs text-muted">
-                          {row.project.status === "REVIEW" ? "на проверке" : "ждём материал"}
+                        <span className="flex flex-col items-end whitespace-nowrap text-xs text-muted">
+                          <span>
+                            {row.project.status === "REVIEW" ? "на проверке" : "ждём материал"}
+                          </span>
+                          <StatusAge since={row.project.statusChangedAt} />
                         </span>
                       }
                     />

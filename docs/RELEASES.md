@@ -20,9 +20,7 @@ git commit -am "что сделано"
 # когда версия готова к использованию
 git switch main
 git merge dev
-npm run package:portable    # собрать dist\ColorCRM
-# или, если обновляем уже развёрнутую установку с данными:
-# CRM_PACKAGE_TARGET="C:\путь\к\ColorCRM" npm run package:portable
+npm run package:portable    # собрать dist\ColorCRM (ярлык не трогает)
 git tag v2.1.0
 git switch dev
 ```

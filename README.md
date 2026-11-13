@@ -42,7 +42,7 @@ npm run verify   # типы + линт + тесты + сборка
 Портативная сборка:
 
 ```bash
-npm run package:portable   # пересобирает dist\ColorCRM и ярлык на рабочем столе
+npm run package:portable   # пересобирает dist\ColorCRM (ярлык не трогает)
 ```
 
 Разработческий запуск без портативной сборки — `scripts\dev\start-dev.bat`, остановка — `scripts\dev\stop-dev.bat`. Это только для разработки: использует Node из Cherry Studio и данные в `Documents\ColorCRM`.
@@ -118,7 +118,7 @@ Next.js 15 · TypeScript · SQLite (better-sqlite3) · Drizzle ORM · Tailwind C
 | `npm run dev` | Разработка |
 | `npm run build` | Production-сборка |
 | `npm run start` | Запуск собранного приложения |
-| `npm run package:portable` | Собрать `dist\ColorCRM` и ярлык |
+| `npm run package:portable` | Собрать `dist\ColorCRM` |
 | `npm run icons` | Пересобрать иконки и фавикон из SVG |
 | `npm run verify` | Типы + линт + тесты + сборка |
 | `npm run test` | Юнит-тесты |

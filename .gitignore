@@ -16,7 +16,6 @@ build/
 *.db-wal
 data/
 .tmp-data/
-.tmp-data-stash/
 
 # Состояние локального лаунчера
 .crm-server.json

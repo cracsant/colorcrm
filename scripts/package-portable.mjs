@@ -7,13 +7,14 @@ const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const standalone = path.join(root, ".next", "standalone");
 
 /**
- * Куда собирать. По умолчанию — dist\ColorCRM в репозитории (папка не коммитится).
- * CRM_PACKAGE_TARGET позволяет обновить установку, которая уже лежит в другом месте:
- * скрипт заменит app\, runtime\ и exe, но НЕ тронет data\ — там рабочие данные.
+ * Сборка идёт только внутрь репозитория — в dist\ColorCRM.
+ *
+ * Рабочую установку (папку с реальными данными) пользователь обновляет сам:
+ * сборка не должна ни писать в неё, ни перепривязывать ярлык на рабочем столе.
+ * Раньше `package:portable` перезаписывал ярлык на dist\ColorCRM, и приложение
+ * открывалось с пустой базой вместо рабочей.
  */
-const target = process.env.CRM_PACKAGE_TARGET
-  ? path.resolve(process.env.CRM_PACKAGE_TARGET)
-  : path.join(root, "dist", "ColorCRM");
+const target = path.join(root, "dist", "ColorCRM");
 
 function fail(message) {
   console.error("\n✖ " + message);
@@ -83,6 +84,20 @@ function createShortcuts(exePath, workingDir) {
   });
 }
 
+/**
+ * Ярлык на рабочем столе — только по явному запросу: CRM_CREATE_SHORTCUT=1.
+ * По умолчанию сборка не трогает рабочий стол, чтобы не перевести ярлык
+ * с рабочей установки на dist\ColorCRM.
+ */
+function maybeCreateShortcut() {
+  if (process.env.CRM_CREATE_SHORTCUT !== "1") {
+    console.log("→ Ярлык на рабочем столе не трогаю (CRM_CREATE_SHORTCUT=1 — создать)");
+    return;
+  }
+  console.log("→ Создание ярлыка…");
+  createShortcuts(path.join(target, "ColorCRM.exe"), target);
+}
+
 console.log("→ Сборка Next.js (standalone)…");
 execSync("npm run build", { cwd: root, stdio: "inherit", shell: true });
 
@@ -103,27 +118,11 @@ if (!csc) {
 console.log("→ Сборка папки " + target + "…");
 
 const dataDir = path.join(target, "data");
-const keepData = process.env.CRM_PACKAGE_TARGET != null && fs.existsSync(dataDir);
-const dataStash = path.join(root, ".tmp-data-stash");
 
-// Пересборка в репозитории полностью очищает dist\ColorCRM, включая data\:
-// там не должно быть ничего, кроме демо-данных.
-//
-// При обновлении чужой установки (CRM_PACKAGE_TARGET) data\ — это рабочие данные
-// пользователя. Её нельзя ни стирать, ни копировать через промежуточную папку
-// внутри установки: откладываем в сторону и возвращаем на место.
-if (keepData) {
-  fs.rmSync(dataStash, { recursive: true, force: true });
-  fs.renameSync(dataDir, dataStash);
-}
-
+// Пересборка полностью очищает dist\ColorCRM, включая data\.
+// Рабочие данные живут в отдельной папке, которую пользователь обновляет сам.
 fs.rmSync(target, { recursive: true, force: true });
 fs.mkdirSync(target, { recursive: true });
-
-if (keepData) {
-  fs.renameSync(dataStash, dataDir);
-  console.log("  data\\ сохранена: обновление поверх существующей установки");
-}
 
 const appDir = path.join(target, "app");
 copyDir(standalone, appDir);
@@ -223,8 +222,7 @@ fs.writeFileSync(
   "utf8",
 );
 
-console.log("→ Создание ярлыков…");
-createShortcuts(path.join(target, "ColorCRM.exe"), target);
+maybeCreateShortcut();
 
 const totalBytes = (function sizeOf(dir) {
   let total = 0;
@@ -238,4 +236,4 @@ const totalBytes = (function sizeOf(dir) {
 
 console.log("\n✔ Готово: " + target);
 console.log("  Размер: " + (totalBytes / 1024 / 1024).toFixed(1) + " МБ");
-console.log("  Ярлык на рабочем столе: ColorCRM");
+console.log("  Рабочую установку и ярлык сборка не трогает — обновляются вручную.");

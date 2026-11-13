@@ -4,8 +4,16 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
-const target = path.join(root, "dist", "ColorCRM");
 const standalone = path.join(root, ".next", "standalone");
+
+/**
+ * Куда собирать. По умолчанию — dist\ColorCRM в репозитории (папка не коммитится).
+ * CRM_PACKAGE_TARGET позволяет обновить установку, которая уже лежит в другом месте:
+ * скрипт заменит app\, runtime\ и exe, но НЕ тронет data\ — там рабочие данные.
+ */
+const target = process.env.CRM_PACKAGE_TARGET
+  ? path.resolve(process.env.CRM_PACKAGE_TARGET)
+  : path.join(root, "dist", "ColorCRM");
 
 function fail(message) {
   console.error("\n✖ " + message);
@@ -92,14 +100,30 @@ if (!csc) {
   fail("Не найден csc.exe (.NET Framework 4.x).");
 }
 
-console.log("→ Сборка папки dist/ColorCRM…");
+console.log("→ Сборка папки " + target + "…");
 
-// Пересборка полностью очищает dist\ColorCRM, включая data\.
-// Рабочие данные живут в отдельной папке, которую пользователь копирует сам.
 const dataDir = path.join(target, "data");
+const keepData = process.env.CRM_PACKAGE_TARGET != null && fs.existsSync(dataDir);
+const dataStash = path.join(root, ".tmp-data-stash");
+
+// Пересборка в репозитории полностью очищает dist\ColorCRM, включая data\:
+// там не должно быть ничего, кроме демо-данных.
+//
+// При обновлении чужой установки (CRM_PACKAGE_TARGET) data\ — это рабочие данные
+// пользователя. Её нельзя ни стирать, ни копировать через промежуточную папку
+// внутри установки: откладываем в сторону и возвращаем на место.
+if (keepData) {
+  fs.rmSync(dataStash, { recursive: true, force: true });
+  fs.renameSync(dataDir, dataStash);
+}
 
 fs.rmSync(target, { recursive: true, force: true });
 fs.mkdirSync(target, { recursive: true });
+
+if (keepData) {
+  fs.renameSync(dataStash, dataDir);
+  console.log("  data\\ сохранена: обновление поверх существующей установки");
+}
 
 const appDir = path.join(target, "app");
 copyDir(standalone, appDir);

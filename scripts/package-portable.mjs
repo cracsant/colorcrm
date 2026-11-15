@@ -99,7 +99,12 @@ function maybeCreateShortcut() {
 }
 
 console.log("→ Сборка Next.js (standalone)…");
-execSync("npm run build", { cwd: root, stdio: "inherit", shell: true });
+// Собираем Next напрямую, а не через `npm run build`: npm может отсутствовать
+// в PATH (например, если Node встроенный), а next.js лежит в node_modules.
+execFileSync(process.execPath, [path.join(root, "node_modules", "next", "dist", "bin", "next"), "build"], {
+  cwd: root,
+  stdio: "inherit",
+});
 
 if (!fs.existsSync(path.join(standalone, "server.js"))) {
   fail("Не найден .next/standalone/server.js. Проверьте output: 'standalone' в next.config.ts.");

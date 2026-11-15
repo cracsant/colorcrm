@@ -4,6 +4,7 @@ import { PageHeader } from "@/components/page-header";
 import { Button } from "@/components/ui/button";
 import { Input, Select } from "@/components/ui/input";
 import { Table, Td, Th, Tr } from "@/components/ui/table";
+import { SortableTh } from "@/components/sortable-th";
 import { Money } from "@/components/money";
 import { DueDate } from "@/components/due-date";
 import { StatusAge } from "@/components/status-age";
@@ -17,6 +18,7 @@ import { PROJECT_STATUSES } from "@/lib/constants";
 import { CURRENCIES } from "@/lib/money";
 import { buildQuery } from "@/lib/url";
 import { cn } from "@/lib/utils";
+import { isSortDir, isSortKey, sortRows, type SortDir, type SortKey } from "@/lib/sorting";
 
 const KANBAN_STATUSES = [...PROJECT_STATUSES];
 
@@ -31,19 +33,40 @@ export default async function ProjectsPage({
   const currency = typeof params.currency === "string" ? params.currency : undefined;
   const onlyDebt = params.onlyDebt === "1";
   const archived = params.archived === "1";
-  const view = params.view === "kanban" ? "kanban" : "table";
+  // Канбан — вид по умолчанию: это обзор работы, таблица нужна реже.
+  const view = params.view === "table" ? "table" : "kanban";
   const newOpen = params.new === "1";
 
-  const rows = listProjects({ q, status, currency, onlyDebt, archived });
+  const rawSort = typeof params.sort === "string" ? params.sort : undefined;
+  const rawDir = typeof params.dir === "string" ? params.dir : undefined;
+  const sortKey: SortKey | null = isSortKey(rawSort) ? rawSort : null;
+  const sortDir: SortDir = isSortDir(rawDir) ? rawDir : "asc";
+
+  const filtered = listProjects({ q, status, currency, onlyDebt, archived });
+  const rows = sortRows(filtered, sortKey, sortDir);
   const archivedCount = countArchived();
 
+  // Фильтры переживают переключение вида и сортировки.
   const currentParams = {
     q,
     status,
     currency,
     onlyDebt: onlyDebt ? "1" : undefined,
     archived: archived ? "1" : undefined,
+    sort: sortKey ?? undefined,
+    dir: sortKey ? sortDir : undefined,
   };
+
+  // База для ссылок сортировки: те же фильтры, но без sort/dir.
+  const sortBaseParams = {
+    q,
+    status,
+    currency,
+    onlyDebt: onlyDebt ? "1" : undefined,
+    archived: archived ? "1" : undefined,
+    view: view === "table" ? "table" : undefined,
+  };
+  const sortBase = `/projects${buildQuery(sortBaseParams)}`;
 
   return (
     <div>
@@ -84,6 +107,8 @@ export default async function ProjectsPage({
       <form method="get" className="mb-4 flex flex-wrap items-end gap-2">
         <input type="hidden" name="view" value={view} />
         {archived ? <input type="hidden" name="archived" value="1" /> : null}
+        {sortKey ? <input type="hidden" name="sort" value={sortKey} /> : null}
+        {sortKey ? <input type="hidden" name="dir" value={sortDir} /> : null}
         <Input
           name="q"
           defaultValue={q ?? ""}
@@ -129,6 +154,15 @@ export default async function ProjectsPage({
 
       <div className="mb-3 flex w-fit gap-1 rounded-md border border-border p-1">
         <Link
+          href={`/projects${buildQuery(currentParams, { view: undefined })}`}
+          className={cn(
+            "rounded px-3 py-1 text-xs",
+            view === "kanban" ? "bg-surface-2 text-text" : "text-muted hover:text-text",
+          )}
+        >
+          Канбан
+        </Link>
+        <Link
           href={`/projects${buildQuery(currentParams, { view: "table" })}`}
           className={cn(
             "rounded px-3 py-1 text-xs",
@@ -136,15 +170,6 @@ export default async function ProjectsPage({
           )}
         >
           Таблица
-        </Link>
-        <Link
-          href={`/projects${buildQuery(currentParams, { view: "kanban" })}`}
-          className={cn(
-            "rounded px-3 py-1 text-xs",
-            view === "kanban" ? "bg-surface-2 text-text" : "text-muted hover:text-text",
-          )}
-        >
-          Канбан
         </Link>
       </div>
 
@@ -163,14 +188,66 @@ export default async function ProjectsPage({
         <Table>
           <thead>
             <tr>
-              <Th>Проект</Th>
-              <Th>Заказчик</Th>
-              <Th>Статус</Th>
-              <Th>Дедлайн</Th>
-              <Th className="text-right">Объём</Th>
-              <Th className="text-right">Заработано</Th>
-              <Th className="text-right">Оплачено</Th>
-              <Th className="text-right">Долг</Th>
+              <SortableTh
+                sortKey="title"
+                label="Проект"
+                activeKey={sortKey}
+                activeDir={sortDir}
+                baseHref={sortBase}
+              />
+              <SortableTh
+                sortKey="client"
+                label="Заказчик"
+                activeKey={sortKey}
+                activeDir={sortDir}
+                baseHref={sortBase}
+              />
+              <SortableTh
+                sortKey="status"
+                label="Статус"
+                activeKey={sortKey}
+                activeDir={sortDir}
+                baseHref={sortBase}
+              />
+              <SortableTh
+                sortKey="deadline"
+                label="Дедлайн"
+                activeKey={sortKey}
+                activeDir={sortDir}
+                baseHref={sortBase}
+              />
+              <SortableTh
+                sortKey="units"
+                label="Объём"
+                align="right"
+                activeKey={sortKey}
+                activeDir={sortDir}
+                baseHref={sortBase}
+              />
+              <SortableTh
+                sortKey="earned"
+                label="Заработано"
+                align="right"
+                activeKey={sortKey}
+                activeDir={sortDir}
+                baseHref={sortBase}
+              />
+              <SortableTh
+                sortKey="paid"
+                label="Оплачено"
+                align="right"
+                activeKey={sortKey}
+                activeDir={sortDir}
+                baseHref={sortBase}
+              />
+              <SortableTh
+                sortKey="debt"
+                label="Долг"
+                align="right"
+                activeKey={sortKey}
+                activeDir={sortDir}
+                baseHref={sortBase}
+              />
               <Th className="w-10" />
             </tr>
           </thead>

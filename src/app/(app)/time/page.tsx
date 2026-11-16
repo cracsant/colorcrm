@@ -4,7 +4,7 @@ import { PageHeader } from "@/components/page-header";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
-import { Table, Td, Th, Tr } from "@/components/ui/table";
+import { Table, Td, Th, Thead, Tr } from "@/components/ui/table";
 import { EmptyState } from "@/components/empty-state";
 import { TimeEntryDialog } from "@/components/forms/time-entry-dialog";
 import { getTime } from "@/lib/queries/time";
@@ -89,7 +89,7 @@ export default async function TimePage({
         />
       ) : (
         <Table>
-          <thead>
+          <Thead>
             <tr>
               <Th>Дата</Th>
               <Th>Проект</Th>
@@ -98,7 +98,7 @@ export default async function TimePage({
               <Th>Заметка</Th>
               <Th className="w-10" />
             </tr>
-          </thead>
+          </Thead>
           <tbody>
             {rows.map(({ entry, project }) => (
               <Tr key={entry.id}>

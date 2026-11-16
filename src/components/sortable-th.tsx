@@ -53,7 +53,7 @@ export function SortableTh({
   return (
     <th
       className={cn(
-        "border-b border-border px-3 py-2 align-middle",
+        "border-b border-border bg-surface px-3 py-2 align-middle",
         align === "right" ? "text-right" : "text-left",
         className,
       )}

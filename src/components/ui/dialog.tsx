@@ -35,7 +35,7 @@ export function Dialog({
   return (
     <div className="fixed inset-0 z-50 flex items-start justify-center overflow-y-auto p-4 sm:items-center">
       <div
-        className="absolute inset-0 bg-black/70"
+        className="absolute inset-0 animate-[fade-in_150ms_ease-out] bg-black/70"
         onClick={() => onOpenChange(false)}
         aria-hidden="true"
       />
@@ -44,7 +44,7 @@ export function Dialog({
         aria-modal="true"
         aria-label={title}
         className={cn(
-          "relative z-10 my-8 w-full max-w-lg rounded-lg border border-border bg-surface shadow-2xl",
+          "relative z-10 my-8 w-full max-w-lg animate-[dialog-in_150ms_cubic-bezier(0.16,1,0.3,1)] rounded-lg border border-border bg-surface shadow-2xl",
           className,
         )}
       >

@@ -1,18 +1,47 @@
 @import "tailwindcss";
 
 @theme {
-  --color-bg: #0b0d10;
-  --color-surface: #14171c;
-  --color-surface-2: #1b1f26;
-  --color-border: #232830;
-  --color-text: #e6e8eb;
-  --color-muted: #8b93a1;
+  /* Фон и поверхности.
+     Разница между bg и surface была 5% яркости — карточки сливались с фоном.
+     Теперь ступени заметнее: фон → поверхность → вложенный блок. */
+  --color-bg: #0a0c10;
+  --color-surface: #161a21;
+  --color-surface-2: #1f242d;
+  --color-border: #2a3039;
+  --color-text: #e8eaee;
+  --color-muted: #8f97a5;
   --color-accent: #4f8cff;
   --color-accent-hover: #3d7bf0;
   --color-success: #2ecc71;
   --color-warning: #f5a524;
   --color-danger: #ff5c5c;
-  --font-sans: Inter, "Segoe UI", system-ui, -apple-system, sans-serif;
+
+  /* Inter подключён через next/font/local в layout.tsx. */
+  --font-sans: var(--font-inter), "Segoe UI", system-ui, -apple-system, sans-serif;
+
+  /* Анимации: только transform и opacity — они не вызывают пересчёт layout. */
+  --animate-dialog-in: dialog-in 150ms cubic-bezier(0.16, 1, 0.3, 1);
+  --animate-fade-in: fade-in 150ms ease-out;
+}
+
+@keyframes dialog-in {
+  from {
+    opacity: 0;
+    transform: translateY(8px) scale(0.98);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+@keyframes fade-in {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
 }
 
 @layer base {
@@ -32,6 +61,17 @@
 
   ::selection {
     background: color-mix(in srgb, var(--color-accent) 35%, transparent);
+  }
+
+  /* Уважаем системную настройку: если анимации отключены — не анимируем. */
+  @media (prefers-reduced-motion: reduce) {
+    *,
+    *::before,
+    *::after {
+      animation-duration: 0.01ms !important;
+      animation-iteration-count: 1 !important;
+      transition-duration: 0.01ms !important;
+    }
   }
 }
 

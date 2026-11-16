@@ -1,11 +1,29 @@
 import * as React from "react";
 import { cn } from "@/lib/utils";
 
+/**
+ * Таблица со закреплённой шапкой.
+ *
+ * `max-h` и `overflow-auto` нужны, чтобы `thead` мог быть `sticky`: без
+ * собственного скролл-контейнера шапка уезжает вместе со страницей. Пока строк
+ * мало, контейнер не скроллится и тень не видна — она появляется, когда список
+ * действительно уходит под шапку.
+ *
+ * Фон у `thead` обязателен: иначе строки просвечивают сквозь закреплённую шапку.
+ */
 export function Table({ className, children }: { className?: string; children: React.ReactNode }) {
   return (
-    <div className="overflow-x-auto rounded-lg border border-border">
+    <div className="max-h-[calc(100vh-16rem)] overflow-auto rounded-lg border border-border">
       <table className={cn("w-full border-collapse text-sm", className)}>{children}</table>
     </div>
+  );
+}
+
+export function Thead({ children }: { children: React.ReactNode }) {
+  return (
+    <thead className="sticky top-0 z-10 bg-surface shadow-[0_1px_0_0_var(--color-border),0_6px_12px_-6px_rgb(0_0_0/0.55)]">
+      {children}
+    </thead>
   );
 }
 
@@ -17,7 +35,7 @@ export function Th({
   return (
     <th
       className={cn(
-        "border-b border-border px-3 py-2 text-left text-xs font-medium uppercase tracking-wide text-muted",
+        "border-b border-border bg-surface px-3 py-2 text-left text-xs font-medium uppercase tracking-wide text-muted",
         className,
       )}
       {...props}

@@ -176,7 +176,9 @@ export default async function ProjectDetailPage({ params }: { params: Promise<{ 
         {project.durationMinutes ? <span>Хронометраж: {project.durationMinutes} мин</span> : null}
       </div>
 
-      <Card>
+      {/* Главный блок карточки: акцентная полоса слева отделяет его от
+          «Часов», «Правок» и «Заметок», которые равнозначны между собой. */}
+      <Card className="border-l-2 border-l-accent">
         <CardHeader className="flex flex-wrap items-center justify-between gap-2">
           <CardTitle className="flex items-center gap-2">
             Деньги <PaymentStateBadge state={paymentState} />

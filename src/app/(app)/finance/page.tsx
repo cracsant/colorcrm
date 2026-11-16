@@ -4,7 +4,7 @@ import { PageHeader } from "@/components/page-header";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input, Select } from "@/components/ui/input";
-import { Table, Td, Th, Tr } from "@/components/ui/table";
+import { Table, Td, Th, Thead, Tr } from "@/components/ui/table";
 import { Money } from "@/components/money";
 import { EmptyState } from "@/components/empty-state";
 import { YearSummary } from "@/components/year-summary";
@@ -150,7 +150,7 @@ export default async function FinancePage({
       ) : (
         <div className="mb-6">
           <Table>
-            <thead>
+            <Thead>
               <tr>
                 <Th>Дата</Th>
                 <Th>Проект</Th>
@@ -160,7 +160,7 @@ export default async function FinancePage({
                 <Th>Заметка</Th>
                 <Th className="w-10" />
               </tr>
-            </thead>
+            </Thead>
             <tbody>
               {journal.map(({ payment, project }) => (
                 <Tr key={payment.id}>
@@ -197,7 +197,7 @@ export default async function FinancePage({
         <p className="text-sm text-muted">Долгов нет.</p>
       ) : (
         <Table>
-          <thead>
+          <Thead>
             <tr>
               <Th>Проект</Th>
               <Th>Заказчик</Th>
@@ -205,7 +205,7 @@ export default async function FinancePage({
               <Th className="text-right">Долг</Th>
               <Th className="text-right">Просрочка</Th>
             </tr>
-          </thead>
+          </Thead>
           <tbody>
             {debtors.map((row) => (
               <Tr key={row.project.id}>

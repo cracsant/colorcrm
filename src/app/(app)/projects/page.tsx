@@ -3,7 +3,7 @@ import { Archive, FolderKanban, Trash2 } from "lucide-react";
 import { PageHeader } from "@/components/page-header";
 import { Button } from "@/components/ui/button";
 import { Input, Select } from "@/components/ui/input";
-import { Table, Td, Th, Tr } from "@/components/ui/table";
+import { Table, Td, Th, Thead, Tr } from "@/components/ui/table";
 import { SortableTh } from "@/components/sortable-th";
 import { Money } from "@/components/money";
 import { DueDate } from "@/components/due-date";
@@ -187,7 +187,7 @@ export default async function ProjectsPage({
         />
       ) : view === "table" ? (
         <Table>
-          <thead>
+          <Thead>
             <tr>
               <SortableTh
                 sortKey="title"
@@ -251,7 +251,7 @@ export default async function ProjectsPage({
               />
               <Th className="w-10" />
             </tr>
-          </thead>
+          </Thead>
           <tbody>
             {rows.map((row) => (
               <Tr key={row.project.id}>

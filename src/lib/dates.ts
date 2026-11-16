@@ -42,12 +42,47 @@ export function daysSince(timestampMs: number, from: Date = new Date()): number 
   return Math.max(0, differenceInCalendarDays(startOfDay(from), then));
 }
 
+/**
+ * Русское склонение по числу: "1 день", "3 дня", "5 дней".
+ * Формы передаются в порядке: один, два, много.
+ *
+ * Не экспортируется: наружу нужны конкретные формы (`pluralPayments` и т.п.),
+ * иначе каждый вызов тащит три строки с формами в место использования.
+ */
+function plural(count: number, one: string, few: string, many: string): string {
+  const abs = Math.abs(count) % 100;
+  const last = abs % 10;
+  if (abs > 10 && abs < 20) return `${count} ${many}`;
+  if (last === 1) return `${count} ${one}`;
+  if (last >= 2 && last <= 4) return `${count} ${few}`;
+  return `${count} ${many}`;
+}
+
 /** "3 дня", "1 день", "5 дней" */
 export function pluralDays(days: number): string {
-  const abs = Math.abs(days) % 100;
-  const last = abs % 10;
-  if (abs > 10 && abs < 20) return `${days} дней`;
-  if (last === 1) return `${days} день`;
-  if (last >= 2 && last <= 4) return `${days} дня`;
-  return `${days} дней`;
+  return plural(days, "день", "дня", "дней");
+}
+
+/** Склонения для частей проекта — нужны в подтверждении удаления. */
+export function pluralPayments(count: number): string {
+  return plural(count, "платёж", "платежа", "платежей");
+}
+
+export function pluralEntries(count: number): string {
+  return plural(count, "запись", "записи", "записей");
+}
+
+export function pluralExtras(count: number): string {
+  return plural(count, "доплата", "доплаты", "доплат");
+}
+
+export function pluralRevisions(count: number): string {
+  return plural(count, "круг", "круга", "кругов");
+}
+
+export function pluralHours(hours: number): string {
+  // Часы бывают дробные: «0,5 часа», «12 часов».
+  const rounded = Math.round(hours * 10) / 10;
+  if (Number.isInteger(rounded)) return plural(rounded, "час", "часа", "часов");
+  return `${String(rounded).replace(".", ",")} часа`;
 }

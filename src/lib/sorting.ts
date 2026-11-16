@@ -43,7 +43,7 @@ export const SORT_LABEL: Record<SortKey, string> = {
   status: "Статус",
   deadline: "Дедлайн",
   units: "Объём",
-  earned: "Заработано",
+  earned: "Стоимость",
   paid: "Оплачено",
   debt: "Долг",
 };

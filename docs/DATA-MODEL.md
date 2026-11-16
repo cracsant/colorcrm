@@ -162,7 +162,7 @@ billingBaseMinor =
                         : (fixed_amount_minor ?? 0)
 ```
 
-### Заработано
+### Стоимость проекта
 
 ```
 extrasMinor = Σ project_extras.amount_minor
@@ -249,7 +249,7 @@ progress    = unitsTotal > 0 ? round(unitsDone / unitsTotal × 100) : 0
 | Статус | `status` | По шкале работы (`DISCUSSION` → `DELIVERY`), не по алфавиту |
 | Дедлайн | `deadline` | Только при `deadline_mode = DATE`; `FLOATING`/`UNKNOWN` — в конце |
 | Объём | `units` | По доле `units_done / units_total`; без объёма — в конце |
-| Заработано | `earned` | Сначала группировка по валюте, внутри — по сумме |
+| Стоимость | `earned` | Сначала группировка по валюте, внутри — по сумме |
 | Оплачено | `paid` | То же |
 | Долг | `debt` | То же |
 

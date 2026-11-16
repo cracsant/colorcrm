@@ -15,7 +15,8 @@ import { ProjectDialog } from "@/components/forms/project-dialog";
 import { countArchived, listProjects } from "@/lib/queries/projects";
 import { deleteProject } from "@/lib/actions/projects";
 import { PROJECT_STATUSES } from "@/lib/constants";
-import { CURRENCIES } from "@/lib/money";
+import { CURRENCIES, formatMoney, isCurrency } from "@/lib/money";
+import { pluralHours } from "@/lib/dates";
 import { buildQuery } from "@/lib/url";
 import { cn } from "@/lib/utils";
 import { isSortDir, isSortKey, sortRows, type SortDir, type SortKey } from "@/lib/sorting";
@@ -226,7 +227,7 @@ export default async function ProjectsPage({
               />
               <SortableTh
                 sortKey="earned"
-                label="Заработано"
+                label="Стоимость"
                 align="right"
                 activeKey={sortKey}
                 activeDir={sortDir}
@@ -299,7 +300,22 @@ export default async function ProjectsPage({
                     label="Удалить"
                     title={`Удалить «${row.project.title}»`}
                     icon={<Trash2 className="h-3.5 w-3.5" />}
-                    confirmText={`Удалить проект «${row.project.title}» с доплатами, платежами, часами и правками?`}
+                    confirmTitle={`Удалить «${row.project.title}»?`}
+                    confirmText="Исчезнет всё: доплаты, платежи, часы и правки. Отменить это будет нельзя."
+                    details={[
+                      {
+                        label: `Стоимость: ${formatMoney(row.earnedMinor, isCurrency(row.project.currency) ? row.project.currency : "RUB")}`,
+                      },
+                      row.debtMinor > 0
+                        ? {
+                            label: `Долг: ${formatMoney(row.debtMinor, isCurrency(row.project.currency) ? row.project.currency : "RUB")}`,
+                          }
+                        : { label: "Долга нет", muted: true },
+                      row.hours > 0
+                        ? { label: pluralHours(row.hours), muted: true }
+                        : { label: "Часов нет", muted: true },
+                    ]}
+                    destructive
                     variant="ghost"
                     size="sm"
                     successText="Проект удалён"

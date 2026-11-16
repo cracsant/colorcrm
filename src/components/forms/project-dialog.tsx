@@ -146,7 +146,7 @@ export function ProjectDialog({
 
               {billingType === "FIXED" ? (
                 <Field
-                  label={`Сумма, ${currency}`}
+                  label={`Фикс, ${currency}`}
                   error={fieldErrors.fixedAmount}
                   hint="Можно заполнить позже"
                 >
@@ -161,7 +161,7 @@ export function ProjectDialog({
                 <Field
                   label={`Ставка за час, ${currency}`}
                   error={fieldErrors.hourlyRate}
-                  hint="Заработано = ставка × часы"
+                  hint="Стоимость = ставка × часы"
                 >
                   <Input
                     name="hourlyRate"

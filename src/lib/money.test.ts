@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   AMOUNT_TOO_LARGE,
+  formatAmount,
   isValidMinor,
   MAX_AMOUNT_MINOR,
   MAX_FX_RATE,
@@ -116,5 +117,34 @@ describe("пределы сумм", () => {
     // Ставка × часы и сумма × курс — именно эти произведения считаются в derived.
     expect(Number.isSafeInteger(MAX_AMOUNT_MINOR * MAX_HOURS_PER_ENTRY)).toBe(true);
     expect(Number.isSafeInteger(MAX_AMOUNT_MINOR * MAX_FX_RATE)).toBe(true);
+  });
+});
+
+describe("копейки в форматировании", () => {
+  it("не показывает нули, когда копеек нет", () => {
+    expect(formatMoney(17_500_000, "RUB").replace(/\s/g, " ")).toContain("175 000");
+    expect(formatMoney(17_500_000, "RUB")).not.toContain(",00");
+  });
+
+  it("показывает копейки, когда они есть", () => {
+    expect(formatMoney(150_050, "RUB")).toContain(",50");
+    expect(formatMoney(1, "RUB")).toContain(",01");
+    expect(formatMoney(99, "RUB")).toContain(",99");
+  });
+
+  it("ноль без копеек", () => {
+    const value = formatMoney(0, "RUB").replace(/\s/g, " ");
+    expect(value).toContain("0");
+    expect(value).not.toContain(",00");
+  });
+
+  it("formatAmount ведёт себя так же", () => {
+    expect(formatAmount(17_500_000).replace(/\s/g, " ")).toBe("175 000");
+    expect(formatAmount(150_050).replace(/\s/g, " ")).toBe("1 500,50");
+  });
+
+  it("отрицательные суммы: знак сохраняется", () => {
+    expect(formatMoney(-150_050, "RUB")).toContain("-");
+    expect(formatMoney(-150_050, "RUB")).toContain(",50");
   });
 });

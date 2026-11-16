@@ -27,6 +27,13 @@ import {
   PROJECT_TYPE_LABEL,
 } from "@/lib/constants";
 import { taxRatePercent } from "@/lib/derived";
+import {
+  pluralEntries,
+  pluralExtras,
+  pluralHours,
+  pluralPayments,
+  pluralRevisions,
+} from "@/lib/dates";
 import { formatMoney, isCurrency } from "@/lib/money";
 import { cn } from "@/lib/utils";
 
@@ -56,6 +63,29 @@ export default async function ProjectDetailPage({ params }: { params: Promise<{ 
   const currency = isCurrency(project.currency) ? project.currency : "RUB";
   const taxRate = taxRatePercent(project.entityType);
   const archived = project.archivedAt != null;
+
+  /**
+   * Что исчезнет вместе с проектом. Считаем здесь, а не в ConfirmButton:
+   * у компонента нет доступа к базе, а данные уже под рукой.
+   */
+  const deleteDetails = [
+    { label: `Стоимость: ${formatMoney(earnedMinor, currency)}` },
+    debtMinor > 0
+      ? { label: `Долг: ${formatMoney(debtMinor, currency)}` }
+      : { label: "Долга нет", muted: true },
+    payments.length > 0
+      ? { label: `Платежи: ${pluralPayments(payments.length)}` }
+      : { label: "Платежей нет", muted: true },
+    extras.length > 0
+      ? { label: `Доплаты: ${pluralExtras(extras.length)}` }
+      : { label: "Доплат нет", muted: true },
+    timeEntries.length > 0
+      ? { label: `Часы: ${pluralEntries(timeEntries.length)} · ${pluralHours(hours)}` }
+      : { label: "Часов нет", muted: true },
+    revisions.length > 0
+      ? { label: `Правки: ${pluralRevisions(revisions.length)}` }
+      : { label: "Правок нет", muted: true },
+  ];
 
   const billingLine =
     project.billingType === "HOURLY"
@@ -100,7 +130,8 @@ export default async function ProjectDetailPage({ params }: { params: Promise<{ 
               action={unarchiveProject}
               fields={{ id: project.id }}
               label="Вернуть"
-              confirmText="Вернуть проект из архива?"
+              confirmTitle="Вернуть проект из архива?"
+              confirmText="Проект снова появится в списке активных."
               successText="Проект возвращён"
             />
           ) : (
@@ -108,7 +139,8 @@ export default async function ProjectDetailPage({ params }: { params: Promise<{ 
               action={archiveProject}
               fields={{ id: project.id }}
               label="В архив"
-              confirmText="Убрать проект в архив? Долг останется в дебиторке."
+              confirmTitle="Убрать проект в архив?"
+              confirmText="Проект уйдёт из работы, но останется в дебиторке, пока есть долг."
               successText="Проект в архиве"
             />
           )}
@@ -116,8 +148,10 @@ export default async function ProjectDetailPage({ params }: { params: Promise<{ 
             action={deleteProject}
             fields={{ id: project.id }}
             label="Удалить"
-            confirmText="Удалить проект с доплатами, платежами, часами и правками?"
-            variant="danger"
+            confirmTitle={`Удалить «${project.title}»?`}
+            confirmText="Вместе с проектом исчезнет всё перечисленное. Отменить это будет нельзя."
+            details={deleteDetails}
+            destructive
             redirectTo="/projects"
           />
         </div>
@@ -183,7 +217,13 @@ export default async function ProjectDetailPage({ params }: { params: Promise<{ 
                       action={deleteExtra}
                       fields={{ id: extra.id, projectId: project.id }}
                       label="×"
-                      confirmText="Удалить доплату?"
+                      confirmTitle={`Удалить доплату «${extra.title}»?`}
+                      details={[
+                        { label: `Сумма: ${formatMoney(extra.amountMinor, currency)}` },
+                        { label: `Дата: ${extra.date}`, muted: true },
+                      ]}
+                      destructive
+                      variant="ghost"
                     />
                   </div>
                 </div>
@@ -195,7 +235,7 @@ export default async function ProjectDetailPage({ params }: { params: Promise<{ 
 
           <div className="grid grid-cols-2 gap-3 rounded-md bg-surface-2 p-3 text-sm sm:grid-cols-4">
             <div>
-              <p className="text-xs text-muted">Заработано</p>
+              <p className="text-xs text-muted">Стоимость</p>
               <Money minor={earnedMinor} currency={project.currency} className="font-medium" />
               {extrasMinor > 0 ? <p className="text-[11px] text-muted">база + доплаты</p> : null}
             </div>
@@ -248,7 +288,16 @@ export default async function ProjectDetailPage({ params }: { params: Promise<{ 
                       action={deletePayment}
                       fields={{ id: payment.id, projectId: project.id }}
                       label="×"
-                      confirmText="Удалить платёж?"
+                      confirmTitle="Удалить платёж?"
+                      details={[
+                        {
+                          label: `Сумма: ${formatMoney(payment.amountMinor, payment.currency as typeof currency)}`,
+                        },
+                        { label: `Дата: ${payment.paidAt}`, muted: true },
+                        { label: "Долг проекта вырастет на эту сумму", muted: true },
+                      ]}
+                      destructive
+                      variant="ghost"
                     />
                   </span>
                 </div>
@@ -285,7 +334,13 @@ export default async function ProjectDetailPage({ params }: { params: Promise<{ 
                         action={deleteTimeEntry}
                         fields={{ id: entry.id, projectId: project.id }}
                         label="×"
-                        confirmText="Удалить запись часов?"
+                        confirmTitle="Удалить запись часов?"
+                        details={[
+                          { label: `Дата: ${entry.date}` },
+                          { label: pluralHours(entry.hours), muted: true },
+                        ]}
+                        destructive
+                        variant="ghost"
                       />
                     </span>
                   </div>
@@ -318,7 +373,15 @@ export default async function ProjectDetailPage({ params }: { params: Promise<{ 
                       action={deleteRevision}
                       fields={{ id: revision.id, projectId: project.id }}
                       label="×"
-                      confirmText="Удалить круг правок?"
+                      confirmTitle={`Удалить круг ${revision.roundNumber}?`}
+                      details={[
+                        {
+                          label: revision.isPaid ? "Платный круг" : "Бесплатный круг",
+                          muted: true,
+                        },
+                      ]}
+                      destructive
+                      variant="ghost"
                     />
                   </div>
                 ))}

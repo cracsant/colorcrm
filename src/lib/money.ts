@@ -75,19 +75,32 @@ export function fromMinor(minor: number): number {
   return minor / 100;
 }
 
+/**
+ * Сколько знаков после запятой показывать: 0, если копеек нет, иначе 2.
+ *
+ * «175 000 ₽» читается мгновенно, «175 000,00 ₽» — нет, особенно в таблице
+ * из восьми колонок. Но копейки, когда они есть, обязаны быть видны: иначе
+ * выглядит как потеря точности.
+ */
+function fractionDigits(minor: number): 0 | 2 {
+  return minor % 100 === 0 ? 0 : 2;
+}
+
 export function formatMoney(minor: number, currency: Currency): string {
+  const digits = fractionDigits(minor);
   return new Intl.NumberFormat("ru-RU", {
     style: "currency",
     currency,
-    minimumFractionDigits: 2,
-    maximumFractionDigits: 2,
+    minimumFractionDigits: digits,
+    maximumFractionDigits: digits,
   }).format(minor / 100);
 }
 
 export function formatAmount(minor: number): string {
+  const digits = fractionDigits(minor);
   return new Intl.NumberFormat("ru-RU", {
-    minimumFractionDigits: 2,
-    maximumFractionDigits: 2,
+    minimumFractionDigits: digits,
+    maximumFractionDigits: digits,
   }).format(minor / 100);
 }
 

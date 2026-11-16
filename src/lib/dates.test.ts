@@ -1,5 +1,14 @@
 import { describe, expect, it } from "vitest";
-import { daysSince, daysUntil, pluralDays } from "./dates";
+import {
+  daysSince,
+  daysUntil,
+  pluralDays,
+  pluralEntries,
+  pluralExtras,
+  pluralHours,
+  pluralPayments,
+  pluralRevisions,
+} from "./dates";
 
 const FROM = new Date(2026, 10, 11); // 11 ноября 2026, локальное время
 
@@ -47,5 +56,35 @@ describe("daysSince", () => {
 
   it("treats an empty timestamp as zero", () => {
     expect(daysSince(0, FROM)).toBe(0);
+  });
+});
+
+describe("склонения для частей проекта", () => {
+  it("платежи", () => {
+    expect(pluralPayments(1)).toBe("1 платёж");
+    expect(pluralPayments(2)).toBe("2 платежа");
+    expect(pluralPayments(5)).toBe("5 платежей");
+    expect(pluralPayments(11)).toBe("11 платежей");
+    expect(pluralPayments(21)).toBe("21 платёж");
+  });
+
+  it("записи часов", () => {
+    expect(pluralEntries(1)).toBe("1 запись");
+    expect(pluralEntries(3)).toBe("3 записи");
+    expect(pluralEntries(8)).toBe("8 записей");
+  });
+
+  it("доплаты и круги", () => {
+    expect(pluralExtras(2)).toBe("2 доплаты");
+    expect(pluralRevisions(1)).toBe("1 круг");
+    expect(pluralRevisions(4)).toBe("4 круга");
+  });
+
+  it("часы: целые и дробные", () => {
+    expect(pluralHours(1)).toBe("1 час");
+    expect(pluralHours(2)).toBe("2 часа");
+    expect(pluralHours(12)).toBe("12 часов");
+    expect(pluralHours(0.5)).toBe("0,5 часа");
+    expect(pluralHours(1.5)).toBe("1,5 часа");
   });
 });

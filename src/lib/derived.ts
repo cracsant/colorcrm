@@ -44,7 +44,7 @@ export function billingBaseMinor(billing: BillingLike, hours: number): number {
   return billing.fixedAmountMinor ?? 0;
 }
 
-/** Заработано: база плюс доплаты. */
+/** Стоимость проекта: база плюс доплаты. В интерфейсе подписано как «Стоимость». */
 export function earnedMinor(billing: BillingLike, hours: number, extrasMinor: number): number {
   return billingBaseMinor(billing, hours) + extrasMinor;
 }

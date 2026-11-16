@@ -5,7 +5,7 @@ import { revalidatePath } from "next/cache";
 import { eq } from "drizzle-orm";
 import { db } from "@/lib/db";
 import { payments, projects } from "@/lib/db/schema";
-import { toMinor } from "@/lib/money";
+import { MAX_FX_RATE, toMinor } from "@/lib/money";
 import { fieldErrors, formToObject, paymentSchema } from "@/lib/validation";
 import type { ActionResult } from "./types";
 
@@ -61,6 +61,14 @@ function resolvePayment(
       ok: false,
       error: "Некорректный курс",
       fieldErrors: { fxRate: "Некорректный курс" },
+    };
+  }
+  // Курс ограничен сверху: произведение с суммой должно оставаться точным.
+  if (rate > MAX_FX_RATE) {
+    return {
+      ok: false,
+      error: "Слишком большой курс",
+      fieldErrors: { fxRate: `Курс не больше ${MAX_FX_RATE}` },
     };
   }
 

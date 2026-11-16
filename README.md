@@ -86,6 +86,7 @@ npm run package:portable   # пересобирает dist\ColorCRM (ярлык 
 | [docs/CONVENTIONS.md](docs/CONVENTIONS.md) | Код, деньги, даты, тесты |
 | [docs/QUALITY.md](docs/QUALITY.md) | Проверки, тесты, гейт `npm run verify` |
 | [docs/DECISIONS.md](docs/DECISIONS.md) | Журнал архитектурных решений |
+| [docs/SECURITY.md](docs/SECURITY.md) | Модель угроз, аудит, зависимости |
 | [docs/IMPROVEMENTS.md](docs/IMPROVEMENTS.md) | Что можно доработать: меню предложений с ценами |
 | [docs/JOURNAL.md](docs/JOURNAL.md) | Журнал работы агента между сессиями |
 | [CLAUDE.md](CLAUDE.md) | Контекст для агента |

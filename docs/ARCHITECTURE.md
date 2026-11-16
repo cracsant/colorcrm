@@ -190,6 +190,10 @@ formatMoney(150050, "RUB") // "1 500,50 ₽"
 - Авторизации нет: предполагается, что за компьютером один пользователь.
 - Если ПК общий — позже добавим PIN-экран (не в v1).
 - Никакие данные не покидают машину.
+- Заголовки безопасности (`next.config.ts`): CSP без `unsafe-eval`, `X-Frame-Options: DENY`,
+  `X-Content-Type-Options: nosniff`, `Referrer-Policy: no-referrer`, `Permissions-Policy`.
+- Суммы ограничены сверху, чтобы деньги всегда оставались `INTEGER`: подробности
+  и обоснование — в [SECURITY.md](SECURITY.md).
 
 ## Упаковка и запуск
 

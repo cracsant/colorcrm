@@ -4,13 +4,49 @@ export type Currency = (typeof CURRENCIES)[number];
 const MONEY_RE = /^(-?)(\d+)(?:[.,](\d{1,2}))?$/;
 
 /**
+ * Потолок суммы в минорных единицах — 10 миллиардов в основных.
+ *
+ * Зачем ограничение. Деньги хранятся как `INTEGER`, а SQLite держит только
+ * 64-битные целые: значение больше 2^53−1 JS уже не представляет точно, а число
+ * за пределами 64 бит SQLite молча сохранит как `REAL`. Тогда ломается главное
+ * правило проекта — «суммы только целые минорные единицы».
+ *
+ * Почему именно столько. Потолок должен выдерживать не только отдельную сумму,
+ * но и производные: ставка × часы и сумма × курс. Границы остальных величин
+ * (`MAX_HOURS_PER_ENTRY`, `MAX_FX_RATE`) подобраны так, чтобы произведение
+ * с этим потолком оставалось меньше 2^53 и точность не терялась.
+ */
+export const MAX_AMOUNT_MINOR = 1_000_000_000_000;
+
+/** Часов в одной записи: больше — почти наверняка опечатка. */
+export const MAX_HOURS_PER_ENTRY = 1000;
+
+/**
+ * Курс валюты к валюте проекта — до 1000.
+ *
+ * Валют в проекте три — RUB, USD, EUR, — поэтому реальные курсы лежат в пределах
+ * сотни. Запас до 1000 оставлен на случай резких скачков, но не больше:
+ * `round(amountMinor × fxRate)` должен оставаться точным, а
+ * 10^12 × 10^3 = 10^15 < 2^53 ≈ 9.007×10^15 — с запасом.
+ * Более высокий курс потребовал бы снизить потолок суммы.
+ */
+export const MAX_FX_RATE = 1000;
+
+export const AMOUNT_TOO_LARGE = "Сумма слишком большая";
+
+/** Проверка готовой суммы в минорных единицах: границы и целость. */
+export function isValidMinor(minor: number): boolean {
+  return Number.isSafeInteger(minor) && Math.abs(minor) <= MAX_AMOUNT_MINOR;
+}
+
+/**
  * Переводит сумму из строки или числа в целые минорные единицы.
  * "1500,50" -> 150050. Бросает ошибку на некорректный ввод.
  */
 export function toMinor(input: string | number): number {
   if (typeof input === "number") {
     if (!Number.isFinite(input)) throw new Error("Некорректная сумма");
-    return Math.round(input * 100);
+    return checkBounds(Math.round(input * 100));
   }
 
   const raw = input.trim().replace(/\s+/g, "");
@@ -21,7 +57,18 @@ export function toMinor(input: string | number): number {
 
   const [, sign, whole, fraction = ""] = match;
   const minor = Number(whole) * 100 + Number(fraction.padEnd(2, "0"));
-  return sign === "-" ? -minor : minor;
+  return checkBounds(sign === "-" ? -minor : minor);
+}
+
+/**
+ * Проверяет результат до возврата. Отдельная функция, чтобы правило было
+ * в одном месте: и для строки, и для числа.
+ */
+function checkBounds(minor: number): number {
+  if (!Number.isSafeInteger(minor) || Math.abs(minor) > MAX_AMOUNT_MINOR) {
+    throw new Error(AMOUNT_TOO_LARGE);
+  }
+  return minor;
 }
 
 export function fromMinor(minor: number): number {

@@ -1,5 +1,14 @@
 import { describe, expect, it } from "vitest";
-import { formatMoney, fromMinor, toMinor } from "./money";
+import {
+  AMOUNT_TOO_LARGE,
+  isValidMinor,
+  MAX_AMOUNT_MINOR,
+  MAX_FX_RATE,
+  MAX_HOURS_PER_ENTRY,
+  formatMoney,
+  fromMinor,
+  toMinor,
+} from "./money";
 
 describe("toMinor", () => {
   it("parses integer", () => {
@@ -66,5 +75,46 @@ describe("formatMoney", () => {
 
   it("formats euros", () => {
     expect(formatMoney(90_000, "EUR")).toContain("€");
+  });
+});
+
+describe("пределы сумм", () => {
+  // toMinor принимает основные единицы (рубли), лимит задан в минорных (копейки).
+  const limitMajor = MAX_AMOUNT_MINOR / 100;
+
+  it("принимает сумму на границе", () => {
+    expect(toMinor(limitMajor)).toBe(MAX_AMOUNT_MINOR);
+    expect(toMinor(String(limitMajor))).toBe(MAX_AMOUNT_MINOR);
+  });
+
+  it("отклоняет сумму выше потолка", () => {
+    expect(() => toMinor(limitMajor + 1)).toThrow(AMOUNT_TOO_LARGE);
+  });
+
+  it("отклоняет огромное число из строки", () => {
+    // Именно этот ввод раньше сохранялся в SQLite как REAL.
+    expect(() => toMinor("999999999999999999")).toThrow(AMOUNT_TOO_LARGE);
+  });
+
+  it("отклоняет бесконечность", () => {
+    expect(() => toMinor(Number.POSITIVE_INFINITY)).toThrow();
+  });
+
+  it("держит отрицательную границу симметричной", () => {
+    expect(toMinor(-limitMajor)).toBe(-MAX_AMOUNT_MINOR);
+    expect(() => toMinor(-limitMajor - 1)).toThrow(AMOUNT_TOO_LARGE);
+  });
+
+  it("проверяет готовые минорные единицы", () => {
+    expect(isValidMinor(MAX_AMOUNT_MINOR)).toBe(true);
+    expect(isValidMinor(MAX_AMOUNT_MINOR + 1)).toBe(false);
+    expect(isValidMinor(Number.MAX_SAFE_INTEGER)).toBe(false);
+    expect(isValidMinor(1500.5)).toBe(false);
+  });
+
+  it("произведения с лимитами остаются точными", () => {
+    // Ставка × часы и сумма × курс — именно эти произведения считаются в derived.
+    expect(Number.isSafeInteger(MAX_AMOUNT_MINOR * MAX_HOURS_PER_ENTRY)).toBe(true);
+    expect(Number.isSafeInteger(MAX_AMOUNT_MINOR * MAX_FX_RATE)).toBe(true);
   });
 });

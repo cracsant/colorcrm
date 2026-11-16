@@ -7,7 +7,17 @@ import {
   PROJECT_STATUSES,
   PROJECT_TYPES,
 } from "@/lib/constants";
-import { CURRENCIES } from "@/lib/money";
+import { CURRENCIES, MAX_HOURS_PER_ENTRY } from "@/lib/money";
+
+/**
+ * Пределы длины строк. Без них в поле можно вставить мегабайт текста: это
+ * раздувает базу и ломает вёрстку. Значения выбраны с большим запасом —
+ * в реальной работе такие строки не встречаются.
+ */
+export const MAX_TITLE_LENGTH = 200;
+export const MAX_NAME_LENGTH = 120;
+export const MAX_NOTE_LENGTH = 2000;
+export const MAX_UNITS_LABEL_LENGTH = 50;
 
 const optionalString = z
   .string()
@@ -16,6 +26,10 @@ const optionalString = z
     const trimmed = value?.trim();
     return trimmed ? trimmed : undefined;
   });
+
+/** Необязательная строка с пределом длины. */
+const optionalText = (max: number, message: string) =>
+  optionalString.refine((value) => value == null || value.length <= max, message);
 
 const optionalDate = z
   .string()
@@ -29,8 +43,12 @@ const optionalNonNegativeInt = z.preprocess(
 );
 
 export const projectSchema = z.object({
-  title: z.string().trim().min(1, "Укажите название"),
-  clientName: optionalString,
+  title: z
+    .string()
+    .trim()
+    .min(1, "Укажите название")
+    .max(MAX_TITLE_LENGTH, `Название не длиннее ${MAX_TITLE_LENGTH} символов`),
+  clientName: optionalText(MAX_NAME_LENGTH, `Заказчик не длиннее ${MAX_NAME_LENGTH} символов`),
   type: z.enum(PROJECT_TYPES),
   status: z.enum(PROJECT_STATUSES),
   currency: z.enum(CURRENCIES),
@@ -43,9 +61,12 @@ export const projectSchema = z.object({
   paymentMode: z.enum(DATE_MODES),
   paymentDueDate: optionalDate,
   durationMinutes: optionalNonNegativeInt,
-  unitsLabel: optionalString,
+  unitsLabel: optionalText(
+    MAX_UNITS_LABEL_LENGTH,
+    `Подпись не длиннее ${MAX_UNITS_LABEL_LENGTH} символов`,
+  ),
   unitsTotal: optionalNonNegativeInt,
-  notes: optionalString,
+  notes: optionalText(MAX_NOTE_LENGTH, `Заметки не длиннее ${MAX_NOTE_LENGTH} символов`),
 });
 
 export const projectUnitsSchema = z.object({
@@ -56,10 +77,14 @@ export const projectUnitsSchema = z.object({
 export const extraSchema = z.object({
   id: optionalString,
   projectId: z.string().min(1, "Проект не найден"),
-  title: z.string().trim().min(1, "Укажите название"),
+  title: z
+    .string()
+    .trim()
+    .min(1, "Укажите название")
+    .max(MAX_TITLE_LENGTH, `Название не длиннее ${MAX_TITLE_LENGTH} символов`),
   amount: z.string().trim().min(1, "Укажите сумму"),
   date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Укажите дату"),
-  note: optionalString,
+  note: optionalText(MAX_NOTE_LENGTH, `Заметка не длиннее ${MAX_NOTE_LENGTH} символов`),
 });
 
 export const paymentSchema = z.object({
@@ -70,22 +95,25 @@ export const paymentSchema = z.object({
   fxRate: optionalString,
   paidAt: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Укажите дату"),
   method: z.enum(PAYMENT_METHODS),
-  note: optionalString,
+  note: optionalText(MAX_NOTE_LENGTH, `Заметка не длиннее ${MAX_NOTE_LENGTH} символов`),
 });
 
 export const timeEntrySchema = z.object({
   id: optionalString,
   projectId: z.string().min(1, "Выберите проект"),
   date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Укажите дату"),
-  hours: z.coerce.number().positive("Количество должно быть больше нуля"),
-  note: optionalString,
+  hours: z.coerce
+    .number()
+    .positive("Количество должно быть больше нуля")
+    .max(MAX_HOURS_PER_ENTRY, `Не больше ${MAX_HOURS_PER_ENTRY} часов за запись`),
+  note: optionalText(MAX_NOTE_LENGTH, `Заметка не длиннее ${MAX_NOTE_LENGTH} символов`),
 });
 
 export const revisionSchema = z.object({
   projectId: z.string().min(1, "Проект не найден"),
   roundNumber: z.coerce.number().int().positive("Укажите номер круга"),
   isPaid: z.enum(["0", "1"]),
-  note: optionalString,
+  note: optionalText(MAX_NOTE_LENGTH, `Заметка не длиннее ${MAX_NOTE_LENGTH} символов`),
 });
 
 export function formToObject(formData: FormData): Record<string, string> {

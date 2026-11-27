@@ -4,10 +4,11 @@ import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { CheckCircle2 } from "lucide-react";
 import { toast } from "sonner";
+import { Money } from "@/components/money";
 import { Button, type ButtonProps } from "@/components/ui/button";
 import { Dialog } from "@/components/ui/dialog";
 import { closeProject } from "@/lib/actions/projects";
-import { formatMoney, isCurrency } from "@/lib/money";
+import { isCurrency } from "@/lib/money";
 
 export function CloseProjectDialog({
   projectId,
@@ -72,7 +73,7 @@ export function CloseProjectDialog({
             <div className="rounded-md bg-surface-2 px-3 py-2.5">
               <p className="text-xs text-muted">Остаток долга</p>
               <p className="mt-0.5 text-base font-semibold tabular">
-                {formatMoney(debtMinor, safeCurrency)}
+                <Money minor={debtMinor} currency={safeCurrency} />
               </p>
               <p className="mt-1 text-xs text-muted">
                 Если закрыть с долгом, проект останется в разделе «Дебиторка» до оплаты.
@@ -102,9 +103,14 @@ export function CloseProjectDialog({
                   onClick={() => submit(true)}
                   disabled={pending}
                 >
-                  {pending
-                    ? "Закрываю…"
-                    : `Закрыть и записать оплату (${formatMoney(debtMinor, safeCurrency)})`}
+                  {pending ? (
+                    "Закрываю…"
+                  ) : (
+                    <>
+                      Закрыть и записать оплату (
+                      <Money minor={debtMinor} currency={safeCurrency} />)
+                    </>
+                  )}
                 </Button>
               </>
             ) : (

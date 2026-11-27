@@ -98,9 +98,16 @@ export default async function ProjectDetailPage({ params }: { params: Promise<{ 
   ];
 
   const billingLine =
-    project.billingType === "HOURLY"
-      ? `${formatMoney(project.hourlyRateMinor ?? 0, currency)}/ч × ${hours} ч = ${formatMoney(baseMinor, currency)}`
-      : `Фикс ${formatMoney(project.fixedAmountMinor ?? 0, currency)}`;
+    project.billingType === "HOURLY" ? (
+      <>
+        <Money minor={project.hourlyRateMinor ?? 0} currency={currency} />
+        /ч × {hours} ч = <Money minor={baseMinor} currency={currency} />
+      </>
+    ) : (
+      <>
+        Фикс <Money minor={project.fixedAmountMinor ?? 0} currency={currency} />
+      </>
+    );
 
   return (
     <div className="space-y-4">
@@ -312,10 +319,10 @@ export default async function ProjectDetailPage({ params }: { params: Promise<{ 
                       {payment.currency !== project.currency && payment.fxRateToProject != null ? (
                         <span className="text-xs tabular text-muted">
                           курс {payment.fxRateToProject} →{" "}
-                          {formatMoney(
-                            Math.round(payment.amountMinor * payment.fxRateToProject),
-                            currency,
-                          )}
+                          <Money
+                            minor={Math.round(payment.amountMinor * payment.fxRateToProject)}
+                            currency={currency}
+                          />
                         </span>
                       ) : null}
                     </span>

@@ -80,3 +80,15 @@
     font-variant-numeric: tabular-nums;
   }
 }
+
+.money-mask-dots {
+  display: none;
+}
+
+[data-hide-money="true"] .money-mask-real {
+  display: none;
+}
+
+[data-hide-money="true"] .money-mask-dots {
+  display: inline;
+}

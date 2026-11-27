@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import { usePathname, useRouter } from "next/navigation";
 import { Pencil } from "lucide-react";
 import { toast } from "sonner";
+import { Money } from "@/components/money";
 import { Button } from "@/components/ui/button";
 import { Dialog } from "@/components/ui/dialog";
 import { Field } from "@/components/ui/field";
@@ -17,7 +18,6 @@ import { OPEN_DIALOG_EVENT, type OpenDialogKind } from "@/lib/events";
 import {
   CURRENCIES,
   MAX_FX_RATE,
-  formatMoney,
   isCurrency,
   toMinor,
   type Currency,
@@ -180,8 +180,8 @@ function PaymentForm({
           </Field>
           {preview && isCurrency(selected.currency) ? (
             <p className="text-xs tabular text-muted">
-              {formatMoney(preview.amountMinor, currency)} × {preview.rate} ={" "}
-              {formatMoney(preview.convertedMinor, selected.currency)}
+              <Money minor={preview.amountMinor} currency={currency} /> × {preview.rate} ={" "}
+              <Money minor={preview.convertedMinor} currency={selected.currency} />
             </p>
           ) : null}
         </div>

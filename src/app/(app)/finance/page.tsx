@@ -201,10 +201,10 @@ export default async function FinancePage({
                         isCurrency(project.currency) ? (
                           <div className="text-xs tabular text-muted">
                             курс {payment.fxRateToProject} →{" "}
-                            {formatMoney(
-                              Math.round(payment.amountMinor * payment.fxRateToProject),
-                              project.currency,
-                            )}
+                            <Money
+                              minor={Math.round(payment.amountMinor * payment.fxRateToProject)}
+                              currency={project.currency}
+                            />
                           </div>
                         ) : null}
                       </Td>

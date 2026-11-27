@@ -9,6 +9,7 @@ const ACTION_SHORTCUTS: Array<{ keys: string[]; label: string }> = [
   { keys: ["n"], label: "Новый проект" },
   { keys: ["p"], label: "Новый платёж" },
   { keys: ["h"], label: "Новые часы" },
+  { keys: ["Shift", "M"], label: "Скрыть / показать суммы" },
   { keys: ["?"], label: "Справка по клавишам" },
 ];
 
@@ -100,7 +101,7 @@ export function ShortcutsHelpDialog({ onBeforeOpen }: { onBeforeOpen?: () => voi
         </kbd>
       </button>
 
-      <Dialog open={open} onOpenChange={setOpen} title="Горячие клавиши" className="max-w-md">
+      <Dialog open={open} onOpenChange={setOpen} title="Горячие клавиши" className="max-w-lg">
         <div className="space-y-5">
           <div className="grid grid-cols-1 gap-5 sm:grid-cols-2">
             <ShortcutList title="Действия" items={ACTION_SHORTCUTS} />

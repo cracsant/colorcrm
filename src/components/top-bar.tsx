@@ -6,6 +6,7 @@ import { usePathname } from "next/navigation";
 import { Menu, Plus } from "lucide-react";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { GlobalSearch } from "@/components/global-search";
+import { HideMoneyToggle } from "@/components/hide-money-toggle";
 import { KeyboardShortcuts } from "@/components/keyboard-shortcuts";
 import { dispatchOpenDialog, type OpenDialogKind } from "@/lib/events";
 import { cn } from "@/lib/utils";
@@ -70,6 +71,8 @@ export function TopBar({
       </div>
 
       <div className="flex shrink-0 items-center gap-1.5 sm:gap-2">
+        <HideMoneyToggle />
+        <div className="h-4 w-px bg-border" aria-hidden="true" />
         {QUICK_ACTIONS.map((item) => (
           <Link
             key={item.kind}

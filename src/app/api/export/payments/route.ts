@@ -1,19 +1,8 @@
 import { NextResponse } from "next/server";
 import { PAYMENT_METHOD_LABEL } from "@/lib/constants";
+import { escapeCsv } from "@/lib/csv";
 import { formatAmount } from "@/lib/money";
 import { getPaymentJournal } from "@/lib/queries/finance";
-
-/**
- * Excel и Google Sheets исполняют ячейки, начинающиеся с =, +, -, @.
- * Названия проектов и заметки вводит пользователь, поэтому экранируем:
- * апостроф заставляет таблицу показать значение как текст.
- */
-const FORMULA_PREFIX = /^[=+\-@\t\r]/;
-
-function escapeCsv(value: string): string {
-  const safe = FORMULA_PREFIX.test(value) ? `'${value}` : value;
-  return `"${safe.replace(/"/g, '""')}"`;
-}
 
 export async function GET(request: Request) {
   const { searchParams } = new URL(request.url);

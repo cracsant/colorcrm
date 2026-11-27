@@ -5,7 +5,7 @@ export default function ProjectsLoading() {
   return (
     <div>
       <PageHeaderSkeleton />
-      <KanbanSkeleton />
+      <KanbanSkeleton columns={6} />
     </div>
   );
 }

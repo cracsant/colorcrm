@@ -36,7 +36,8 @@ function project(overrides: Partial<Project> = {}): Project {
     notes: null,
     createdAt: 0,
     updatedAt: overrides.updatedAt ?? 0,
-    archivedAt: null,
+    archivedAt: overrides.archivedAt ?? null,
+    archiveReason: overrides.archiveReason ?? null,
   };
 }
 

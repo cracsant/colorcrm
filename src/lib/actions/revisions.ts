@@ -5,7 +5,13 @@ import { revalidatePath } from "next/cache";
 import { eq } from "drizzle-orm";
 import { db } from "@/lib/db";
 import { revisions } from "@/lib/db/schema";
-import { fieldErrors, formToObject, revisionSchema } from "@/lib/validation";
+import {
+  fieldErrors,
+  formToObject,
+  revisionSchema,
+  updateRevisionSchema,
+} from "@/lib/validation";
+import { handleActionError } from "./errors";
 import type { ActionResult } from "./types";
 
 function revalidateRevision(projectId: string) {
@@ -14,12 +20,12 @@ function revalidateRevision(projectId: string) {
 }
 
 export async function createRevision(formData: FormData): Promise<ActionResult> {
-  const parsed = revisionSchema.safeParse(formToObject(formData));
-  if (!parsed.success) {
-    return { ok: false, error: "Проверьте поля", fieldErrors: fieldErrors(parsed.error) };
-  }
-
   try {
+    const parsed = revisionSchema.safeParse(formToObject(formData));
+    if (!parsed.success) {
+      return { ok: false, error: "Проверьте поля", fieldErrors: fieldErrors(parsed.error) };
+    }
+
     db.insert(revisions)
       .values({
         id: randomUUID(),
@@ -30,25 +36,57 @@ export async function createRevision(formData: FormData): Promise<ActionResult> 
         createdAt: Date.now(),
       })
       .run();
-  } catch {
-    return { ok: false, error: "Проект не найден" };
-  }
 
-  revalidateRevision(parsed.data.projectId);
-  return { ok: true };
+    revalidateRevision(parsed.data.projectId);
+    return { ok: true };
+  } catch (err) {
+    return handleActionError(err, "Не удалось добавить круг правок");
+  }
+}
+
+export async function updateRevision(id: string, formData: FormData): Promise<ActionResult> {
+  try {
+    const parsed = updateRevisionSchema.safeParse({ ...formToObject(formData), id });
+    if (!parsed.success) {
+      return { ok: false, error: "Проверьте поля", fieldErrors: fieldErrors(parsed.error) };
+    }
+
+    const existing = db.select().from(revisions).where(eq(revisions.id, parsed.data.id)).get();
+    if (!existing || existing.projectId !== parsed.data.projectId) {
+      return { ok: false, error: "Круг не найден" };
+    }
+
+    db.update(revisions)
+      .set({
+        roundNumber: parsed.data.roundNumber,
+        isPaid: parsed.data.isPaid === "1" ? 1 : 0,
+        note: parsed.data.note ?? null,
+      })
+      .where(eq(revisions.id, parsed.data.id))
+      .run();
+
+    revalidateRevision(existing.projectId);
+    return { ok: true };
+  } catch (err) {
+    return handleActionError(err, "Не удалось обновить круг правок");
+  }
 }
 
 export async function deleteRevision(formData: FormData): Promise<ActionResult> {
-  const id = String(formData.get("id") ?? "");
-  const projectId = String(formData.get("projectId") ?? "");
-  if (!id || !projectId) return { ok: false, error: "Круг не найден" };
+  try {
+    const id = String(formData.get("id") ?? "");
+    const projectId = String(formData.get("projectId") ?? "");
+    if (!id || !projectId) return { ok: false, error: "Круг не найден" };
 
-  const revision = db.select().from(revisions).where(eq(revisions.id, id)).get();
-  if (!revision || revision.projectId !== projectId) {
-    return { ok: false, error: "Круг не найден" };
+    const revision = db.select().from(revisions).where(eq(revisions.id, id)).get();
+    if (!revision || revision.projectId !== projectId) {
+      return { ok: false, error: "Круг не найден" };
+    }
+
+    db.delete(revisions).where(eq(revisions.id, id)).run();
+    revalidateRevision(projectId);
+    return { ok: true };
+  } catch (err) {
+    return handleActionError(err, "Не удалось удалить круг правок");
   }
-
-  db.delete(revisions).where(eq(revisions.id, id)).run();
-  revalidateRevision(projectId);
-  return { ok: true };
 }

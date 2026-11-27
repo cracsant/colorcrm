@@ -65,7 +65,7 @@ Project 1 ──── * ProjectExtra   (доплаты)
 | `status` | TEXT | да | `ProjectStatus`, по умолчанию `DISCUSSION` |
 | `status_changed_at` | INTEGER | да | Когда сменился статус |
 | `currency` | TEXT | да | Валюта договора |
-| `entity_type` | TEXT | да | `EntityType`, по умолчанию `LEGAL`; задаёт ставку налога |
+| `entity_type` | TEXT | да | `EntityType`, по умолчанию `INDIVIDUAL` (4%); задаёт ставку налога |
 | `billing_type` | TEXT | да | `BillingType`, по умолчанию `FIXED` |
 | `fixed_amount_minor` | INTEGER | нет | Сумма для фикса |
 | `hourly_rate_minor` | INTEGER | нет | Ставка за час для почасовой |
@@ -80,7 +80,8 @@ Project 1 ──── * ProjectExtra   (доплаты)
 | `notes` | TEXT | нет | Заметки |
 | `created_at` | INTEGER | да | Unix ms |
 | `updated_at` | INTEGER | да | Unix ms |
-| `archived_at` | INTEGER | нет | Архив: проект вне работы, долг остаётся в дебиторке |
+| `archived_at` | INTEGER | нет | Метка закрытия/архивации (Unix ms): проект вне активной работы |
+| `archive_reason` | TEXT | нет | Причина: `COMPLETED` (завершён) \| `CANCELLED` (отменён/архив) \| `null` |
 
 Индексы: `status`, `deadline`.
 
@@ -198,11 +199,15 @@ debtMinor = earnedMinor − paidInProjectCurrency
 ### Кто попадает в дебиторку
 
 ```
-isBillable = archived_at != null
-          OR status ∈ { IN_PROGRESS, REVIEW, REVISIONS, DELIVERY }
+isBillable =
+  если archived_at != null:
+    archive_reason = CANCELLED → false
+    archive_reason = COMPLETED → true
+    иначе → status ∈ { IN_PROGRESS, REVIEW, REVISIONS, DELIVERY }
+  иначе → status ∈ { IN_PROGRESS, REVIEW, REVISIONS, DELIVERY }
 ```
 
-Проекты в «Обсуждении» и «Жду материал» показывают сумму в карточке, но не попадают в общий долг: деньги ещё не заработаны. Архив с долгом остаётся в дебиторке.
+Проекты в «Обсуждении» и «Жду материал» показывают сумму в карточке, но не попадают в общий долг: деньги ещё не заработаны. Завершённые проекты (`COMPLETED`) с долгом остаются в дебиторке, а отменённые (`CANCELLED`) в дебиторку не попадают.
 
 ### Просрочка
 
@@ -332,7 +337,7 @@ JS уже не представляет число точно, а большее
 - При старте приложение проверяет и применяет миграции автоматически.
 - Миграции только вперёд; откат — через бэкап.
 - Миграции выполняются с `PRAGMA foreign_keys = OFF` (переключается до транзакции в `migrate.ts`), после — `PRAGMA foreign_key_check`. Это нужно для пересборки таблиц: SQLite не умеет удалять колонку с внешним ключом.
-- `0003` переносит старые данные: сумма позиций сметы → `fixed_amount_minor`, дни → часы (×8), старые статусы → новые, способы оплаты → новые. `0004` удаляет `stages`, `quote_items`, `amount_minor` у правок и колонку `days`.
+- `0003` переносит старые данные: сумма позиций сметы → `fixed_amount_minor`, дни → часы (×8), старые статусы → новые, способы оплаты → новые. `0004` удаляет `stages`, `quote_items`, `amount_minor` у правок и колонку `days`. `0005_add-archive-reason.sql` добавляет колонку `archive_reason` в `projects` и проставляет `'COMPLETED'` для уже закрытых проектов со статусом `DELIVERY`.
 
 ## Целостность
 

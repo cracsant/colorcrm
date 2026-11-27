@@ -44,7 +44,9 @@ export function getDashboard(): DashboardData {
 
   for (const summary of all) {
     if (summary.debtMinor <= 0) continue;
-    if (!isBillable(summary.project.status, summary.project.archivedAt)) continue;
+    if (!isBillable(summary.project.status, summary.project.archivedAt, summary.project.archiveReason)) {
+      continue;
+    }
     const currency = summary.project.currency;
     debtsByCurrency[currency] ??= { total: 0, projects: 0 };
     debtsByCurrency[currency].total += summary.debtMinor;

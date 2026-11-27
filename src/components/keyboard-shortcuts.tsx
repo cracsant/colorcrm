@@ -1,21 +1,38 @@
 "use client";
 
 import { useEffect, useRef } from "react";
-import { useRouter } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
+import { dispatchOpenDialog } from "@/lib/events";
 
 const ROUTES: Record<string, string> = {
-  t: "/",
-  p: "/projects",
-  f: "/finance",
-  s: "/time",
+  KeyT: "/",
+  KeyP: "/projects",
+  KeyF: "/finance",
+  KeyH: "/time",
+  KeyS: "/settings",
 };
 
 export function KeyboardShortcuts() {
   const router = useRouter();
+  const pathname = usePathname();
   const pending = useRef<string | null>(null);
+  const timerRef = useRef<number | null>(null);
 
   useEffect(() => {
+    function clearPending() {
+      pending.current = null;
+      if (timerRef.current != null) {
+        window.clearTimeout(timerRef.current);
+        timerRef.current = null;
+      }
+    }
+
     function onKey(event: KeyboardEvent) {
+      if (document.querySelector('[role="dialog"]')) {
+        clearPending();
+        return;
+      }
+
       const target = event.target as HTMLElement | null;
       const typing =
         target &&
@@ -24,11 +41,11 @@ export function KeyboardShortcuts() {
           target.tagName === "SELECT" ||
           target.isContentEditable);
 
-      if (typing || event.metaKey || event.ctrlKey || event.altKey) return;
+      if (typing || event.metaKey || event.ctrlKey || event.altKey || event.shiftKey) return;
 
-      if (pending.current === "g") {
-        pending.current = null;
-        const route = ROUTES[event.key];
+      if (pending.current === "KeyG") {
+        clearPending();
+        const route = ROUTES[event.code];
         if (route) {
           event.preventDefault();
           router.push(route);
@@ -36,28 +53,52 @@ export function KeyboardShortcuts() {
         return;
       }
 
-      if (event.key === "g") {
-        pending.current = "g";
-        window.setTimeout(() => {
+      if (event.code === "KeyG") {
+        clearPending();
+        pending.current = "KeyG";
+        timerRef.current = window.setTimeout(() => {
           pending.current = null;
+          timerRef.current = null;
         }, 1200);
         return;
       }
 
-      if (event.key === "n") {
+      if (event.code === "KeyN") {
         event.preventDefault();
-        router.push("/projects?new=1");
+        if (pathname === "/projects") {
+          dispatchOpenDialog("project");
+        } else {
+          router.push("/projects?new=1");
+        }
+        return;
       }
 
-      if (event.key === "p") {
+      if (event.code === "KeyP") {
         event.preventDefault();
-        router.push("/finance?new=1");
+        if (pathname === "/finance") {
+          dispatchOpenDialog("payment");
+        } else {
+          router.push("/finance?new=1");
+        }
+        return;
+      }
+
+      if (event.code === "KeyH") {
+        event.preventDefault();
+        if (pathname === "/time") {
+          dispatchOpenDialog("time");
+        } else {
+          router.push("/time?new=1");
+        }
       }
     }
 
     window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
-  }, [router]);
+    return () => {
+      window.removeEventListener("keydown", onKey);
+      clearPending();
+    };
+  }, [router, pathname]);
 
   return null;
 }

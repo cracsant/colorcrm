@@ -102,7 +102,7 @@ formatMoney(price, "RUB");               // "1 500,50 ₽"
 
 ## Git
 
-- Ветка `main` — рабочая.
+- Ветка `dev` — рабочая, `main` — стабильное состояние и релизы (см. [RELEASES.md](RELEASES.md)).
 - Коммиты — conventional commits: `feat:`, `fix:`, `docs:`, `refactor:`, `test:`, `chore:`.
 - Один коммит — одна логическая единица.
 - Не коммитить `.db`, `.next`, `node_modules`, `.env`.

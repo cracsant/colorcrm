@@ -68,3 +68,5 @@ export const ENTITY_TYPE_LABEL: Record<string, string> = {
   INDIVIDUAL: "Физлицо",
   LEGAL: "Юрлицо",
 };
+
+export type ProjectTab = "active" | "completed" | "archive";

@@ -20,21 +20,29 @@ export function RestoreBackupButton({ name }: { name: string }) {
   const [pending, startTransition] = useTransition();
   const ready = typed.trim().toLowerCase() === CONFIRM_WORD;
 
+  function handleOpenChange(nextOpen: boolean) {
+    setOpen(nextOpen);
+    if (!nextOpen) setTyped("");
+  }
+
   function onRestore() {
     const formData = new FormData();
     formData.set("name", name);
 
     startTransition(async () => {
-      const result = await restoreFromBackup(formData);
-      if (result.ok) {
-        setOpen(false);
-        setTyped("");
-        toast.success("Восстановление заказано", {
-          description: "Закройте приложение и запустите снова — база заменится при старте.",
-        });
-        router.refresh();
-      } else {
-        toast.error(result.error);
+      try {
+        const result = await restoreFromBackup(formData);
+        if (result.ok) {
+          handleOpenChange(false);
+          toast.success("Восстановление заказано", {
+            description: "Закройте приложение и запустите снова — база заменится при старте.",
+          });
+          router.refresh();
+        } else {
+          toast.error(result.error);
+        }
+      } catch {
+        toast.error("Не удалось заказать восстановление");
       }
     });
   }
@@ -44,7 +52,7 @@ export function RestoreBackupButton({ name }: { name: string }) {
       <Button
         variant="ghost"
         size="sm"
-        onClick={() => setOpen(true)}
+        onClick={() => handleOpenChange(true)}
         aria-label={`Восстановить из копии ${name}`}
         title={`Восстановить из копии ${name}`}
       >
@@ -53,7 +61,7 @@ export function RestoreBackupButton({ name }: { name: string }) {
 
       <Dialog
         open={open}
-        onOpenChange={setOpen}
+        onOpenChange={handleOpenChange}
         title="Восстановить базу из копии"
         description={name}
       >
@@ -79,7 +87,7 @@ export function RestoreBackupButton({ name }: { name: string }) {
           </Field>
 
           <div className="flex justify-end gap-2">
-            <Button variant="secondary" onClick={() => setOpen(false)} disabled={pending}>
+            <Button variant="secondary" onClick={() => handleOpenChange(false)} disabled={pending}>
               Отмена
             </Button>
             <Button variant="danger" onClick={onRestore} disabled={!ready || pending}>
@@ -98,12 +106,16 @@ export function CancelRestoreButton() {
 
   function onClick() {
     startTransition(async () => {
-      const result = await cancelPendingRestore();
-      if (result.ok) {
-        toast.success("Восстановление отменено");
-        router.refresh();
-      } else {
-        toast.error(result.error);
+      try {
+        const result = await cancelPendingRestore();
+        if (result.ok) {
+          toast.success("Восстановление отменено");
+          router.refresh();
+        } else {
+          toast.error(result.error);
+        }
+      } catch {
+        toast.error("Не удалось отменить восстановление");
       }
     });
   }

@@ -5,6 +5,10 @@ export function todayISO(): string {
   return format(new Date(), "yyyy-MM-dd");
 }
 
+export function currentMonthIso(): string {
+  return todayISO().slice(0, 7);
+}
+
 /** Разница в календарных днях: положительная — срок в будущем. */
 export function daysUntil(iso: string, from: Date = new Date()): number {
   return differenceInCalendarDays(parseISO(iso), startOfDay(from));

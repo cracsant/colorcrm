@@ -1,17 +1,31 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { useRouter } from "next/navigation";
-import { Search } from "lucide-react";
+import { usePathname, useRouter, useSearchParams } from "next/navigation";
+import { Search, X } from "lucide-react";
 import { Input } from "@/components/ui/input";
 
 export function GlobalSearch() {
   const router = useRouter();
-  const [value, setValue] = useState("");
+  const pathname = usePathname();
+  const searchParams = useSearchParams();
+  const [value, setValue] = useState(() =>
+    pathname === "/projects" ? (searchParams.get("q") ?? "") : "",
+  );
   const inputRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
+    if (pathname === "/projects") {
+      setValue(searchParams.get("q") ?? "");
+    } else {
+      setValue("");
+    }
+  }, [pathname, searchParams]);
+
+  useEffect(() => {
     function onKey(event: KeyboardEvent) {
+      if (document.querySelector('[role="dialog"]')) return;
+
       const target = event.target as HTMLElement | null;
       const typing =
         target &&
@@ -20,7 +34,14 @@ export function GlobalSearch() {
           target.tagName === "SELECT" ||
           target.isContentEditable);
 
-      if (event.key === "/" && !typing) {
+      if (
+        event.code === "Slash" &&
+        !event.shiftKey &&
+        !event.ctrlKey &&
+        !event.altKey &&
+        !event.metaKey &&
+        !typing
+      ) {
         event.preventDefault();
         inputRef.current?.focus();
       }
@@ -30,13 +51,38 @@ export function GlobalSearch() {
     return () => window.removeEventListener("keydown", onKey);
   }, []);
 
+  function navigateWithQuery(query: string) {
+    if (pathname === "/projects") {
+      const params = new URLSearchParams(searchParams.toString());
+      if (query) {
+        params.set("q", query);
+      } else {
+        params.delete("q");
+      }
+      const qs = params.toString();
+      router.push(qs ? `/projects?${qs}` : "/projects");
+      return;
+    }
+
+    if (query) {
+      router.push(`/projects?q=${encodeURIComponent(query)}`);
+    }
+  }
+
+  function handleClear() {
+    setValue("");
+    if (pathname === "/projects" && searchParams.has("q")) {
+      navigateWithQuery("");
+    }
+    inputRef.current?.focus();
+  }
+
   return (
     <form
       className="relative w-full max-w-xs"
       onSubmit={(event) => {
         event.preventDefault();
-        const query = value.trim();
-        if (query) router.push(`/projects?q=${encodeURIComponent(query)}`);
+        navigateWithQuery(value.trim());
       }}
     >
       <Search className="pointer-events-none absolute left-2.5 top-1/2 h-4 w-4 -translate-y-1/2 text-muted" />
@@ -45,9 +91,20 @@ export function GlobalSearch() {
         value={value}
         onChange={(event) => setValue(event.target.value)}
         placeholder="Поиск проектов…  /"
-        className="pl-8"
+        className="pl-8 pr-8"
         aria-label="Поиск"
       />
+      {value.length > 0 ? (
+        <button
+          type="button"
+          onClick={handleClear}
+          aria-label="Очистить поиск"
+          title="Очистить"
+          className="absolute right-2.5 top-1/2 -translate-y-1/2 rounded p-0.5 text-muted hover:text-text"
+        >
+          <X className="h-3.5 w-3.5" />
+        </button>
+      ) : null}
     </form>
   );
 }

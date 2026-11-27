@@ -49,6 +49,13 @@ export function YearSummary({
             </div>
 
             <table className="w-full border-collapse text-sm">
+              <thead>
+                <tr className="border-b border-border text-xs text-muted">
+                  <th className="py-1 pr-3 text-left font-medium">Месяц</th>
+                  <th className="py-1 text-right font-medium">Пришло</th>
+                  <th className="w-28 py-1 pl-3 text-right font-medium">Налог</th>
+                </tr>
+              </thead>
               <tbody>
                 {row.months.map((month) => {
                   const empty = month.receivedMinor === 0;

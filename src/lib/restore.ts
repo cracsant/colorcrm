@@ -42,7 +42,10 @@ function removeIfExists(filePath: string): void {
   }
 }
 
-/** Только имена вида `crm-2026-11-11T10-54-27.db`: никаких путей из запроса. */
+/**
+ * Принимает имена вида `crm-2026-11-11T10-54-27.db` и `crm-2026-11-11_10-54-27-123.db`:
+ * никаких путей из запроса.
+ */
 export function isBackupName(name: string): boolean {
   return /^[A-Za-z0-9][A-Za-z0-9._-]*\.db$/.test(name) && !name.includes("..");
 }
@@ -86,7 +89,10 @@ export function cancelRestore(): void {
 }
 
 function stamp(): string {
-  return new Date().toISOString().replace(/[:.]/g, "-").slice(0, 19);
+  const iso = new Date().toISOString();
+  const date = iso.slice(0, 10);
+  const time = iso.slice(11, 23).replace(/[:.]/g, "-");
+  return `${date}_${time}`;
 }
 
 /**
@@ -103,6 +109,22 @@ async function copyCurrentDatabase(destination: string): Promise<void> {
   }
 }
 
+/** Проверяет целостность файла восстановления до подмены рабочей базы. */
+async function verifyDatabaseFile(filePath: string): Promise<boolean> {
+  const { default: Database } = await import("better-sqlite3");
+  let checkDb: InstanceType<typeof Database> | null = null;
+  try {
+    checkDb = new Database(filePath, { readonly: true, fileMustExist: true });
+    const rows = checkDb.pragma("quick_check") as Array<{ quick_check: string }>;
+    return rows.length === 1 && rows[0]?.quick_check === "ok";
+  } catch (error) {
+    console.error("[ColorCRM] Проверка целостности копии не удалась:", error);
+    return false;
+  } finally {
+    checkDb?.close();
+  }
+}
+
 /**
  * Выполняется при старте, до открытия базы. Возвращает имя источника,
  * если восстановление произошло, иначе null.
@@ -113,6 +135,15 @@ export async function applyPendingRestore(): Promise<string | null> {
 
   const pendingPath = pendingDbPath();
   if (!fs.existsSync(pendingPath)) {
+    cancelRestore();
+    return null;
+  }
+
+  const isHealthy = await verifyDatabaseFile(pendingPath);
+  if (!isHealthy) {
+    console.error(
+      `[ColorCRM] Копия ${pending.source} повреждена; восстановление отменено, рабочая база не тронута.`,
+    );
     cancelRestore();
     return null;
   }
@@ -133,14 +164,24 @@ export async function applyPendingRestore(): Promise<string | null> {
     }
   }
 
-  // WAL и SHM от прежней базы нельзя оставлять рядом с новым файлом:
-  // SQLite применит их к восстановленной базе и испортит её.
-  removeIfExists(`${dbPath}-wal`);
-  removeIfExists(`${dbPath}-shm`);
-  removeIfExists(dbPath);
+  // Сначала копируем во временный файл рядом с базой, и только затем
+  // атомарно заменяем целевой файл: при сбое копирования рабочая БД цела.
+  const restoringPath = `${dbPath}.restoring`;
+  removeIfExists(restoringPath);
 
-  fs.copyFileSync(pendingPath, dbPath);
-  cancelRestore();
+  try {
+    fs.copyFileSync(pendingPath, restoringPath);
+
+    // WAL и SHM от прежней базы нельзя оставлять рядом с новым файлом:
+    // SQLite применит их к восстановленной базе и испортит её.
+    removeIfExists(`${dbPath}-wal`);
+    removeIfExists(`${dbPath}-shm`);
+    fs.renameSync(restoringPath, dbPath);
+    cancelRestore();
+  } catch (error) {
+    removeIfExists(restoringPath);
+    throw error;
+  }
 
   console.log(`[ColorCRM] База восстановлена из копии ${pending.source}`);
   return pending.source;

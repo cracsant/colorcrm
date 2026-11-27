@@ -1,3 +1,4 @@
+import { differenceInCalendarDays, parseISO } from "date-fns";
 import { BILLABLE_STATUSES } from "./constants";
 import { CURRENCIES } from "./money";
 
@@ -19,16 +20,16 @@ export type BillingLike = {
   hourlyRateMinor: number | null;
 };
 
-const DEFAULT_TAX_RATE = 6;
+const DEFAULT_TAX_RATE = 4;
 
 /** Налог НПД с суммы: 4% для физлиц, 6% для юрлиц. */
 export function taxMinor(amountMinor: number, entityType: string): number {
-  const rate = entityType === "INDIVIDUAL" ? 4 : DEFAULT_TAX_RATE;
+  const rate = entityType === "LEGAL" ? 6 : DEFAULT_TAX_RATE;
   return Math.round((amountMinor * rate) / 100);
 }
 
 export function taxRatePercent(entityType: string): number {
-  return entityType === "INDIVIDUAL" ? 4 : DEFAULT_TAX_RATE;
+  return entityType === "LEGAL" ? 6 : DEFAULT_TAX_RATE;
 }
 
 /** Сумма часов по записям. */
@@ -39,7 +40,12 @@ export function hoursTotal(entries: TimeEntryLike[]): number {
 /** База проекта: фикс или ставка × часы. Доплаты добавляются отдельно. */
 export function billingBaseMinor(billing: BillingLike, hours: number): number {
   if (billing.billingType === "HOURLY") {
-    return Math.round((billing.hourlyRateMinor ?? 0) * hours);
+    const rate = billing.hourlyRateMinor ?? 0;
+    if (!Number.isFinite(rate) || !Number.isFinite(hours) || rate <= 0 || hours <= 0) {
+      return 0;
+    }
+    const total = Math.round(rate * hours);
+    return Number.isSafeInteger(total) ? total : Number.MAX_SAFE_INTEGER;
   }
   return billing.fixedAmountMinor ?? 0;
 }
@@ -76,17 +82,23 @@ export function isOverdue(debt: number, dueDate: string | null, today: string): 
 
 export function overdueDays(dueDate: string | null, today: string): number {
   if (!dueDate) return 0;
-  const due = new Date(`${dueDate}T00:00:00`);
-  const now = new Date(`${today}T00:00:00`);
-  return Math.max(0, Math.round((now.getTime() - due.getTime()) / 86_400_000));
+  return Math.max(0, differenceInCalendarDays(parseISO(today), parseISO(dueDate)));
 }
 
 /**
  * Проект попадает в дебиторку, если он уже в работе или дальше,
- * либо отправлен в архив с непогашенным долгом.
+ * либо завершён (с долгом). Отменённые из архива в дебиторку не попадают.
  */
-export function isBillable(status: string, archivedAt: number | null): boolean {
-  if (archivedAt != null) return true;
+export function isBillable(
+  status: string,
+  archivedAt: number | null,
+  archiveReason?: string | null,
+): boolean {
+  if (archivedAt != null) {
+    if (archiveReason === "CANCELLED") return false;
+    if (archiveReason === "COMPLETED") return true;
+    return (BILLABLE_STATUSES as readonly string[]).includes(status);
+  }
   return (BILLABLE_STATUSES as readonly string[]).includes(status);
 }
 

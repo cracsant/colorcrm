@@ -10,7 +10,7 @@ export const projects = sqliteTable(
     status: text("status").notNull().default("DISCUSSION"),
     statusChangedAt: integer("status_changed_at").notNull().default(0),
     currency: text("currency").notNull().default("RUB"),
-    entityType: text("entity_type").notNull().default("LEGAL"),
+    entityType: text("entity_type").notNull().default("INDIVIDUAL"),
     billingType: text("billing_type").notNull().default("FIXED"),
     fixedAmountMinor: integer("fixed_amount_minor"),
     hourlyRateMinor: integer("hourly_rate_minor"),
@@ -26,6 +26,7 @@ export const projects = sqliteTable(
     createdAt: integer("created_at").notNull(),
     updatedAt: integer("updated_at").notNull(),
     archivedAt: integer("archived_at"),
+    archiveReason: text("archive_reason"),
   },
   (table) => [
     index("projects_status_idx").on(table.status),

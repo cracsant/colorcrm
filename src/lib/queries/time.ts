@@ -1,6 +1,7 @@
 import { db } from "@/lib/db";
-import { projects, timeEntries } from "@/lib/db/schema";
+import { timeEntries } from "@/lib/db/schema";
 import type { Project, TimeEntry } from "@/lib/db/schema";
+import { getAllProjectsCached } from "./helpers";
 
 export type TimeRow = {
   entry: TimeEntry;
@@ -13,23 +14,18 @@ export type TimeData = {
   byProject: { projectId: string; title: string; hours: number }[];
 };
 
-export function getTime(month?: string): TimeData {
+export function getTime(month?: string, projectId?: string): TimeData {
   const entryRows = db.select().from(timeEntries).all();
-  const projectRows = db.select().from(projects).all();
+  const projectRows = getAllProjectsCached();
 
   const projectsById = new Map(projectRows.map((project) => [project.id, project]));
 
-  const filtered = entryRows
+  const monthEntries = entryRows
     .filter((entry) => !month || entry.date.startsWith(month))
     .sort((a, b) => b.date.localeCompare(a.date));
 
-  const rows = filtered.map((entry) => ({
-    entry,
-    project: projectsById.get(entry.projectId) ?? null,
-  }));
-
   const byProjectMap = new Map<string, { projectId: string; title: string; hours: number }>();
-  for (const entry of filtered) {
+  for (const entry of monthEntries) {
     const project = projectsById.get(entry.projectId);
     const current = byProjectMap.get(entry.projectId);
     if (current) current.hours += entry.hours;
@@ -40,6 +36,15 @@ export function getTime(month?: string): TimeData {
         hours: entry.hours,
       });
   }
+
+  const filtered = projectId
+    ? monthEntries.filter((entry) => entry.projectId === projectId)
+    : monthEntries;
+
+  const rows = filtered.map((entry) => ({
+    entry,
+    project: projectsById.get(entry.projectId) ?? null,
+  }));
 
   return {
     rows,

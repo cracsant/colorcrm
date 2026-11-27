@@ -36,6 +36,13 @@
       "when": 1794392863633,
       "tag": "0004_v3-drop-stages-quote-items",
       "breakpoints": true
+    },
+    {
+      "idx": 5,
+      "version": "6",
+      "when": 1795763551059,
+      "tag": "0005_add-archive-reason",
+      "breakpoints": true
     }
   ]
 }

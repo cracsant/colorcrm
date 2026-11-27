@@ -1,7 +1,6 @@
-import { db } from "@/lib/db";
-import { payments, projects } from "@/lib/db/schema";
-import type { Payment, Project } from "@/lib/db/schema";
 import { taxMinor, yearTotals, type YearTotals } from "@/lib/derived";
+import type { Payment, Project } from "@/lib/db/schema";
+import { getAllPaymentsCached, getAllProjectsCached } from "./helpers";
 import { getProjectSummaries, listDebtors, type ProjectSummary } from "./projects";
 
 export type JournalRow = {
@@ -18,8 +17,8 @@ export type FinanceData = {
 };
 
 export function getPaymentJournal(month?: string, currency?: string): JournalRow[] {
-  const paymentRows = db.select().from(payments).all();
-  const projectRows = db.select().from(projects).all();
+  const paymentRows = getAllPaymentsCached();
+  const projectRows = getAllProjectsCached();
 
   const projectsById = new Map(projectRows.map((project) => [project.id, project]));
 
@@ -36,8 +35,8 @@ export function getPaymentJournal(month?: string, currency?: string): JournalRow
 export function getFinance(month?: string, currency?: string): FinanceData {
   const journal = getPaymentJournal(month, currency);
 
-  const paymentRows = db.select().from(payments).all();
-  const projectRows = db.select().from(projects).all();
+  const paymentRows = getAllPaymentsCached();
+  const projectRows = getAllProjectsCached();
   const projectsById = new Map(projectRows.map((project) => [project.id, project]));
 
   const monthPayments = paymentRows
@@ -50,7 +49,7 @@ export function getFinance(month?: string, currency?: string): FinanceData {
   for (const payment of monthPayments) {
     received[payment.currency] = (received[payment.currency] ?? 0) + payment.amountMinor;
     const project = projectsById.get(payment.projectId);
-    const entityType = project?.entityType ?? "LEGAL";
+    const entityType = project?.entityType ?? "INDIVIDUAL";
     tax[payment.currency] =
       (tax[payment.currency] ?? 0) + taxMinor(payment.amountMinor, entityType);
   }
@@ -67,6 +66,7 @@ export function getFinance(month?: string, currency?: string): FinanceData {
 
   // Сводка должна показывать валюты, даже если долгов по ним нет.
   for (const summary of getProjectSummaries()) {
+    if (currency && summary.project.currency !== currency) continue;
     if (summary.project.archivedAt != null) continue;
     if (summary.earnedMinor > 0) debts[summary.project.currency] ??= { total: 0, overdue: 0 };
   }
@@ -76,8 +76,8 @@ export function getFinance(month?: string, currency?: string): FinanceData {
 
 /** Годовая сводка: поступления и налог по месяцам, раздельно по валютам. */
 export function getYearTotals(year: number, currency?: string): YearTotals[] {
-  const paymentRows = db.select().from(payments).all();
-  const projectRows = db.select().from(projects).all();
+  const paymentRows = getAllPaymentsCached();
+  const projectRows = getAllProjectsCached();
   const projectsById = new Map(projectRows.map((project) => [project.id, project]));
 
   const taxable = paymentRows
@@ -86,7 +86,7 @@ export function getYearTotals(year: number, currency?: string): YearTotals[] {
       amountMinor: payment.amountMinor,
       currency: payment.currency,
       paidAt: payment.paidAt,
-      entityType: projectsById.get(payment.projectId)?.entityType ?? "LEGAL",
+      entityType: projectsById.get(payment.projectId)?.entityType ?? "INDIVIDUAL",
     }));
 
   return yearTotals(taxable, year);
@@ -94,7 +94,7 @@ export function getYearTotals(year: number, currency?: string): YearTotals[] {
 
 /** Годы, за которые есть хотя бы один платёж, — для выбора периода. */
 export function getPaymentYears(): number[] {
-  const rows = db.select({ paidAt: payments.paidAt }).from(payments).all();
+  const rows = getAllPaymentsCached();
   const years = new Set(rows.map((row) => Number(row.paidAt.slice(0, 4))));
   return [...years].filter((year) => Number.isFinite(year) && year > 1900).sort((a, b) => b - a);
 }

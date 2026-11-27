@@ -2,25 +2,40 @@
 
 import { randomUUID } from "node:crypto";
 import { revalidatePath } from "next/cache";
-import { eq } from "drizzle-orm";
+import { and, eq, ne } from "drizzle-orm";
 import { db } from "@/lib/db";
 import { timeEntries } from "@/lib/db/schema";
+import { MAX_PROJECT_HOURS } from "@/lib/money";
 import { fieldErrors, formToObject, timeEntrySchema } from "@/lib/validation";
+import { handleActionError } from "./errors";
 import type { ActionResult } from "./types";
 
 function revalidateTime(projectId: string) {
   revalidatePath(`/projects/${projectId}`);
+  revalidatePath("/projects");
+  revalidatePath("/finance");
   revalidatePath("/time");
   revalidatePath("/");
 }
 
 export async function createTimeEntry(formData: FormData): Promise<ActionResult> {
-  const parsed = timeEntrySchema.safeParse(formToObject(formData));
-  if (!parsed.success) {
-    return { ok: false, error: "Проверьте поля", fieldErrors: fieldErrors(parsed.error) };
-  }
-
   try {
+    const parsed = timeEntrySchema.safeParse(formToObject(formData));
+    if (!parsed.success) {
+      return { ok: false, error: "Проверьте поля", fieldErrors: fieldErrors(parsed.error) };
+    }
+
+    const existing = db
+      .select({ hours: timeEntries.hours })
+      .from(timeEntries)
+      .where(eq(timeEntries.projectId, parsed.data.projectId))
+      .all();
+    const existingHours = existing.reduce((sum, entry) => sum + entry.hours, 0);
+    if (existingHours + parsed.data.hours > MAX_PROJECT_HOURS) {
+      const msg = `Суммарно по проекту не больше ${MAX_PROJECT_HOURS} часов`;
+      return { ok: false, error: msg, fieldErrors: { hours: msg } };
+    }
+
     db.insert(timeEntries)
       .values({
         id: randomUUID(),
@@ -31,27 +46,38 @@ export async function createTimeEntry(formData: FormData): Promise<ActionResult>
         createdAt: Date.now(),
       })
       .run();
-  } catch {
-    return { ok: false, error: "Проект не найден" };
-  }
 
-  revalidateTime(parsed.data.projectId);
-  return { ok: true };
+    revalidateTime(parsed.data.projectId);
+    return { ok: true };
+  } catch (err) {
+    return handleActionError(err, "Не удалось добавить часы");
+  }
 }
 
 export async function updateTimeEntry(formData: FormData): Promise<ActionResult> {
-  const id = String(formData.get("id") ?? "");
-  if (!id) return { ok: false, error: "Запись не найдена" };
-
-  const parsed = timeEntrySchema.safeParse(formToObject(formData));
-  if (!parsed.success) {
-    return { ok: false, error: "Проверьте поля", fieldErrors: fieldErrors(parsed.error) };
-  }
-
-  const entry = db.select().from(timeEntries).where(eq(timeEntries.id, id)).get();
-  if (!entry) return { ok: false, error: "Запись не найдена" };
-
   try {
+    const id = String(formData.get("id") ?? "");
+    if (!id) return { ok: false, error: "Запись не найдена" };
+
+    const parsed = timeEntrySchema.safeParse(formToObject(formData));
+    if (!parsed.success) {
+      return { ok: false, error: "Проверьте поля", fieldErrors: fieldErrors(parsed.error) };
+    }
+
+    const entry = db.select().from(timeEntries).where(eq(timeEntries.id, id)).get();
+    if (!entry) return { ok: false, error: "Запись не найдена" };
+
+    const existing = db
+      .select({ hours: timeEntries.hours })
+      .from(timeEntries)
+      .where(and(eq(timeEntries.projectId, parsed.data.projectId), ne(timeEntries.id, id)))
+      .all();
+    const existingHours = existing.reduce((sum, item) => sum + item.hours, 0);
+    if (existingHours + parsed.data.hours > MAX_PROJECT_HOURS) {
+      const msg = `Суммарно по проекту не больше ${MAX_PROJECT_HOURS} часов`;
+      return { ok: false, error: msg, fieldErrors: { hours: msg } };
+    }
+
     db.update(timeEntries)
       .set({
         projectId: parsed.data.projectId,
@@ -61,26 +87,30 @@ export async function updateTimeEntry(formData: FormData): Promise<ActionResult>
       })
       .where(eq(timeEntries.id, id))
       .run();
-  } catch {
-    return { ok: false, error: "Проект не найден" };
-  }
 
-  revalidateTime(entry.projectId);
-  if (entry.projectId !== parsed.data.projectId) revalidateTime(parsed.data.projectId);
-  return { ok: true };
+    revalidateTime(entry.projectId);
+    if (entry.projectId !== parsed.data.projectId) revalidateTime(parsed.data.projectId);
+    return { ok: true };
+  } catch (err) {
+    return handleActionError(err, "Не удалось обновить часы");
+  }
 }
 
 export async function deleteTimeEntry(formData: FormData): Promise<ActionResult> {
-  const id = String(formData.get("id") ?? "");
-  const projectId = String(formData.get("projectId") ?? "");
-  if (!id || !projectId) return { ok: false, error: "Запись не найдена" };
+  try {
+    const id = String(formData.get("id") ?? "");
+    const projectId = String(formData.get("projectId") ?? "");
+    if (!id || !projectId) return { ok: false, error: "Запись не найдена" };
 
-  const entry = db.select().from(timeEntries).where(eq(timeEntries.id, id)).get();
-  if (!entry || entry.projectId !== projectId) {
-    return { ok: false, error: "Запись не найдена" };
+    const entry = db.select().from(timeEntries).where(eq(timeEntries.id, id)).get();
+    if (!entry || entry.projectId !== projectId) {
+      return { ok: false, error: "Запись не найдена" };
+    }
+
+    db.delete(timeEntries).where(eq(timeEntries.id, id)).run();
+    revalidateTime(projectId);
+    return { ok: true };
+  } catch (err) {
+    return handleActionError(err, "Не удалось удалить часы");
   }
-
-  db.delete(timeEntries).where(eq(timeEntries.id, id)).run();
-  revalidateTime(projectId);
-  return { ok: true };
 }

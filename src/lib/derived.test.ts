@@ -56,6 +56,27 @@ describe("billingBaseMinor", () => {
       billingBaseMinor({ billingType: "FIXED", fixedAmountMinor: null, hourlyRateMinor: null }, 10),
     ).toBe(0);
   });
+
+  it("guards negative, non-finite, and overflowing hourly calculations", () => {
+    expect(
+      billingBaseMinor(
+        { billingType: "HOURLY", fixedAmountMinor: null, hourlyRateMinor: 250_000 },
+        -5,
+      ),
+    ).toBe(0);
+    expect(
+      billingBaseMinor(
+        { billingType: "HOURLY", fixedAmountMinor: null, hourlyRateMinor: 250_000 },
+        Number.NaN,
+      ),
+    ).toBe(0);
+    expect(
+      billingBaseMinor(
+        { billingType: "HOURLY", fixedAmountMinor: null, hourlyRateMinor: 1_000_000_000_000 },
+        50_000,
+      ),
+    ).toBe(Number.MAX_SAFE_INTEGER);
+  });
 });
 
 describe("earnedMinor", () => {
@@ -174,8 +195,20 @@ describe("isBillable", () => {
     expect(isBillable("DELIVERY", null)).toBe(true);
   });
 
-  it("is true for archived projects", () => {
-    expect(isBillable("DISCUSSION", 1_700_000_000_000)).toBe(true);
+  it("handles legacy archived projects without archiveReason via status", () => {
+    expect(isBillable("DISCUSSION", 1_700_000_000_000)).toBe(false);
+    expect(isBillable("DELIVERY", 1_700_000_000_000)).toBe(true);
+    expect(isBillable("IN_PROGRESS", 1_700_000_000_000, null)).toBe(true);
+  });
+
+  it("is true for completed projects regardless of status", () => {
+    expect(isBillable("DISCUSSION", 1_700_000_000_000, "COMPLETED")).toBe(true);
+    expect(isBillable("DELIVERY", 1_700_000_000_000, "COMPLETED")).toBe(true);
+  });
+
+  it("is false for cancelled archived projects", () => {
+    expect(isBillable("DELIVERY", 1_700_000_000_000, "CANCELLED")).toBe(false);
+    expect(isBillable("IN_PROGRESS", 1_700_000_000_000, "CANCELLED")).toBe(false);
   });
 });
 
@@ -209,6 +242,11 @@ describe("overdueDays", () => {
   it("returns zero before due date", () => {
     expect(overdueDays("2026-11-20", "2026-11-11")).toBe(0);
   });
+
+  it("counts calendar days across month/DST boundaries", () => {
+    expect(overdueDays("2026-03-28", "2026-03-30")).toBe(2);
+    expect(overdueDays("2026-10-24", "2026-10-26")).toBe(2);
+  });
 });
 
 describe("taxMinor", () => {
@@ -225,8 +263,9 @@ describe("taxMinor", () => {
     expect(taxMinor(1, "INDIVIDUAL")).toBe(0);
   });
 
-  it("treats unknown entity type as legal", () => {
-    expect(taxMinor(100_000, "SOMETHING")).toBe(6_000);
+  it("treats unknown entity type as individual (default 4%)", () => {
+    expect(taxMinor(100_000, "SOMETHING")).toBe(4_000);
+    expect(taxRatePercent("SOMETHING")).toBe(4);
   });
 
   it("returns zero for zero income", () => {

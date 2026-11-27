@@ -1,6 +1,6 @@
 "use client";
 
-import { useTransition } from "react";
+import { useRef, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { Minus, Plus } from "lucide-react";
 import { toast } from "sonner";
@@ -19,11 +19,15 @@ export function ProjectUnits({
   done: number;
 }) {
   const router = useRouter();
+  const [editing, setEditing] = useState(false);
+  const [draft, setDraft] = useState(String(done));
   const [pending, startTransition] = useTransition();
+  const skipBlurRef = useRef(false);
 
   if (total == null || total <= 0) return null;
 
-  const percent = Math.min(100, Math.round((done / total) * 100));
+  const totalCount = total;
+  const percent = Math.min(100, Math.round((done / totalCount) * 100));
 
   function set(next: number) {
     const formData = new FormData();
@@ -37,15 +41,73 @@ export function ProjectUnits({
     });
   }
 
+  function startEdit() {
+    if (pending) return;
+    setDraft(String(done));
+    setEditing(true);
+  }
+
+  function commit() {
+    const trimmed = draft.trim();
+    setEditing(false);
+    if (!/^\d+$/.test(trimmed)) return;
+    const next = Math.max(0, Math.min(Number(trimmed), totalCount));
+    if (next !== done) set(next);
+  }
+
   return (
     <div className="rounded-md border border-border px-3 py-2.5">
       <div className="flex items-center justify-between gap-3">
-        <p className="text-sm">
+        <div className="flex items-center gap-1.5 text-sm">
           <span className="capitalize">{label ?? "Объём"}</span>
-          <span className="ml-2 text-muted">
-            {done} из {total}
-          </span>
-        </p>
+          {editing ? (
+            <span className="inline-flex items-center gap-1 text-muted">
+              <input
+                type="number"
+                min={0}
+                max={totalCount}
+                value={draft}
+                onChange={(event) => setDraft(event.target.value)}
+                onFocus={(event) => event.currentTarget.select()}
+                onKeyDown={(event) => {
+                  if (event.key === "Enter") {
+                    event.preventDefault();
+                    skipBlurRef.current = true;
+                    commit();
+                  } else if (event.key === "Escape") {
+                    event.preventDefault();
+                    skipBlurRef.current = true;
+                    setEditing(false);
+                  }
+                }}
+                onBlur={() => {
+                  if (skipBlurRef.current) {
+                    skipBlurRef.current = false;
+                    return;
+                  }
+                  commit();
+                }}
+                autoFocus
+                aria-label="Выполнено единиц"
+                className="h-6 w-14 rounded border border-accent bg-surface px-1.5 text-right text-sm tabular text-text focus:outline-none"
+              />
+              <span>из {totalCount}</span>
+            </span>
+          ) : (
+            <span className="ml-0.5 text-muted">
+              <button
+                type="button"
+                onClick={startEdit}
+                disabled={pending}
+                title="Нажмите, чтобы ввести число"
+                className="rounded px-1 tabular text-text hover:bg-surface-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
+              >
+                {done}
+              </button>
+              из {totalCount}
+            </span>
+          )}
+        </div>
         <div className="flex items-center gap-1">
           <Button
             variant="ghost"
@@ -61,7 +123,7 @@ export function ProjectUnits({
             variant="ghost"
             size="sm"
             onClick={() => set(done + 1)}
-            disabled={pending || done >= total}
+            disabled={pending || done >= totalCount}
             aria-label="Отметить ещё одну единицу"
             title="+1"
           >

@@ -83,20 +83,27 @@ export default function SettingsPage() {
             {backups.length === 0 ? (
               <p className="text-sm text-muted">Копий пока нет.</p>
             ) : (
-              <div className="space-y-1 text-sm">
-                {backups.slice(0, 10).map((backup) => (
-                  <div key={backup.name} className="flex items-center justify-between gap-3">
-                    <span className="min-w-0">
-                      <span className="block truncate text-muted">{backup.name}</span>
-                      <span className="text-xs text-muted">
-                        {formatStamp(backup.mtime)} · {(backup.size / 1024).toFixed(0)} КБ
-                        {backup.safety ? " · копия перед восстановлением" : ""}
+              <>
+                <div className="space-y-1 text-sm">
+                  {backups.slice(0, 10).map((backup) => (
+                    <div key={backup.name} className="flex items-center justify-between gap-3">
+                      <span className="min-w-0">
+                        <span className="block truncate text-muted">{backup.name}</span>
+                        <span className="text-xs text-muted">
+                          {formatStamp(backup.mtime)} · {(backup.size / 1024).toFixed(0)} КБ
+                          {backup.safety ? " · копия перед восстановлением" : ""}
+                        </span>
                       </span>
-                    </span>
-                    <RestoreBackupButton name={backup.name} />
-                  </div>
-                ))}
-              </div>
+                      <RestoreBackupButton name={backup.name} />
+                    </div>
+                  ))}
+                </div>
+                {backups.length > 10 ? (
+                  <p className="mt-2 text-xs text-muted">
+                    Показаны последние 10 из {backups.length} копий (хранится до 30)
+                  </p>
+                ) : null}
+              </>
             )}
             <p className="mt-3 text-xs text-muted">
               «Восстановить» заменяет базу выбранной копией при следующем запуске. Перед заменой

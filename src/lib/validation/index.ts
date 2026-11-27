@@ -1,3 +1,4 @@
+import { format, isValid, parseISO } from "date-fns";
 import { z } from "zod";
 import {
   BILLING_TYPES,
@@ -31,43 +32,79 @@ const optionalString = z
 const optionalText = (max: number, message: string) =>
   optionalString.refine((value) => value == null || value.length <= max, message);
 
+const ISO_DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
+
+/** Проверяет, что строка — реальная календарная дата в формате YYYY-MM-DD. */
+export function isValidIsoDate(value: string): boolean {
+  if (!ISO_DATE_RE.test(value)) return false;
+  const parsed = parseISO(value);
+  return isValid(parsed) && format(parsed, "yyyy-MM-dd") === value;
+}
+
 const optionalDate = z
   .string()
   .optional()
-  .refine((value) => !value || /^\d{4}-\d{2}-\d{2}$/.test(value), "Неверная дата")
+  .refine((value) => !value || isValidIsoDate(value), "Неверная дата")
   .transform((value) => (value ? value : undefined));
+
+const requiredDate = z
+  .string()
+  .min(1, "Укажите дату")
+  .refine(isValidIsoDate, "Неверная дата");
 
 const optionalNonNegativeInt = z.preprocess(
   (value) => (value === "" || value == null ? undefined : value),
   z.coerce.number().int().nonnegative().optional(),
 );
 
-export const projectSchema = z.object({
-  title: z
-    .string()
-    .trim()
-    .min(1, "Укажите название")
-    .max(MAX_TITLE_LENGTH, `Название не длиннее ${MAX_TITLE_LENGTH} символов`),
-  clientName: optionalText(MAX_NAME_LENGTH, `Заказчик не длиннее ${MAX_NAME_LENGTH} символов`),
-  type: z.enum(PROJECT_TYPES),
-  status: z.enum(PROJECT_STATUSES),
-  currency: z.enum(CURRENCIES),
-  entityType: z.enum(ENTITY_TYPES),
-  billingType: z.enum(BILLING_TYPES),
-  fixedAmount: optionalString,
-  hourlyRate: optionalString,
-  deadlineMode: z.enum(DATE_MODES),
-  deadline: optionalDate,
-  paymentMode: z.enum(DATE_MODES),
-  paymentDueDate: optionalDate,
-  durationMinutes: optionalNonNegativeInt,
-  unitsLabel: optionalText(
-    MAX_UNITS_LABEL_LENGTH,
-    `Подпись не длиннее ${MAX_UNITS_LABEL_LENGTH} символов`,
-  ),
-  unitsTotal: optionalNonNegativeInt,
-  notes: optionalText(MAX_NOTE_LENGTH, `Заметки не длиннее ${MAX_NOTE_LENGTH} символов`),
-});
+const optionalPositiveInt = z.preprocess(
+  (value) => (value === "" || value == null ? undefined : value),
+  z.coerce.number().int("Укажите целое число").min(1, "Минимум 1").optional(),
+);
+
+export const projectSchema = z
+  .object({
+    title: z
+      .string()
+      .trim()
+      .min(1, "Укажите название")
+      .max(MAX_TITLE_LENGTH, `Название не длиннее ${MAX_TITLE_LENGTH} символов`),
+    clientName: optionalText(MAX_NAME_LENGTH, `Заказчик не длиннее ${MAX_NAME_LENGTH} символов`),
+    type: z.enum(PROJECT_TYPES),
+    status: z.enum(PROJECT_STATUSES),
+    currency: z.enum(CURRENCIES),
+    entityType: z.enum(ENTITY_TYPES),
+    billingType: z.enum(BILLING_TYPES),
+    fixedAmount: optionalString,
+    hourlyRate: optionalString,
+    deadlineMode: z.enum(DATE_MODES),
+    deadline: optionalDate,
+    paymentMode: z.enum(DATE_MODES),
+    paymentDueDate: optionalDate,
+    durationMinutes: optionalNonNegativeInt,
+    unitsLabel: optionalText(
+      MAX_UNITS_LABEL_LENGTH,
+      `Подпись не длиннее ${MAX_UNITS_LABEL_LENGTH} символов`,
+    ),
+    unitsTotal: optionalPositiveInt,
+    notes: optionalText(MAX_NOTE_LENGTH, `Заметки не длиннее ${MAX_NOTE_LENGTH} символов`),
+  })
+  .superRefine((data, ctx) => {
+    if (data.deadlineMode === "DATE" && !data.deadline) {
+      ctx.addIssue({
+        code: "custom",
+        path: ["deadline"],
+        message: "Укажите дату дедлайна",
+      });
+    }
+    if (data.paymentMode === "DATE" && !data.paymentDueDate) {
+      ctx.addIssue({
+        code: "custom",
+        path: ["paymentDueDate"],
+        message: "Укажите дату оплаты",
+      });
+    }
+  });
 
 export const projectUnitsSchema = z.object({
   projectId: z.string().min(1, "Проект не найден"),
@@ -83,7 +120,7 @@ export const extraSchema = z.object({
     .min(1, "Укажите название")
     .max(MAX_TITLE_LENGTH, `Название не длиннее ${MAX_TITLE_LENGTH} символов`),
   amount: z.string().trim().min(1, "Укажите сумму"),
-  date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Укажите дату"),
+  date: requiredDate,
   note: optionalText(MAX_NOTE_LENGTH, `Заметка не длиннее ${MAX_NOTE_LENGTH} символов`),
 });
 
@@ -93,7 +130,7 @@ export const paymentSchema = z.object({
   amount: z.string().trim().min(1, "Укажите сумму"),
   currency: z.enum(CURRENCIES),
   fxRate: optionalString,
-  paidAt: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Укажите дату"),
+  paidAt: requiredDate,
   method: z.enum(PAYMENT_METHODS),
   note: optionalText(MAX_NOTE_LENGTH, `Заметка не длиннее ${MAX_NOTE_LENGTH} символов`),
 });
@@ -101,7 +138,7 @@ export const paymentSchema = z.object({
 export const timeEntrySchema = z.object({
   id: optionalString,
   projectId: z.string().min(1, "Выберите проект"),
-  date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Укажите дату"),
+  date: requiredDate,
   hours: z.coerce
     .number()
     .positive("Количество должно быть больше нуля")
@@ -114,6 +151,20 @@ export const revisionSchema = z.object({
   roundNumber: z.coerce.number().int().positive("Укажите номер круга"),
   isPaid: z.enum(["0", "1"]),
   note: optionalText(MAX_NOTE_LENGTH, `Заметка не длиннее ${MAX_NOTE_LENGTH} символов`),
+});
+
+export const updateRevisionSchema = revisionSchema.extend({
+  id: z.string().min(1, "Круг не найден"),
+});
+
+export const closeProjectSchema = z.object({
+  id: z.string().min(1, "Проект не найден"),
+  recordPayment: z.boolean().optional().default(false),
+});
+
+export const updateProjectNotesSchema = z.object({
+  id: z.string().min(1, "Проект не найден"),
+  notes: optionalText(MAX_NOTE_LENGTH, `Заметки не длиннее ${MAX_NOTE_LENGTH} символов`),
 });
 
 export function formToObject(formData: FormData): Record<string, string> {

@@ -1,15 +1,20 @@
 import fs from "node:fs";
 import path from "node:path";
 import { getBackupsDir, getDbPath } from "./paths";
-import { SAFETY_PREFIX } from "./restore";
+import { isBackupName, SAFETY_PREFIX } from "./restore";
 
 const MAX_BACKUPS = 30;
 /** Копии «до восстановления» нужны редко и только на случай отката. */
 const MAX_SAFETY_BACKUPS = 5;
 
 function stamp(): string {
-  return new Date().toISOString().replace(/[:.]/g, "-").slice(0, 19);
+  const iso = new Date().toISOString();
+  const date = iso.slice(0, 10);
+  const time = iso.slice(11, 23).replace(/[:.]/g, "-");
+  return `${date}_${time}`;
 }
+
+export { isBackupName };
 
 /**
  * Делает консистентную копию SQLite через встроенный backup API.
@@ -44,28 +49,32 @@ export function listBackups(): BackupFile[] {
   const dir = getBackupsDir();
   if (!fs.existsSync(dir)) return [];
 
-  return fs
-    .readdirSync(dir)
-    .filter((name) => name.startsWith("crm-") && name.endsWith(".db"))
-    .map((name) => {
-      const fullPath = path.join(dir, name);
+  const files: BackupFile[] = [];
+  for (const name of fs.readdirSync(dir)) {
+    if (!name.startsWith("crm-") || !isBackupName(name)) continue;
+    const fullPath = path.join(dir, name);
+    try {
       const stat = fs.statSync(fullPath);
-      return {
+      files.push({
         name,
         path: fullPath,
         size: stat.size,
         mtime: stat.mtimeMs,
         safety: name.startsWith(SAFETY_PREFIX),
-      };
-    })
-    .sort((a, b) => b.mtime - a.mtime);
+      });
+    } catch {
+      // Файл недоступен или удалён между чтением каталога и statSync.
+    }
+  }
+
+  return files.sort((a, b) => b.mtime - a.mtime);
 }
 
 /** Оставляет последние `MAX_BACKUPS` обычных копий и `MAX_SAFETY_BACKUPS` страховочных. */
 function pruneBackups(dir: string): void {
   const files = fs
     .readdirSync(dir)
-    .filter((name) => name.startsWith("crm-") && name.endsWith(".db"));
+    .filter((name) => name.startsWith("crm-") && isBackupName(name));
 
   const regular = files.filter((name) => !name.startsWith(SAFETY_PREFIX)).sort();
   const safety = files.filter((name) => name.startsWith(SAFETY_PREFIX)).sort();

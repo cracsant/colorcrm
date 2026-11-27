@@ -1,11 +1,15 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { ArrowLeft } from "lucide-react";
+import { ArrowLeft, Trash2 } from "lucide-react";
+import { Badge } from "@/components/ui/badge";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { CloseProjectDialog } from "@/components/close-project-dialog";
 import { Money } from "@/components/money";
 import { DueDate } from "@/components/due-date";
+import { StatusAge } from "@/components/status-age";
 import { ProjectStatusSelect } from "@/components/project-status-select";
 import { ProjectUnits } from "@/components/project-units";
+import { ProjectNotesCard } from "@/components/project-notes-card";
 import { PaymentStateBadge } from "@/components/payment-state-badge";
 import { ProjectDialog } from "@/components/forms/project-dialog";
 import { ExtraDialog } from "@/components/forms/extra-dialog";
@@ -63,6 +67,12 @@ export default async function ProjectDetailPage({ params }: { params: Promise<{ 
   const currency = isCurrency(project.currency) ? project.currency : "RUB";
   const taxRate = taxRatePercent(project.entityType);
   const archived = project.archivedAt != null;
+  const isCompleted = archived && project.archiveReason === "COMPLETED";
+  const backHref = !archived
+    ? "/projects"
+    : isCompleted
+      ? "/projects?tab=completed"
+      : "/projects?tab=archive";
 
   /**
    * Что исчезнет вместе с проектом. Считаем здесь, а не в ConfirmButton:
@@ -95,7 +105,7 @@ export default async function ProjectDetailPage({ params }: { params: Promise<{ 
   return (
     <div className="space-y-4">
       <Link
-        href={archived ? "/projects?archived=1" : "/projects"}
+        href={backHref}
         className="inline-flex items-center gap-1 text-sm text-muted hover:text-text"
       >
         <ArrowLeft className="h-4 w-4" /> Проекты
@@ -106,9 +116,11 @@ export default async function ProjectDetailPage({ params }: { params: Promise<{ 
           <h1 className="flex items-center gap-2 text-xl font-semibold tracking-tight">
             {project.title}
             {archived ? (
-              <span className="rounded-full border border-border px-2 py-0.5 text-xs font-normal text-muted">
-                В архиве
-              </span>
+              isCompleted ? (
+                <Badge variant="success">Завершён</Badge>
+              ) : (
+                <Badge variant="default">В архиве</Badge>
+              )
             ) : null}
           </h1>
           <p className="mt-1 text-sm text-muted">
@@ -124,25 +136,36 @@ export default async function ProjectDetailPage({ params }: { params: Promise<{ 
 
         <div className="flex flex-wrap items-center gap-2">
           <ProjectStatusSelect projectId={project.id} status={project.status} />
+          <StatusAge since={project.statusChangedAt} />
           <ProjectDialog project={project} />
           {archived ? (
             <ConfirmButton
               action={unarchiveProject}
               fields={{ id: project.id }}
-              label="Вернуть"
-              confirmTitle="Вернуть проект из архива?"
+              label="Вернуть в работу"
+              confirmTitle="Вернуть проект в работу?"
               confirmText="Проект снова появится в списке активных."
-              successText="Проект возвращён"
+              successText="Проект возвращён в работу"
             />
           ) : (
-            <ConfirmButton
-              action={archiveProject}
-              fields={{ id: project.id }}
-              label="В архив"
-              confirmTitle="Убрать проект в архив?"
-              confirmText="Проект уйдёт из работы, но останется в дебиторке, пока есть долг."
-              successText="Проект в архиве"
-            />
+            <>
+              <CloseProjectDialog
+                projectId={project.id}
+                projectTitle={project.title}
+                currency={currency}
+                debtMinor={debtMinor}
+                variant={project.status === "DELIVERY" ? "default" : "secondary"}
+              />
+              <ConfirmButton
+                action={archiveProject}
+                fields={{ id: project.id }}
+                label="В архив"
+                variant="outline"
+                confirmTitle="Убрать проект в архив?"
+                confirmText="Проект уйдёт в архив и не попадёт в дебиторку."
+                successText="Проект в архиве"
+              />
+            </>
           )}
           <ConfirmButton
             action={deleteProject}
@@ -152,7 +175,7 @@ export default async function ProjectDetailPage({ params }: { params: Promise<{ 
             confirmText="Вместе с проектом исчезнет всё перечисленное. Отменить это будет нельзя."
             details={deleteDetails}
             destructive
-            redirectTo="/projects"
+            redirectTo={backHref}
           />
         </div>
       </div>
@@ -218,7 +241,11 @@ export default async function ProjectDetailPage({ params }: { params: Promise<{ 
                     <ConfirmButton
                       action={deleteExtra}
                       fields={{ id: extra.id, projectId: project.id }}
-                      label="×"
+                      label="Удалить"
+                      title="Удалить доплату"
+                      ariaLabel={`Удалить доплату «${extra.title}»`}
+                      icon={<Trash2 className="h-3.5 w-3.5" />}
+                      iconOnly
                       confirmTitle={`Удалить доплату «${extra.title}»?`}
                       details={[
                         { label: `Сумма: ${formatMoney(extra.amountMinor, currency)}` },
@@ -280,7 +307,18 @@ export default async function ProjectDetailPage({ params }: { params: Promise<{ 
                     {payment.note ? ` · ${payment.note}` : ""}
                   </span>
                   <span className="flex items-center gap-2">
-                    <Money minor={payment.amountMinor} currency={payment.currency} />
+                    <span className="flex flex-col items-end">
+                      <Money minor={payment.amountMinor} currency={payment.currency} />
+                      {payment.currency !== project.currency && payment.fxRateToProject != null ? (
+                        <span className="text-xs tabular text-muted">
+                          курс {payment.fxRateToProject} →{" "}
+                          {formatMoney(
+                            Math.round(payment.amountMinor * payment.fxRateToProject),
+                            currency,
+                          )}
+                        </span>
+                      ) : null}
+                    </span>
                     <PaymentDialog
                       projects={projectOptions}
                       projectId={project.id}
@@ -289,7 +327,11 @@ export default async function ProjectDetailPage({ params }: { params: Promise<{ 
                     <ConfirmButton
                       action={deletePayment}
                       fields={{ id: payment.id, projectId: project.id }}
-                      label="×"
+                      label="Удалить"
+                      title="Удалить платёж"
+                      ariaLabel="Удалить платёж"
+                      icon={<Trash2 className="h-3.5 w-3.5" />}
+                      iconOnly
                       confirmTitle="Удалить платёж?"
                       details={[
                         {
@@ -335,7 +377,11 @@ export default async function ProjectDetailPage({ params }: { params: Promise<{ 
                       <ConfirmButton
                         action={deleteTimeEntry}
                         fields={{ id: entry.id, projectId: project.id }}
-                        label="×"
+                        label="Удалить"
+                        title="Удалить запись часов"
+                        ariaLabel="Удалить запись часов"
+                        icon={<Trash2 className="h-3.5 w-3.5" />}
+                        iconOnly
                         confirmTitle="Удалить запись часов?"
                         details={[
                           { label: `Дата: ${entry.date}` },
@@ -371,20 +417,27 @@ export default async function ProjectDetailPage({ params }: { params: Promise<{ 
                       Круг {revision.roundNumber} · {revision.isPaid ? "платно" : "бесплатно"}
                       {revision.note ? ` · ${revision.note}` : ""}
                     </span>
-                    <ConfirmButton
-                      action={deleteRevision}
-                      fields={{ id: revision.id, projectId: project.id }}
-                      label="×"
-                      confirmTitle={`Удалить круг ${revision.roundNumber}?`}
-                      details={[
-                        {
-                          label: revision.isPaid ? "Платный круг" : "Бесплатный круг",
-                          muted: true,
-                        },
-                      ]}
-                      destructive
-                      variant="ghost"
-                    />
+                    <span className="flex shrink-0 items-center gap-1">
+                      <RevisionDialog projectId={project.id} revision={revision} />
+                      <ConfirmButton
+                        action={deleteRevision}
+                        fields={{ id: revision.id, projectId: project.id }}
+                        label="Удалить"
+                        title="Удалить круг"
+                        ariaLabel={`Удалить круг ${revision.roundNumber}`}
+                        icon={<Trash2 className="h-3.5 w-3.5" />}
+                        iconOnly
+                        confirmTitle={`Удалить круг ${revision.roundNumber}?`}
+                        details={[
+                          {
+                            label: revision.isPaid ? "Платный круг" : "Бесплатный круг",
+                            muted: true,
+                          },
+                        ]}
+                        destructive
+                        variant="ghost"
+                      />
+                    </span>
                   </div>
                 ))}
               </div>
@@ -392,18 +445,7 @@ export default async function ProjectDetailPage({ params }: { params: Promise<{ 
           </CardContent>
         </Card>
 
-        <Card>
-          <CardHeader>
-            <CardTitle>Заметки</CardTitle>
-          </CardHeader>
-          <CardContent>
-            {project.notes ? (
-              <p className="whitespace-pre-wrap text-sm text-muted">{project.notes}</p>
-            ) : (
-              <p className="text-sm text-muted">Заметок нет.</p>
-            )}
-          </CardContent>
-        </Card>
+        <ProjectNotesCard projectId={project.id} initialNotes={project.notes} />
       </div>
     </div>
   );

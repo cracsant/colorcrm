@@ -12,6 +12,77 @@ import { createExtra, updateExtra } from "@/lib/actions/extras";
 import { todayISO } from "@/lib/dates";
 import type { ProjectExtra } from "@/lib/db/schema";
 
+function amountValue(minor: number): string {
+  return minor % 100 === 0 ? String(minor / 100) : (minor / 100).toFixed(2);
+}
+
+function ExtraForm({
+  projectId,
+  extra,
+  onClose,
+}: {
+  projectId: string;
+  extra?: ProjectExtra;
+  onClose: () => void;
+}) {
+  const isEdit = extra != null;
+  const action = isEdit ? updateExtra : createExtra;
+
+  const { onSubmit, error, fieldErrors, pending } = useActionForm(action, {
+    onSuccess: () => {
+      onClose();
+      toast.success(isEdit ? "Доплата обновлена" : "Доплата добавлена");
+    },
+  });
+
+  return (
+    <form onSubmit={onSubmit} className="space-y-4">
+      <input type="hidden" name="projectId" value={projectId} />
+      {extra ? <input type="hidden" name="id" value={extra.id} /> : null}
+
+      <Field label="За что" error={fieldErrors.title}>
+        <Input
+          name="title"
+          defaultValue={extra?.title ?? ""}
+          placeholder="Доп. минуты"
+          autoFocus
+          required
+        />
+      </Field>
+
+      <div className="grid grid-cols-2 gap-4">
+        <Field label="Сумма" error={fieldErrors.amount}>
+          <Input
+            name="amount"
+            inputMode="decimal"
+            placeholder="0,00"
+            defaultValue={extra ? amountValue(extra.amountMinor) : ""}
+            required
+          />
+        </Field>
+        <Field label="Дата" error={fieldErrors.date}>
+          <Input name="date" type="date" defaultValue={extra?.date ?? todayISO()} required />
+        </Field>
+      </div>
+
+      <Field label="Заметка" error={fieldErrors.note}>
+        <Textarea name="note" defaultValue={extra?.note ?? ""} />
+      </Field>
+
+      {error ? <p className="text-sm text-danger">{error}</p> : null}
+
+      <div className="flex justify-end gap-2 pt-2">
+        <Button type="button" variant="ghost" onClick={onClose}>
+          Отмена
+        </Button>
+        <Button type="submit" disabled={pending}>
+          {pending ? "Сохраняю…" : isEdit ? "Сохранить" : "Добавить"}
+        </Button>
+      </div>
+    </form>
+  );
+}
+
 export function ExtraDialog({
   projectId,
   extra,
@@ -23,14 +94,6 @@ export function ExtraDialog({
 }) {
   const [open, setOpen] = useState(defaultOpen);
   const isEdit = extra != null;
-  const action = isEdit ? updateExtra : createExtra;
-
-  const { onSubmit, error, fieldErrors, pending } = useActionForm(action, {
-    onSuccess: () => {
-      setOpen(false);
-      toast.success(isEdit ? "Доплата обновлена" : "Доплата добавлена");
-    },
-  });
 
   return (
     <>
@@ -56,50 +119,9 @@ export function ExtraDialog({
         title={isEdit ? "Редактировать доплату" : "Новая доплата"}
         description="Доп. задачи, минуты, пересъёмка"
       >
-        <form onSubmit={onSubmit} className="space-y-4">
-          <input type="hidden" name="projectId" value={projectId} />
-          {extra ? <input type="hidden" name="id" value={extra.id} /> : null}
-
-          <Field label="За что" error={fieldErrors.title}>
-            <Input
-              name="title"
-              defaultValue={extra?.title ?? ""}
-              placeholder="Доп. минуты"
-              autoFocus
-              required
-            />
-          </Field>
-
-          <div className="grid grid-cols-2 gap-4">
-            <Field label="Сумма" error={fieldErrors.amount}>
-              <Input
-                name="amount"
-                inputMode="decimal"
-                placeholder="0,00"
-                defaultValue={extra ? (extra.amountMinor / 100).toFixed(2) : ""}
-                required
-              />
-            </Field>
-            <Field label="Дата" error={fieldErrors.date}>
-              <Input name="date" type="date" defaultValue={extra?.date ?? todayISO()} required />
-            </Field>
-          </div>
-
-          <Field label="Заметка" error={fieldErrors.note}>
-            <Textarea name="note" defaultValue={extra?.note ?? ""} />
-          </Field>
-
-          {error ? <p className="text-sm text-danger">{error}</p> : null}
-
-          <div className="flex justify-end gap-2 pt-2">
-            <Button type="button" variant="ghost" onClick={() => setOpen(false)}>
-              Отмена
-            </Button>
-            <Button type="submit" disabled={pending}>
-              {pending ? "Сохраняю…" : isEdit ? "Сохранить" : "Добавить"}
-            </Button>
-          </div>
-        </form>
+        {open ? (
+          <ExtraForm projectId={projectId} extra={extra} onClose={() => setOpen(false)} />
+        ) : null}
       </Dialog>
     </>
   );

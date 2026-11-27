@@ -36,6 +36,8 @@ export function ConfirmButton({
   size = "sm",
   successText = "Удалено",
   icon,
+  iconOnly = false,
+  ariaLabel,
   title,
   redirectTo,
 }: {
@@ -56,27 +58,44 @@ export function ConfirmButton({
   successText?: string;
   /** Иконка вместо текста: в таблицах текстовая кнопка в каждой строке шумит. */
   icon?: React.ReactNode;
+  /** Компактная квадратная кнопка только с иконкой. */
+  iconOnly?: boolean;
+  ariaLabel?: string;
   title?: string;
   /** Куда перейти после успеха — например, со страницы удалённого проекта. */
   redirectTo?: string;
 }) {
   const router = useRouter();
   const [open, setOpen] = useState(false);
+  const [error, setError] = useState<string | null>(null);
   const [pending, startTransition] = useTransition();
+
+  function handleOpenChange(nextOpen: boolean) {
+    setOpen(nextOpen);
+    if (!nextOpen) setError(null);
+  }
 
   function run() {
     const formData = new FormData();
     for (const [key, value] of Object.entries(fields)) formData.set(key, value);
+    setError(null);
 
     startTransition(async () => {
-      const result = await action(formData);
-      if (result.ok) {
-        setOpen(false);
-        toast.success(successText);
-        if (redirectTo) router.push(redirectTo);
-        router.refresh();
-      } else {
-        toast.error(result.error);
+      try {
+        const result = await action(formData);
+        if (result.ok) {
+          handleOpenChange(false);
+          toast.success(successText);
+          if (redirectTo) router.push(redirectTo);
+          router.refresh();
+        } else {
+          setError(result.error);
+          toast.error(result.error);
+        }
+      } catch {
+        const message = "Произошла ошибка. Попробуйте ещё раз.";
+        setError(message);
+        toast.error(message);
       }
     });
   }
@@ -86,15 +105,16 @@ export function ConfirmButton({
       <Button
         variant={variant ?? (destructive ? "danger" : "ghost")}
         size={size}
-        onClick={() => setOpen(true)}
+        className={iconOnly ? "h-8 w-8 px-0" : undefined}
+        onClick={() => handleOpenChange(true)}
         disabled={pending}
-        aria-label={title ?? label}
-        title={title ?? (icon ? label : undefined)}
+        aria-label={ariaLabel ?? title ?? label}
+        title={title ?? (icon || iconOnly ? label : undefined)}
       >
         {icon ?? label}
       </Button>
 
-      <Dialog open={open} onOpenChange={setOpen} title={confirmTitle ?? label}>
+      <Dialog open={open} onOpenChange={handleOpenChange} title={confirmTitle ?? label}>
         <div className="space-y-4 text-sm">
           {confirmText ? <p className="text-muted">{confirmText}</p> : null}
 
@@ -108,9 +128,16 @@ export function ConfirmButton({
             </ul>
           ) : null}
 
+          {error ? <p className="text-sm text-danger">{error}</p> : null}
+
           <div className="flex justify-end gap-2">
             {/* Фокус по умолчанию на безопасном действии: Enter не удалит. */}
-            <Button variant="secondary" onClick={() => setOpen(false)} autoFocus disabled={pending}>
+            <Button
+              variant="secondary"
+              onClick={() => handleOpenChange(false)}
+              autoFocus
+              disabled={pending}
+            >
               Отмена
             </Button>
             <Button variant={destructive ? "danger" : "default"} onClick={run} disabled={pending}>

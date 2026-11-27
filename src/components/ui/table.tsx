@@ -11,9 +11,22 @@ import { cn } from "@/lib/utils";
  *
  * Фон у `thead` обязателен: иначе строки просвечивают сквозь закреплённую шапку.
  */
-export function Table({ className, children }: { className?: string; children: React.ReactNode }) {
+export function Table({
+  constrainHeight = true,
+  className,
+  children,
+}: {
+  constrainHeight?: boolean;
+  className?: string;
+  children: React.ReactNode;
+}) {
   return (
-    <div className="max-h-[calc(100vh-16rem)] overflow-auto rounded-lg border border-border">
+    <div
+      className={cn(
+        "rounded-lg border border-border",
+        constrainHeight ? "max-h-[calc(100vh-16rem)] overflow-auto" : "overflow-x-auto",
+      )}
+    >
       <table className={cn("w-full border-collapse text-sm", className)}>{children}</table>
     </div>
   );

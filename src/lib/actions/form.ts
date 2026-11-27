@@ -2,16 +2,22 @@
 
 import * as React from "react";
 import { useRouter } from "next/navigation";
+import { toast } from "sonner";
 import type { ActionResult } from "@/lib/actions/types";
 
 export function useActionForm(
   action: (formData: FormData) => Promise<ActionResult<unknown>>,
-  options?: { onSuccess?: () => void },
+  options?: { onSuccess?: (data?: unknown) => void },
 ) {
   const router = useRouter();
   const [error, setError] = React.useState<string | null>(null);
   const [fieldErrors, setFieldErrors] = React.useState<Record<string, string>>({});
   const [pending, startTransition] = React.useTransition();
+
+  const reset = React.useCallback(() => {
+    setError(null);
+    setFieldErrors({});
+  }, []);
 
   function onSubmit(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -20,16 +26,22 @@ export function useActionForm(
     setFieldErrors({});
 
     startTransition(async () => {
-      const result = await action(formData);
-      if (result.ok) {
-        options?.onSuccess?.();
-        router.refresh();
-      } else {
-        setError(result.error);
-        setFieldErrors(result.fieldErrors ?? {});
+      try {
+        const result = await action(formData);
+        if (result.ok) {
+          options?.onSuccess?.(result.data);
+          router.refresh();
+        } else {
+          setError(result.error);
+          setFieldErrors(result.fieldErrors ?? {});
+        }
+      } catch {
+        const message = "Произошла ошибка. Попробуйте ещё раз.";
+        setError(message);
+        toast.error(message);
       }
     });
   }
 
-  return { onSubmit, error, fieldErrors, pending };
+  return { onSubmit, error, fieldErrors, pending, reset };
 }

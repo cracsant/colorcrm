@@ -1,33 +1,93 @@
+"use client";
+
+import { Suspense } from "react";
 import Link from "next/link";
-import { Plus } from "lucide-react";
-import { buttonVariants } from "@/components/ui/button";
+import { usePathname } from "next/navigation";
+import { Menu, Plus } from "lucide-react";
+import { Button, buttonVariants } from "@/components/ui/button";
 import { GlobalSearch } from "@/components/global-search";
 import { KeyboardShortcuts } from "@/components/keyboard-shortcuts";
+import { dispatchOpenDialog, type OpenDialogKind } from "@/lib/events";
+import { cn } from "@/lib/utils";
 
-export function TopBar() {
+const QUICK_ACTIONS: Array<{
+  href: string;
+  target: string;
+  kind: OpenDialogKind;
+  label: string;
+  fullLabel: string;
+}> = [
+  {
+    href: "/projects?new=1",
+    target: "/projects",
+    kind: "project",
+    label: "Проект",
+    fullLabel: "Новый проект",
+  },
+  {
+    href: "/finance?new=1",
+    target: "/finance",
+    kind: "payment",
+    label: "Платёж",
+    fullLabel: "Новый платёж",
+  },
+  {
+    href: "/time?new=1",
+    target: "/time",
+    kind: "time",
+    label: "Часы",
+    fullLabel: "Добавить часы",
+  },
+];
+
+export function TopBar({
+  mobileMenuOpen = false,
+  onToggleMenu,
+}: {
+  mobileMenuOpen?: boolean;
+  onToggleMenu?: () => void;
+}) {
+  const pathname = usePathname();
+
   return (
-    <header className="flex h-14 shrink-0 items-center justify-between gap-4 border-b border-border bg-surface/60 px-6">
-      <GlobalSearch />
+    <header className="flex h-14 shrink-0 items-center justify-between gap-2 border-b border-border bg-surface/60 px-4 sm:gap-4 sm:px-6">
+      <div className="flex min-w-0 flex-1 items-center gap-2">
+        <Button
+          type="button"
+          variant="ghost"
+          size="icon"
+          className="shrink-0 md:hidden"
+          onClick={onToggleMenu}
+          aria-label="Открыть меню"
+          aria-expanded={mobileMenuOpen}
+        >
+          <Menu className="h-5 w-5" />
+        </Button>
 
-      <div className="flex items-center gap-2">
-        <Link
-          href="/projects?new=1"
-          className={buttonVariants({ variant: "secondary", size: "sm" })}
-        >
-          <Plus className="h-4 w-4" />
-          Проект
-        </Link>
-        <Link
-          href="/finance?new=1"
-          className={buttonVariants({ variant: "secondary", size: "sm" })}
-        >
-          <Plus className="h-4 w-4" />
-          Платёж
-        </Link>
-        <Link href="/time?new=1" className={buttonVariants({ variant: "secondary", size: "sm" })}>
-          <Plus className="h-4 w-4" />
-          Часы
-        </Link>
+        <Suspense fallback={<div className="h-9 w-full max-w-xs" />}>
+          <GlobalSearch />
+        </Suspense>
+      </div>
+
+      <div className="flex shrink-0 items-center gap-1.5 sm:gap-2">
+        {QUICK_ACTIONS.map((item) => (
+          <Link
+            key={item.kind}
+            href={item.href}
+            title={item.fullLabel}
+            aria-label={item.fullLabel}
+            onClick={(event) => {
+              if (pathname === item.target) {
+                event.preventDefault();
+                dispatchOpenDialog(item.kind);
+              }
+            }}
+            className={cn(buttonVariants({ variant: "secondary", size: "sm" }), "px-2 sm:px-3")}
+          >
+            <Plus className="h-4 w-4 shrink-0" />
+            <span className="hidden sm:inline">{item.label}</span>
+          </Link>
+        ))}
       </div>
 
       <KeyboardShortcuts />

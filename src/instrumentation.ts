@@ -22,5 +22,6 @@ export async function register() {
     runMigrations();
   } catch (error) {
     console.error("[ColorCRM] Ошибка инициализации:", error);
+    throw error;
   }
 }

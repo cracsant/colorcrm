@@ -7,15 +7,18 @@ export function Field({
   hint,
   children,
   className,
+  as = "label",
 }: {
   label: string;
   error?: string;
   hint?: string;
   children: React.ReactNode;
   className?: string;
+  as?: "label" | "div";
 }) {
+  const Tag = as;
   return (
-    <label className={cn("block space-y-1.5", className)}>
+    <Tag className={cn("block space-y-1.5", className)}>
       <span className="block text-sm font-medium text-text">{label}</span>
       {children}
       {error ? (
@@ -23,6 +26,6 @@ export function Field({
       ) : hint ? (
         <p className="text-xs text-muted">{hint}</p>
       ) : null}
-    </label>
+    </Tag>
   );
 }

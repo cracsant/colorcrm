@@ -460,3 +460,21 @@
 - `package.json` и `package-lock.json` обновлены до `3.6.0`.
 - Проверки (`tsc --noEmit`, `eslint .`, `vitest run` — 8 файлов, 147 тестов) зелёные.
 - Рабочая установка пользователя (`Downloads\ColorCRM`) не затрагивалась.
+
+---
+
+## 2026-11-27 — v3.7.0: режим скрытия сумм
+
+**Задача.** Добавить быстрый режим скрытия денежных цифр на всех экранах без скрытия имён заказчиков, дат и часов.
+
+**Что сделано**
+
+- Добавлен переключатель `HideMoneyToggle` в `TopBar` с иконкой глаза (`Eye` / `EyeOff`), сохранением состояния в `localStorage` (`colorcrm:hide-money`) и горячей клавишей `Shift+M` (по `event.code === "KeyM"`, работает в EN/RU раскладках).
+- Через `data-hide-money="true"` и компонент `Money` суммы маскируются под `••••` на всех экранах и в диалогах (`CloseProjectDialog`, `PaymentDialog`); имена заказчиков, даты и часы остаются видимыми.
+- Хоткей `Shift+M` добавлен в шпаргалку `ShortcutsHelpDialog` (`?`).
+
+**Итог v3.7.0**
+
+- `package.json` и `package-lock.json` обновлены до `3.7.0`, документация (`README.md`, `CLAUDE.md`, `TASKS.md`, `docs/UI.md`, `docs/ROADMAP.md`, `docs/JOURNAL.md`) актуализирована.
+- Проверки (`tsc --noEmit`, `eslint .`, `vitest run` — 8 файлов, 147 тестов) зелёные.
+- Временная папка `.tmp-data` удалена; рабочая установка пользователя (`Downloads\ColorCRM`) не затрагивалась.

@@ -72,7 +72,7 @@ export function Td({
 
 export function Tr({ className, children, ...props }: React.HTMLAttributes<HTMLTableRowElement>) {
   return (
-    <tr className={cn("transition-colors hover:bg-surface-2/60", className)} {...props}>
+    <tr className={cn("group transition-colors hover:bg-surface-2/60", className)} {...props}>
       {children}
     </tr>
   );

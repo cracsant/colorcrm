@@ -3,9 +3,24 @@
 import { useEffect, useState } from "react";
 import { usePathname } from "next/navigation";
 import { AppSidebar } from "@/components/app-sidebar";
+import { GlobalActionDialogs } from "@/components/global-action-dialogs";
 import { TopBar } from "@/components/top-bar";
+import type { ProjectOption } from "@/components/forms/payment-dialog";
+import type { SidebarIndicators } from "@/lib/queries/projects";
 
-export function AppShell({ children }: { children: React.ReactNode }) {
+export function AppShell({
+  children,
+  indicators,
+  clientSuggestions,
+  paymentProjects,
+  timeProjects,
+}: {
+  children: React.ReactNode;
+  indicators: SidebarIndicators;
+  clientSuggestions: string[];
+  paymentProjects: ProjectOption[];
+  timeProjects: ProjectOption[];
+}) {
   const pathname = usePathname();
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
 
@@ -37,10 +52,9 @@ export function AppShell({ children }: { children: React.ReactNode }) {
       ) : null}
 
       <AppSidebar
+        indicators={indicators}
         className={
-          mobileMenuOpen
-            ? "fixed inset-y-0 left-0 z-50 flex md:static md:z-auto"
-            : "hidden md:flex"
+          mobileMenuOpen ? "fixed inset-y-0 left-0 z-50 flex md:static md:z-auto" : "hidden md:flex"
         }
         onNavigate={() => setMobileMenuOpen(false)}
         onCloseMobile={() => setMobileMenuOpen(false)}
@@ -50,9 +64,17 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         <TopBar
           mobileMenuOpen={mobileMenuOpen}
           onToggleMenu={() => setMobileMenuOpen((prev) => !prev)}
+          canAddPayment={paymentProjects.length > 0}
+          canAddTime={timeProjects.length > 0}
         />
         <main className="flex-1 px-4 py-5 sm:px-6 sm:py-6">{children}</main>
       </div>
+
+      <GlobalActionDialogs
+        clientSuggestions={clientSuggestions}
+        paymentProjects={paymentProjects}
+        timeProjects={timeProjects}
+      />
     </div>
   );
 }

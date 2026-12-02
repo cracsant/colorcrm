@@ -4,15 +4,25 @@ import { useEffect, useState, useTransition } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
-import { Button } from "@/components/ui/button";
 import { CloseProjectDialog } from "@/components/close-project-dialog";
 import { DueDate } from "@/components/due-date";
 import { Money } from "@/components/money";
+import { QuickAddHourButton } from "@/components/quick-add-hour";
 import { PROJECT_STATUS_LABEL } from "@/components/status-badge";
 import { StatusAge } from "@/components/status-age";
 import { updateProjectStatus } from "@/lib/actions/projects";
+import { AWAITING_CLIENT_STATUSES } from "@/lib/constants";
 import type { ProjectSummary } from "@/lib/queries/projects";
 import { cn } from "@/lib/utils";
+
+const STATUS_DOT: Record<string, string> = {
+  DISCUSSION: "bg-muted",
+  AWAITING_MATERIAL: "bg-warning",
+  IN_PROGRESS: "bg-accent",
+  REVIEW: "bg-warning",
+  REVISIONS: "bg-warning",
+  DELIVERY: "bg-success",
+};
 
 export function ProjectsKanban({
   rows,
@@ -121,6 +131,7 @@ export function ProjectsKanban({
       {statuses.map((statusKey) => {
         const columnItems = items.filter((row) => row.project.status === statusKey);
         const isDragOver = enableDrag && dragOverStatus === statusKey;
+        const isClientHold = (AWAITING_CLIENT_STATUSES as readonly string[]).includes(statusKey);
 
         return (
           <div
@@ -129,24 +140,47 @@ export function ProjectsKanban({
             onDragLeave={(event) => handleDragLeave(event, statusKey)}
             onDrop={(event) => handleDrop(event, statusKey)}
             className={cn(
-              "shrink-0 rounded-lg border border-border bg-surface transition-colors",
-              singleColumn ? "w-80" : "w-64",
+              "flex flex-col rounded-lg border border-border transition-colors",
+              singleColumn ? "w-80 shrink-0" : "min-w-[215px] flex-1",
+              isClientHold ? "bg-surface/40" : "bg-surface/80",
               isDragOver && "bg-accent/5 ring-1 ring-accent",
             )}
           >
-            <div className="flex items-center justify-between border-b border-border px-3 py-2">
-              <span className="text-xs font-medium text-muted">
-                {PROJECT_STATUS_LABEL[statusKey] ?? statusKey}
-              </span>
-              <span className="text-xs tabular text-muted">{columnItems.length}</span>
+            <div className="flex items-center justify-between gap-2 border-b border-border px-3 py-2.5">
+              <div className="flex min-w-0 items-center gap-2">
+                <span
+                  className={cn(
+                    "h-2 w-2 shrink-0 rounded-full",
+                    STATUS_DOT[statusKey] ?? "bg-muted",
+                  )}
+                  aria-hidden="true"
+                />
+                <span className="truncate text-xs font-medium text-text">
+                  {PROJECT_STATUS_LABEL[statusKey] ?? statusKey}
+                </span>
+              </div>
+              <div className="flex shrink-0 items-center gap-1.5">
+                {isClientHold ? <span className="text-[10px] text-warning/80">клиент</span> : null}
+                <span className="text-xs tabular text-muted">{columnItems.length}</span>
+              </div>
             </div>
 
-            <div className="space-y-2 p-2">
+            <div className="flex-1 space-y-2 p-2">
               {columnItems.map((row) => {
                 const showUnits = row.project.unitsTotal != null && row.project.unitsTotal > 0;
+                const unitsPercent = showUnits
+                  ? Math.min(
+                      100,
+                      Math.round((row.project.unitsDone / row.project.unitsTotal!) * 100),
+                    )
+                  : 0;
                 const showMoneyRow = row.earnedMinor > 0 || row.debtMinor > 0 || showUnits;
                 const canClose =
                   row.project.archivedAt == null && row.project.status === "DELIVERY";
+                const canQuickHour =
+                  row.project.archivedAt == null &&
+                  row.project.billingType === "HOURLY" &&
+                  (row.project.status === "IN_PROGRESS" || row.project.status === "REVISIONS");
 
                 return (
                   <div
@@ -155,7 +189,7 @@ export function ProjectsKanban({
                     onDragStart={(event) => handleDragStart(event, row.project.id)}
                     onDragEnd={handleDragEnd}
                     className={cn(
-                      "rounded-md border border-border bg-bg px-3 py-2 transition-colors hover:border-accent/40",
+                      "rounded-md border border-border bg-surface-2/85 px-3 py-2.5 shadow-xs transition-colors hover:border-accent/50 hover:bg-surface-2",
                       enableDrag && "cursor-grab active:cursor-grabbing",
                       draggedId === row.project.id && "opacity-50",
                     )}
@@ -173,60 +207,65 @@ export function ProjectsKanban({
                     ) : null}
 
                     {showMoneyRow ? (
-                      <div className="mt-2 flex items-center justify-between gap-2 text-xs">
-                        <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5">
-                          {row.earnedMinor > 0 ? (
-                            <Money minor={row.earnedMinor} currency={row.project.currency} />
-                          ) : null}
-                          {row.debtMinor > 0 ? (
-                            <span
-                              className={cn(
-                                "font-medium",
-                                row.overdue ? "text-danger" : "text-warning",
-                              )}
-                            >
-                              долг <Money minor={row.debtMinor} currency={row.project.currency} />
+                      <div className="mt-2 space-y-1.5">
+                        <div className="flex items-center justify-between gap-2 text-xs">
+                          <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5">
+                            {row.earnedMinor > 0 ? (
+                              <Money minor={row.earnedMinor} currency={row.project.currency} />
+                            ) : null}
+                            {row.debtMinor > 0 ? (
+                              <span
+                                className={cn(
+                                  "font-medium",
+                                  row.overdue ? "text-danger" : "text-warning",
+                                )}
+                              >
+                                долг <Money minor={row.debtMinor} currency={row.project.currency} />
+                              </span>
+                            ) : null}
+                          </div>
+                          {showUnits ? (
+                            <span className="shrink-0 tabular text-muted">
+                              {row.project.unitsDone}/{row.project.unitsTotal}
                             </span>
                           ) : null}
                         </div>
+
                         {showUnits ? (
-                          <span className="shrink-0 tabular text-muted">
-                            {row.project.unitsDone}/{row.project.unitsTotal}
-                          </span>
+                          <div className="h-1 overflow-hidden rounded-full bg-surface">
+                            <div
+                              className="h-full rounded-full bg-accent transition-all"
+                              style={{ width: `${unitsPercent}%` }}
+                            />
+                          </div>
                         ) : null}
                       </div>
                     ) : null}
 
-                    <div className="mt-2 flex items-center justify-between gap-2">
+                    <div className="mt-2.5 flex items-center justify-between gap-2">
                       <div className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-0.5">
                         <DueDate iso={row.project.deadline} mode={row.project.deadlineMode} />
                         <StatusAge since={row.project.statusChangedAt} />
                       </div>
-                      {canClose ? (
-                        <CloseProjectDialog
-                          projectId={row.project.id}
-                          projectTitle={row.project.title}
-                          currency={row.project.currency}
-                          debtMinor={row.debtMinor}
-                          trigger={
-                            <Button
-                              type="button"
-                              variant="secondary"
-                              size="sm"
-                              className="h-6 px-2 text-[11px]"
-                            >
-                              Закрыть
-                            </Button>
-                          }
-                        />
-                      ) : null}
+                      <div className="flex shrink-0 items-center gap-1">
+                        {canQuickHour ? <QuickAddHourButton projectId={row.project.id} /> : null}
+                        {canClose ? (
+                          <CloseProjectDialog
+                            projectId={row.project.id}
+                            projectTitle={row.project.title}
+                            currency={row.project.currency}
+                            debtMinor={row.debtMinor}
+                            compact
+                          />
+                        ) : null}
+                      </div>
                     </div>
                   </div>
                 );
               })}
 
               {columnItems.length === 0 ? (
-                <p className="px-1 py-2 text-xs text-muted">Пусто</p>
+                <p className="px-1 py-3 text-center text-xs text-muted/70">Пусто</p>
               ) : null}
             </div>
           </div>

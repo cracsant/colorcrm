@@ -3,6 +3,7 @@ import {
   billingBaseMinor,
   debtMinor,
   earnedMinor,
+  effectiveHourlyRateMinor,
   hoursTotal,
   isBillable,
   isOverdue,
@@ -104,6 +105,20 @@ describe("earnedMinor", () => {
     expect(
       earnedMinor({ billingType: "FIXED", fixedAmountMinor: null, hourlyRateMinor: null }, 0, 0),
     ).toBe(0);
+  });
+});
+
+describe("effectiveHourlyRateMinor", () => {
+  it("divides earned amount by hours and rounds to minor units", () => {
+    expect(effectiveHourlyRateMinor(15_000_000, 10)).toBe(1_500_000);
+    expect(effectiveHourlyRateMinor(100_000, 3)).toBe(33_333);
+  });
+
+  it("returns null when earned or hours are non-positive or non-finite", () => {
+    expect(effectiveHourlyRateMinor(0, 10)).toBeNull();
+    expect(effectiveHourlyRateMinor(100_000, 0)).toBeNull();
+    expect(effectiveHourlyRateMinor(-50_000, 5)).toBeNull();
+    expect(effectiveHourlyRateMinor(100_000, Number.NaN)).toBeNull();
   });
 });
 

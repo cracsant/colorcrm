@@ -68,7 +68,7 @@ export function ProjectNotesCard({
         <CardTitle>Заметки</CardTitle>
         {!editing ? (
           <Button type="button" variant="ghost" size="sm" onClick={startEdit}>
-            {initialNotes ? "Изменить" : "Добавить заметку"}
+            {initialNotes ? "Изменить" : "Добавить"}
           </Button>
         ) : null}
       </CardHeader>
@@ -106,10 +106,19 @@ export function ProjectNotesCard({
               </div>
             </div>
           </div>
-        ) : initialNotes ? (
-          <p className="whitespace-pre-wrap text-sm text-muted">{initialNotes}</p>
         ) : (
-          <p className="text-sm text-muted">Заметок нет.</p>
+          <button
+            type="button"
+            onClick={startEdit}
+            title="Нажми, чтобы редактировать заметки"
+            className="block w-full rounded-md px-2 py-1.5 text-left transition-colors hover:bg-surface-2/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
+          >
+            {initialNotes ? (
+              <p className="whitespace-pre-wrap text-sm text-text/90">{initialNotes}</p>
+            ) : (
+              <p className="text-sm text-muted">Заметок нет — нажми, чтобы добавить…</p>
+            )}
+          </button>
         )}
       </CardContent>
     </Card>

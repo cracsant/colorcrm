@@ -84,11 +84,14 @@ export default function SettingsPage() {
               <p className="text-sm text-muted">Копий пока нет.</p>
             ) : (
               <>
-                <div className="space-y-1 text-sm">
+                <div className="space-y-0.5 text-sm">
                   {backups.slice(0, 10).map((backup) => (
-                    <div key={backup.name} className="flex items-center justify-between gap-3">
+                    <div
+                      key={backup.name}
+                      className="flex items-center justify-between gap-3 rounded-md px-2 py-1.5 transition-colors hover:bg-surface-2/60"
+                    >
                       <span className="min-w-0">
-                        <span className="block truncate text-muted">{backup.name}</span>
+                        <span className="block truncate text-text/90">{backup.name}</span>
                         <span className="text-xs text-muted">
                           {formatStamp(backup.mtime)} · {(backup.size / 1024).toFixed(0)} КБ
                           {backup.safety ? " · копия перед восстановлением" : ""}

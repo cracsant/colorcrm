@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import { usePathname, useRouter } from "next/navigation";
 import { Pencil } from "lucide-react";
 import { toast } from "sonner";
+import { Money } from "@/components/money";
 import { Button } from "@/components/ui/button";
 import { Dialog } from "@/components/ui/dialog";
 import { Field } from "@/components/ui/field";
@@ -11,9 +12,12 @@ import { Input, Select, Textarea } from "@/components/ui/input";
 import { useActionForm } from "@/lib/actions/form";
 import { createTimeEntry, updateTimeEntry } from "@/lib/actions/time-entries";
 import { todayISO } from "@/lib/dates";
-import { OPEN_DIALOG_EVENT, type OpenDialogKind } from "@/lib/events";
+import { isCurrency } from "@/lib/money";
+import { cn } from "@/lib/utils";
 import type { TimeEntry } from "@/lib/db/schema";
 import type { ProjectOption } from "@/components/forms/payment-dialog";
+
+const HOUR_PRESETS = [0.5, 1, 2, 4, 8] as const;
 
 function TimeEntryForm({
   projects,
@@ -30,6 +34,7 @@ function TimeEntryForm({
   const [projectId, setProjectId] = useState(
     entry?.projectId ?? initialProjectId ?? projects[0]?.id ?? "",
   );
+  const [hoursInput, setHoursInput] = useState(() => (entry ? String(entry.hours) : "1"));
 
   const action = isEdit ? updateTimeEntry : createTimeEntry;
   const { onSubmit, error, fieldErrors, pending } = useActionForm(action, {
@@ -38,6 +43,17 @@ function TimeEntryForm({
       toast.success(isEdit ? "Часы обновлены" : "Часы добавлены");
     },
   });
+
+  const selected = projects.find((project) => project.id === projectId);
+  const parsedHours = Number(hoursInput.replace(",", "."));
+  const hourlyPreviewMinor =
+    selected?.billingType === "HOURLY" &&
+    selected.hourlyRateMinor != null &&
+    selected.hourlyRateMinor > 0 &&
+    Number.isFinite(parsedHours) &&
+    parsedHours > 0
+      ? Math.round(selected.hourlyRateMinor * parsedHours)
+      : null;
 
   return (
     <form onSubmit={onSubmit} className="space-y-4">
@@ -59,20 +75,58 @@ function TimeEntryForm({
         </Select>
       </Field>
 
-      <div className="grid grid-cols-2 gap-4">
-        <Field label="Дата" error={fieldErrors.date}>
-          <Input name="date" type="date" defaultValue={entry?.date ?? todayISO()} required />
-        </Field>
-        <Field label="Часов" error={fieldErrors.hours}>
-          <Input
-            name="hours"
-            type="number"
-            step="0.5"
-            min="0.5"
-            defaultValue={entry ? String(entry.hours) : "1"}
-            required
-          />
-        </Field>
+      <div className="space-y-2">
+        <div className="grid grid-cols-2 gap-4">
+          <Field label="Дата" error={fieldErrors.date}>
+            <Input name="date" type="date" defaultValue={entry?.date ?? todayISO()} required />
+          </Field>
+          <Field label="Часов" error={fieldErrors.hours}>
+            <Input
+              name="hours"
+              type="number"
+              step="0.5"
+              min="0.5"
+              value={hoursInput}
+              onChange={(event) => setHoursInput(event.target.value)}
+              required
+            />
+          </Field>
+        </div>
+
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div className="flex items-center gap-1">
+            {HOUR_PRESETS.map((preset) => {
+              const active = Number(hoursInput) === preset;
+              return (
+                <button
+                  key={preset}
+                  type="button"
+                  onClick={() => setHoursInput(String(preset))}
+                  className={cn(
+                    "rounded border px-2 py-0.5 text-xs tabular transition-colors",
+                    active
+                      ? "border-accent/60 bg-accent/15 text-accent"
+                      : "border-border bg-surface-2 text-muted hover:text-text",
+                  )}
+                >
+                  {preset} ч
+                </button>
+              );
+            })}
+          </div>
+
+          {hourlyPreviewMinor != null && selected && isCurrency(selected.currency) ? (
+            <span className="text-xs tabular text-muted">
+              <Money minor={selected.hourlyRateMinor!} currency={selected.currency} />
+              /ч × {parsedHours} ={" "}
+              <Money
+                minor={hourlyPreviewMinor}
+                currency={selected.currency}
+                className="font-medium text-text"
+              />
+            </span>
+          ) : null}
+        </div>
       </div>
 
       <Field label="Заметка" error={fieldErrors.note}>
@@ -98,37 +152,35 @@ export function TimeEntryDialog({
   projectId: initialProjectId,
   entry,
   defaultOpen = false,
-  listenGlobalOpen = false,
+  open: controlledOpen,
+  onOpenChange: controlledOnOpenChange,
+  hideTrigger = false,
 }: {
   projects: ProjectOption[];
   projectId?: string;
   entry?: TimeEntry;
   defaultOpen?: boolean;
-  listenGlobalOpen?: boolean;
+  open?: boolean;
+  onOpenChange?: (open: boolean) => void;
+  hideTrigger?: boolean;
 }) {
   const router = useRouter();
   const pathname = usePathname();
   const isEdit = entry != null;
-  const [open, setOpen] = useState(defaultOpen);
+  const [uncontrolledOpen, setUncontrolledOpen] = useState(defaultOpen);
+  const isControlled = controlledOpen !== undefined;
+  const open = isControlled ? controlledOpen : uncontrolledOpen;
 
   useEffect(() => {
-    if (defaultOpen) setOpen(true);
-  }, [defaultOpen]);
-
-  useEffect(() => {
-    if (!listenGlobalOpen || isEdit) return;
-    function onOpenDialog(event: Event) {
-      const custom = event as CustomEvent<OpenDialogKind>;
-      if (custom.detail === "time") {
-        setOpen(true);
-      }
-    }
-    window.addEventListener(OPEN_DIALOG_EVENT, onOpenDialog);
-    return () => window.removeEventListener(OPEN_DIALOG_EVENT, onOpenDialog);
-  }, [listenGlobalOpen, isEdit]);
+    if (defaultOpen && !isControlled) setUncontrolledOpen(true);
+  }, [defaultOpen, isControlled]);
 
   function handleOpenChange(nextOpen: boolean) {
-    setOpen(nextOpen);
+    if (isControlled) {
+      controlledOnOpenChange?.(nextOpen);
+    } else {
+      setUncontrolledOpen(nextOpen);
+    }
     if (!nextOpen && typeof window !== "undefined") {
       const params = new URLSearchParams(window.location.search);
       if (params.has("new")) {
@@ -141,26 +193,29 @@ export function TimeEntryDialog({
 
   return (
     <>
-      {isEdit ? (
-        <Button
-          variant="ghost"
-          size="sm"
-          onClick={() => setOpen(true)}
-          aria-label="Изменить часы"
-          title="Изменить"
-        >
-          <Pencil className="h-3.5 w-3.5" />
-        </Button>
-      ) : (
-        <Button
-          variant="secondary"
-          size="sm"
-          onClick={() => setOpen(true)}
-          disabled={projects.length === 0}
-        >
-          + Часы
-        </Button>
-      )}
+      {!hideTrigger ? (
+        isEdit ? (
+          <Button
+            variant="ghost"
+            size="sm"
+            className="h-8 w-8 px-0"
+            onClick={() => handleOpenChange(true)}
+            aria-label="Изменить часы"
+            title="Изменить"
+          >
+            <Pencil className="h-3.5 w-3.5" />
+          </Button>
+        ) : (
+          <Button
+            variant="secondary"
+            size="sm"
+            onClick={() => handleOpenChange(true)}
+            disabled={projects.length === 0}
+          >
+            + Часы
+          </Button>
+        )
+      ) : null}
 
       <Dialog
         open={open}

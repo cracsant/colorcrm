@@ -101,6 +101,7 @@ export function ExtraDialog({
         <Button
           variant="ghost"
           size="sm"
+          className="h-8 w-8 px-0"
           onClick={() => setOpen(true)}
           aria-label="Изменить доплату"
           title="Изменить"

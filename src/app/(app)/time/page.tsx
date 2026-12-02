@@ -1,18 +1,17 @@
 import Link from "next/link";
 import { ArrowUpRight, CalendarDays, Trash2, X } from "lucide-react";
 import { PageHeader } from "@/components/page-header";
-import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { Input } from "@/components/ui/input";
 import { Table, Td, Th, Thead, Tr } from "@/components/ui/table";
-import { AutoSubmitForm } from "@/components/auto-submit-form";
 import { ConfirmButton } from "@/components/confirm-button";
 import { EmptyState } from "@/components/empty-state";
+import { Money } from "@/components/money";
+import { MonthSwitcher } from "@/components/month-switcher";
 import { TimeEntryDialog } from "@/components/forms/time-entry-dialog";
 import { deleteTimeEntry } from "@/lib/actions/time-entries";
 import { getTime } from "@/lib/queries/time";
 import { getProjectOptions } from "@/lib/queries/projects";
-import { currentMonthIso, pluralHours } from "@/lib/dates";
+import { currentMonthIso, formatDateSmart, formatMonthLabel, pluralHours } from "@/lib/dates";
 import { buildQuery } from "@/lib/url";
 import { cn } from "@/lib/utils";
 
@@ -26,7 +25,6 @@ export default async function TimePage({
   const month = /^\d{4}-\d{2}$/.test(rawMonth) ? rawMonth : currentMonthIso();
   const rawProjectId = typeof params.projectId === "string" ? params.projectId : "";
   const projectId = rawProjectId || undefined;
-  const newOpen = params.new === "1";
 
   const { rows, totalHours, byProject } = getTime(month, projectId);
   const activeProjects = getProjectOptions("time");
@@ -39,37 +37,29 @@ export default async function TimePage({
       "Проект")
     : null;
 
+  const maxProjectHours = Math.max(...byProject.map((item) => item.hours), 0);
+
   return (
-    <div>
-      <PageHeader
-        title="Часы"
-        description="Журнал отработанных часов"
-        actions={<TimeEntryDialog projects={activeProjects} defaultOpen={newOpen} listenGlobalOpen />}
-      />
+    <div className="max-w-6xl">
+      <PageHeader title="Часы" description="Журнал отработанных часов" />
 
-      <AutoSubmitForm
-        key={`${month}:${projectId ?? ""}`}
-        className="mb-4 flex flex-wrap items-end gap-2"
-      >
-        {projectId ? <input type="hidden" name="projectId" value={projectId} /> : null}
-        <Input type="month" name="month" defaultValue={month} className="w-40" />
-        <Button type="submit" variant="secondary" size="sm">
-          Показать
-        </Button>
-      </AutoSubmitForm>
+      <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
+        <span className="text-sm font-medium text-muted">{formatMonthLabel(month)}</span>
+        <MonthSwitcher month={month} basePath="/time" extraParams={{ projectId }} />
+      </div>
 
-      <div className="mb-6 grid gap-3 md:grid-cols-2">
-        <Card>
+      <div className="mb-6 grid gap-3 md:grid-cols-12">
+        <Card className="md:col-span-4">
           <CardHeader>
             <CardTitle>{projectId ? "Всего по проекту" : "Всего за период"}</CardTitle>
           </CardHeader>
           <CardContent>
-            <p className="text-2xl font-semibold tabular">{totalHours}</p>
-            <p className="text-xs text-muted">часов</p>
+            <p className="text-3xl font-semibold tabular">{totalHours}</p>
+            <p className="mt-0.5 text-xs text-muted">{pluralHours(totalHours)}</p>
           </CardContent>
         </Card>
 
-        <Card>
+        <Card className="md:col-span-8">
           <CardHeader>
             <CardTitle>По проектам</CardTitle>
           </CardHeader>
@@ -77,43 +67,65 @@ export default async function TimePage({
             {byProject.length === 0 ? (
               <p className="text-sm text-muted">Записей пока нет.</p>
             ) : (
-              <div className="space-y-1">
+              <div className="space-y-2">
                 {byProject.map((item) => {
                   const active = item.projectId === projectId;
                   const filterHref = active
-                    ? `/time${buildQuery({ month })}`
-                    : `/time${buildQuery({ month, projectId: item.projectId })}`;
+                    ? `/time${buildQuery({ month: month === currentMonthIso() ? undefined : month })}`
+                    : `/time${buildQuery({ month: month === currentMonthIso() ? undefined : month, projectId: item.projectId })}`;
+                  const barWidth =
+                    maxProjectHours > 0
+                      ? Math.max(4, Math.round((item.hours / maxProjectHours) * 100))
+                      : 0;
 
                   return (
                     <div
                       key={item.projectId}
                       className={cn(
-                        "flex items-center justify-between gap-2 rounded px-1.5 py-1 text-sm",
+                        "rounded-md px-2 py-1.5 transition-colors",
                         active ? "bg-surface-2 text-text" : "hover:bg-surface-2/50",
                       )}
                     >
-                      <Link
-                        href={filterHref}
-                        className={cn(
-                          "min-w-0 flex-1 truncate",
-                          active ? "font-medium text-accent" : "text-muted hover:text-text",
-                        )}
-                        title={
-                          active ? "Сбросить фильтр по проекту" : "Показать записи этого проекта"
-                        }
-                      >
-                        {item.title}
-                      </Link>
-                      <div className="flex shrink-0 items-center gap-2">
-                        <span className="tabular font-medium">{item.hours}</span>
+                      <div className="flex items-center justify-between gap-2 text-sm">
                         <Link
-                          href={`/projects/${item.projectId}`}
-                          className="rounded p-0.5 text-muted hover:text-accent"
-                          title={`Открыть проект «${item.title}»`}
-                          aria-label={`Открыть проект «${item.title}»`}
+                          href={filterHref}
+                          className={cn(
+                            "min-w-0 flex-1 truncate",
+                            active ? "font-medium text-accent" : "text-text/90 hover:text-accent",
+                          )}
+                          title={
+                            active ? "Сбросить фильтр по проекту" : "Показать записи этого проекта"
+                          }
                         >
-                          <ArrowUpRight className="h-3.5 w-3.5" />
+                          {item.title}
                         </Link>
+                        <div className="flex shrink-0 items-center gap-2.5">
+                          {item.hourlyEarnedMinor != null && item.currency ? (
+                            <Money
+                              minor={item.hourlyEarnedMinor}
+                              currency={item.currency}
+                              className="text-xs text-muted"
+                            />
+                          ) : null}
+                          <span className="tabular text-sm font-medium">{item.hours} ч</span>
+                          <Link
+                            href={`/projects/${item.projectId}`}
+                            className="rounded p-0.5 text-muted hover:text-accent"
+                            title={`Открыть проект «${item.title}»`}
+                            aria-label={`Открыть проект «${item.title}»`}
+                          >
+                            <ArrowUpRight className="h-3.5 w-3.5" />
+                          </Link>
+                        </div>
+                      </div>
+                      <div className="mt-1.5 h-1 w-full overflow-hidden rounded-full bg-surface-2">
+                        <div
+                          className={cn(
+                            "h-full rounded-full",
+                            active ? "bg-accent" : "bg-accent/55",
+                          )}
+                          style={{ width: `${barWidth}%` }}
+                        />
                       </div>
                     </div>
                   );
@@ -130,7 +142,7 @@ export default async function TimePage({
           <span className="inline-flex items-center gap-1.5 rounded-full border border-border bg-surface-2 px-2.5 py-1 text-text">
             {activeProjectTitle}
             <Link
-              href={`/time${buildQuery({ month })}`}
+              href={`/time${buildQuery({ month: month === currentMonthIso() ? undefined : month })}`}
               aria-label="Сбросить фильтр по проекту"
               title="Сбросить фильтр"
               className="rounded text-muted hover:text-text"
@@ -166,7 +178,9 @@ export default async function TimePage({
           <tbody>
             {rows.map(({ entry, project }) => (
               <Tr key={entry.id}>
-                <Td className="text-muted">{entry.date}</Td>
+                <Td className="whitespace-nowrap tabular text-muted">
+                  {formatDateSmart(entry.date)}
+                </Td>
                 <Td>
                   {project ? (
                     <Link href={`/projects/${project.id}`} className="hover:text-accent">
@@ -180,7 +194,7 @@ export default async function TimePage({
                 <Td className="text-right tabular">{entry.hours}</Td>
                 <Td className="text-muted">{entry.note ?? "—"}</Td>
                 <Td className="text-right">
-                  <div className="flex items-center justify-end gap-1">
+                  <div className="flex items-center justify-end gap-0.5 opacity-45 transition-opacity group-hover:opacity-100 focus-within:opacity-100">
                     <TimeEntryDialog
                       projects={
                         activeProjectIds.has(entry.projectId) ||
@@ -201,7 +215,7 @@ export default async function TimePage({
                       confirmTitle="Удалить запись часов?"
                       details={[
                         ...(project ? [{ label: `Проект: ${project.title}` }] : []),
-                        { label: `Дата: ${entry.date}`, muted: true },
+                        { label: `Дата: ${formatDateSmart(entry.date)}`, muted: true },
                         { label: pluralHours(entry.hours), muted: true },
                       ]}
                       destructive

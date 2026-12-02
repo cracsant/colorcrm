@@ -5,6 +5,7 @@ import { usePathname } from "next/navigation";
 import { CalendarDays, FolderKanban, LayoutDashboard, Settings, Wallet, X } from "lucide-react";
 import { ColorCrmLogo } from "@/components/logo";
 import { ShortcutsHelpDialog } from "@/components/shortcuts-help-dialog";
+import type { SidebarIndicators } from "@/lib/queries/projects";
 import { cn } from "@/lib/utils";
 
 const ITEMS = [
@@ -15,10 +16,12 @@ const ITEMS = [
 ];
 
 export function AppSidebar({
+  indicators,
   className,
   onNavigate,
   onCloseMobile,
 }: {
+  indicators?: SidebarIndicators;
   className?: string;
   onNavigate?: () => void;
   onCloseMobile?: () => void;
@@ -27,12 +30,14 @@ export function AppSidebar({
   const settingsActive = pathname.startsWith("/settings");
 
   return (
-    <aside className={cn("flex w-56 shrink-0 flex-col border-r border-border bg-surface", className)}>
+    <aside
+      className={cn("flex w-56 shrink-0 flex-col border-r border-border bg-surface", className)}
+    >
       <div className="flex h-14 items-center justify-between gap-2 border-b border-border px-5">
-        <div className="flex items-center gap-2">
+        <Link href="/" onClick={onNavigate} className="flex items-center gap-2">
           <ColorCrmLogo />
           <span className="text-sm font-semibold tracking-wide">ColorCRM</span>
-        </div>
+        </Link>
         {onCloseMobile ? (
           <button
             type="button"
@@ -49,6 +54,9 @@ export function AppSidebar({
         {ITEMS.map((item) => {
           const active = item.href === "/" ? pathname === "/" : pathname.startsWith(item.href);
           const Icon = item.icon;
+          const showUrgentDot = item.href === "/" && (indicators?.urgentCount ?? 0) > 0;
+          const activeProjects = item.href === "/projects" ? (indicators?.activeProjects ?? 0) : 0;
+
           return (
             <Link
               key={item.href}
@@ -56,12 +64,25 @@ export function AppSidebar({
               aria-current={active ? "page" : undefined}
               onClick={onNavigate}
               className={cn(
-                "flex items-center gap-3 rounded-md px-3 py-2 text-sm transition-colors",
-                active ? "bg-surface-2 text-text" : "text-muted hover:bg-surface-2 hover:text-text",
+                "relative flex items-center justify-between gap-2 rounded-md px-3 py-2 text-sm transition-colors",
+                active
+                  ? "bg-surface-2 font-medium text-text before:absolute before:inset-y-1.5 before:left-0 before:w-0.5 before:rounded-full before:bg-accent"
+                  : "text-muted hover:bg-surface-2/70 hover:text-text",
               )}
             >
-              <Icon className="h-4 w-4" />
-              {item.label}
+              <span className="flex items-center gap-3">
+                <Icon className={cn("h-4 w-4", active && "text-accent")} />
+                {item.label}
+              </span>
+              {showUrgentDot ? (
+                <span
+                  className="h-2 w-2 rounded-full bg-danger"
+                  title={`Просрочек: ${indicators?.urgentCount}`}
+                  aria-label={`Просрочек: ${indicators?.urgentCount}`}
+                />
+              ) : activeProjects > 0 ? (
+                <span className="text-xs tabular text-muted">{activeProjects}</span>
+              ) : null}
             </Link>
           );
         })}
@@ -73,13 +94,13 @@ export function AppSidebar({
           aria-current={settingsActive ? "page" : undefined}
           onClick={onNavigate}
           className={cn(
-            "flex items-center gap-3 rounded-md px-3 py-2 text-sm transition-colors",
+            "relative flex items-center gap-3 rounded-md px-3 py-2 text-sm transition-colors",
             settingsActive
-              ? "bg-surface-2 text-text"
-              : "text-muted hover:bg-surface-2 hover:text-text",
+              ? "bg-surface-2 font-medium text-text before:absolute before:inset-y-1.5 before:left-0 before:w-0.5 before:rounded-full before:bg-accent"
+              : "text-muted hover:bg-surface-2/70 hover:text-text",
           )}
         >
-          <Settings className="h-4 w-4" />
+          <Settings className={cn("h-4 w-4", settingsActive && "text-accent")} />
           Настройки
         </Link>
         <ShortcutsHelpDialog onBeforeOpen={onNavigate} />

@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { Pencil } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Dialog } from "@/components/ui/dialog";
@@ -93,11 +94,12 @@ export function RevisionDialog({
         <Button
           variant="ghost"
           size="sm"
-          className="h-7 px-2 text-xs"
+          className="h-8 w-8 px-0"
           onClick={() => setOpen(true)}
-          aria-label={`Править круг ${revision.roundNumber}`}
+          aria-label={`Изменить круг ${revision.roundNumber}`}
+          title="Изменить"
         >
-          Править
+          <Pencil className="h-3.5 w-3.5" />
         </Button>
       ) : (
         <Button variant="secondary" size="sm" onClick={() => setOpen(true)}>

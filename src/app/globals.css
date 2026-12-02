@@ -1,15 +1,15 @@
 @import "tailwindcss";
 
 @theme {
-  /* Фон и поверхности.
-     Разница между bg и surface была 5% яркости — карточки сливались с фоном.
-     Теперь ступени заметнее: фон → поверхность → вложенный блок. */
-  --color-bg: #0a0c10;
-  --color-surface: #161a21;
-  --color-surface-2: #1f242d;
-  --color-border: #2a3039;
-  --color-text: #e8eaee;
-  --color-muted: #8f97a5;
+  /* Нейтральный графит (R≈G≈B) для работы с цветом:
+     интерфейс не сдвигает восприятие баланса белого кадра.
+     Три отчётливые ступени: фон → поверхность → поля и карточки. */
+  --color-bg: #0e0e10;
+  --color-surface: #17171a;
+  --color-surface-2: #212126;
+  --color-border: #2e2e34;
+  --color-text: #ececef;
+  --color-muted: #92929b;
   --color-accent: #4f8cff;
   --color-accent-hover: #3d7bf0;
   --color-success: #2ecc71;
@@ -47,6 +47,28 @@
 @layer base {
   * {
     border-color: var(--color-border);
+    scrollbar-width: thin;
+    scrollbar-color: var(--color-border) transparent;
+  }
+
+  *::-webkit-scrollbar {
+    width: 8px;
+    height: 8px;
+  }
+
+  *::-webkit-scrollbar-track {
+    background: transparent;
+  }
+
+  *::-webkit-scrollbar-thumb {
+    background-color: var(--color-border);
+    border-radius: 9999px;
+    border: 2px solid transparent;
+    background-clip: content-box;
+  }
+
+  *::-webkit-scrollbar-thumb:hover {
+    background-color: var(--color-muted);
   }
 
   html {
@@ -91,4 +113,8 @@
 
 [data-hide-money="true"] .money-mask-dots {
   display: inline;
+}
+
+[data-hide-money="true"] .money-bar {
+  opacity: 0;
 }

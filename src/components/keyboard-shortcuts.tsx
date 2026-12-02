@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef } from "react";
-import { usePathname, useRouter } from "next/navigation";
+import { useRouter } from "next/navigation";
 import { dispatchOpenDialog } from "@/lib/events";
 
 const ROUTES: Record<string, string> = {
@@ -14,7 +14,6 @@ const ROUTES: Record<string, string> = {
 
 export function KeyboardShortcuts() {
   const router = useRouter();
-  const pathname = usePathname();
   const pending = useRef<string | null>(null);
   const timerRef = useRef<number | null>(null);
 
@@ -65,31 +64,19 @@ export function KeyboardShortcuts() {
 
       if (event.code === "KeyN") {
         event.preventDefault();
-        if (pathname === "/projects") {
-          dispatchOpenDialog("project");
-        } else {
-          router.push("/projects?new=1");
-        }
+        dispatchOpenDialog("project");
         return;
       }
 
       if (event.code === "KeyP") {
         event.preventDefault();
-        if (pathname === "/finance") {
-          dispatchOpenDialog("payment");
-        } else {
-          router.push("/finance?new=1");
-        }
+        dispatchOpenDialog("payment");
         return;
       }
 
       if (event.code === "KeyH") {
         event.preventDefault();
-        if (pathname === "/time") {
-          dispatchOpenDialog("time");
-        } else {
-          router.push("/time?new=1");
-        }
+        dispatchOpenDialog("time");
       }
     }
 
@@ -98,7 +85,7 @@ export function KeyboardShortcuts() {
       window.removeEventListener("keydown", onKey);
       clearPending();
     };
-  }, [router, pathname]);
+  }, [router]);
 
   return null;
 }

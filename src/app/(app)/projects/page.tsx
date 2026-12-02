@@ -1,10 +1,10 @@
 import Link from "next/link";
 import { format } from "date-fns";
 import { ru } from "date-fns/locale";
-import { Archive, CheckCircle2, FolderKanban, Trash2 } from "lucide-react";
+import { Archive, CheckCircle2, FolderKanban, Kanban, Table2, Trash2 } from "lucide-react";
 import { PageHeader } from "@/components/page-header";
 import { Badge } from "@/components/ui/badge";
-import { Button } from "@/components/ui/button";
+import { buttonVariants } from "@/components/ui/button";
 import { Select } from "@/components/ui/input";
 import { Table, Td, Th, Thead, Tr } from "@/components/ui/table";
 import { AutoSubmitForm } from "@/components/auto-submit-form";
@@ -18,7 +18,12 @@ import { EmptyState } from "@/components/empty-state";
 import { ConfirmButton } from "@/components/confirm-button";
 import { ProjectsKanban } from "@/components/projects-kanban";
 import { ProjectDialog } from "@/components/forms/project-dialog";
-import { countProjectTabs, listProjects } from "@/lib/queries/projects";
+import {
+  countProjectTabs,
+  countSearchMatchesByTab,
+  getClientSuggestions,
+  listProjects,
+} from "@/lib/queries/projects";
 import { deleteProject } from "@/lib/actions/projects";
 import { PROJECT_STATUSES, type ProjectTab } from "@/lib/constants";
 import { CURRENCIES, formatMoney, isCurrency } from "@/lib/money";
@@ -39,7 +44,8 @@ export default async function ProjectsPage({
 }) {
   const params = await searchParams;
   const q = typeof params.q === "string" && params.q.trim() !== "" ? params.q : undefined;
-  const status = typeof params.status === "string" && params.status !== "" ? params.status : undefined;
+  const rawStatus =
+    typeof params.status === "string" && params.status !== "" ? params.status : undefined;
   const currency =
     typeof params.currency === "string" && params.currency !== "" ? params.currency : undefined;
   const onlyDebt = params.onlyDebt === "1";
@@ -52,10 +58,13 @@ export default async function ProjectsPage({
         ? "archive"
         : "active";
 
-  // По умолчанию: для активных — канбан, для завершённых и архива — таблица.
+  // Фильтр по рабочему статусу и канбан имеют смысл только для активных проектов.
+  const status = tab === "active" ? rawStatus : undefined;
   const defaultView = tab === "active" ? "kanban" : "table";
-  const view = params.view === "table" || params.view === "kanban" ? params.view : defaultView;
-  const newOpen = params.new === "1";
+  const view =
+    tab === "active" && (params.view === "table" || params.view === "kanban")
+      ? params.view
+      : defaultView;
 
   const rawSort = typeof params.sort === "string" ? params.sort : undefined;
   const rawDir = typeof params.dir === "string" ? params.dir : undefined;
@@ -65,10 +74,11 @@ export default async function ProjectsPage({
   const filtered = listProjects({ q, status, currency, onlyDebt, tab });
   const rows = sortRows(filtered, sortKey, sortDir);
   const counts = countProjectTabs();
+  const clientSuggestions = getClientSuggestions();
 
   const tabParam = tab === "active" ? undefined : tab;
+  const hasActiveFilters = Boolean(q || status || currency || onlyDebt);
 
-  // Фильтры переживают переключение вида и сортировки.
   const currentParams = {
     q,
     status,
@@ -79,7 +89,6 @@ export default async function ProjectsPage({
     dir: sortKey ? sortDir : undefined,
   };
 
-  // База для ссылок сортировки: те же фильтры, но без sort/dir.
   const sortBaseParams = {
     q,
     status,
@@ -90,7 +99,6 @@ export default async function ProjectsPage({
   };
   const sortBase = `/projects${buildQuery(sortBaseParams)}`;
 
-  // «Сбросить» убирает фильтры, но сохраняет вкладку, вид и сортировку.
   const resetHref = `/projects${buildQuery({
     tab: tabParam,
     view: view === defaultView ? undefined : view,
@@ -102,70 +110,139 @@ export default async function ProjectsPage({
     status && (PROJECT_STATUSES as readonly string[]).includes(status) ? status : undefined;
   const kanbanStatuses = validStatus ? [validStatus] : [...PROJECT_STATUSES];
 
+  // Если поиск в текущей вкладке ничего не нашёл, проверяем совпадения в других вкладках.
+  const otherTabMatches = rows.length === 0 && q ? countSearchMatchesByTab(q) : null;
+  const otherTabLinks = otherTabMatches
+    ? ([
+        tab !== "active" && otherTabMatches.active > 0
+          ? {
+              href: `/projects${buildQuery({ q })}`,
+              label: `Активные (${otherTabMatches.active})`,
+            }
+          : null,
+        tab !== "completed" && otherTabMatches.completed > 0
+          ? {
+              href: `/projects${buildQuery({ tab: "completed", q })}`,
+              label: `Завершённые (${otherTabMatches.completed})`,
+            }
+          : null,
+        tab !== "archive" && otherTabMatches.archive > 0
+          ? {
+              href: `/projects${buildQuery({ tab: "archive", q })}`,
+              label: `Архив (${otherTabMatches.archive})`,
+            }
+          : null,
+      ].filter(Boolean) as Array<{ href: string; label: string }>)
+    : [];
+
   const emptyConfig =
     tab === "completed"
       ? {
-          title: "Завершённых проектов пока нет",
-          description: "Закрывайте готовые проекты из карточки — они появятся здесь.",
+          title: q ? `По запросу «${q}» в завершённых пусто` : "Завершённых проектов пока нет",
+          description: q
+            ? "Попробуй изменить запрос или проверь другие вкладки."
+            : "Закрывай готовые проекты из карточки — они появятся здесь.",
         }
       : tab === "archive"
         ? {
-            title: "Архив пуст",
-            description: "Сюда попадают отменённые или отложенные проекты.",
+            title: q ? `По запросу «${q}» в архиве пусто` : "Архив пуст",
+            description: q
+              ? "Попробуй изменить запрос или проверь другие вкладки."
+              : "Сюда попадают отменённые или отложенные проекты.",
           }
         : {
-            title: "Проектов не найдено",
-            description: "Измени фильтры или добавь новый проект.",
+            title: q ? `По запросу «${q}» среди активных пусто` : "Проектов не найдено",
+            description: hasActiveFilters
+              ? "Измени фильтры или проверь другие вкладки."
+              : "Добавь первый проект, чтобы начать работу.",
           };
 
   return (
     <div>
-      <PageHeader
-        title="Проекты"
-        description={`${rows.length} в выборке`}
-        actions={
-          <ProjectDialog defaultOpen={newOpen} listenGlobalOpen triggerLabel="+ Проект" />
-        }
-      />
+      <PageHeader title="Проекты" description={`${rows.length} в выборке`} />
 
-      <div className="mb-3 flex w-fit gap-1 rounded-md border border-border p-1">
-        <Link
-          href={`/projects${buildQuery({ q })}`}
-          aria-current={tab === "active" ? "page" : undefined}
-          className={cn(
-            "rounded px-3 py-1 text-xs",
-            tab === "active" ? "bg-surface-2 text-text" : "text-muted hover:text-text",
-          )}
-        >
-          Активные ({counts.active})
-        </Link>
-        <Link
-          href={`/projects${buildQuery({ tab: "completed", q })}`}
-          aria-current={tab === "completed" ? "page" : undefined}
-          className={cn(
-            "flex items-center gap-1 rounded px-3 py-1 text-xs",
-            tab === "completed" ? "bg-surface-2 text-text" : "text-muted hover:text-text",
-          )}
-        >
-          <CheckCircle2 className="h-3 w-3" />
-          Завершённые ({counts.completed})
-        </Link>
-        <Link
-          href={`/projects${buildQuery({ tab: "archive", q })}`}
-          aria-current={tab === "archive" ? "page" : undefined}
-          className={cn(
-            "flex items-center gap-1 rounded px-3 py-1 text-xs",
-            tab === "archive" ? "bg-surface-2 text-text" : "text-muted hover:text-text",
-          )}
-        >
-          <Archive className="h-3 w-3" />
-          Архив ({counts.archive})
-        </Link>
+      {/* Единый тулбар: вкладки слева, переключатель вида справа (только для активных) */}
+      <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+        <div className="flex w-fit gap-1 rounded-md border border-border bg-surface p-1">
+          <Link
+            href={`/projects${buildQuery({ q })}`}
+            aria-current={tab === "active" ? "page" : undefined}
+            className={cn(
+              "rounded px-3 py-1 text-xs transition-colors",
+              tab === "active"
+                ? "bg-surface-2 font-medium text-text"
+                : "text-muted hover:text-text",
+            )}
+          >
+            Активные ({counts.active})
+          </Link>
+          <Link
+            href={`/projects${buildQuery({ tab: "completed", q })}`}
+            aria-current={tab === "completed" ? "page" : undefined}
+            className={cn(
+              "flex items-center gap-1 rounded px-3 py-1 text-xs transition-colors",
+              tab === "completed"
+                ? "bg-surface-2 font-medium text-text"
+                : "text-muted hover:text-text",
+            )}
+          >
+            <CheckCircle2 className="h-3 w-3" />
+            Завершённые ({counts.completed})
+          </Link>
+          <Link
+            href={`/projects${buildQuery({ tab: "archive", q })}`}
+            aria-current={tab === "archive" ? "page" : undefined}
+            className={cn(
+              "flex items-center gap-1 rounded px-3 py-1 text-xs transition-colors",
+              tab === "archive"
+                ? "bg-surface-2 font-medium text-text"
+                : "text-muted hover:text-text",
+            )}
+          >
+            <Archive className="h-3 w-3" />
+            Архив ({counts.archive})
+          </Link>
+        </div>
+
+        {tab === "active" ? (
+          <div className="flex w-fit gap-1 rounded-md border border-border bg-surface p-1">
+            <Link
+              href={`/projects${buildQuery(currentParams, {
+                view: defaultView === "kanban" ? undefined : "kanban",
+              })}`}
+              aria-current={view === "kanban" ? "true" : undefined}
+              className={cn(
+                "flex items-center gap-1.5 rounded px-2.5 py-1 text-xs transition-colors",
+                view === "kanban"
+                  ? "bg-surface-2 font-medium text-text"
+                  : "text-muted hover:text-text",
+              )}
+            >
+              <Kanban className="h-3.5 w-3.5" />
+              Канбан
+            </Link>
+            <Link
+              href={`/projects${buildQuery(currentParams, {
+                view: defaultView === "table" ? undefined : "table",
+              })}`}
+              aria-current={view === "table" ? "true" : undefined}
+              className={cn(
+                "flex items-center gap-1.5 rounded px-2.5 py-1 text-xs transition-colors",
+                view === "table"
+                  ? "bg-surface-2 font-medium text-text"
+                  : "text-muted hover:text-text",
+              )}
+            >
+              <Table2 className="h-3.5 w-3.5" />
+              Таблица
+            </Link>
+          </div>
+        ) : null}
       </div>
 
       <AutoSubmitForm
         key={`${tabParam ?? "active"}:${view}:${q ?? ""}:${status ?? ""}:${currency ?? ""}:${onlyDebt ? "1" : "0"}`}
-        className="mb-4 flex flex-wrap items-end gap-2"
+        className="mb-4 flex flex-wrap items-center gap-2"
       >
         {view !== defaultView ? <input type="hidden" name="view" value={view} /> : null}
         {tabParam ? <input type="hidden" name="tab" value={tabParam} /> : null}
@@ -177,14 +254,16 @@ export default async function ProjectsPage({
           placeholder="Поиск по проекту или заказчику"
           className="w-64"
         />
-        <Select name="status" defaultValue={status ?? ""} className="w-40">
-          <option value="">Все статусы</option>
-          {PROJECT_STATUSES.map((item) => (
-            <option key={item} value={item}>
-              {PROJECT_STATUS_LABEL[item]}
-            </option>
-          ))}
-        </Select>
+        {tab === "active" ? (
+          <Select name="status" defaultValue={status ?? ""} className="w-40">
+            <option value="">Все статусы</option>
+            {PROJECT_STATUSES.map((item) => (
+              <option key={item} value={item}>
+                {PROJECT_STATUS_LABEL[item]}
+              </option>
+            ))}
+          </Select>
+        ) : null}
         <Select name="currency" defaultValue={currency ?? ""} className="w-28">
           <option value="">Валюта</option>
           {CURRENCIES.map((item) => (
@@ -193,7 +272,7 @@ export default async function ProjectsPage({
             </option>
           ))}
         </Select>
-        <label className="flex h-9 items-center gap-2 text-sm text-muted">
+        <label className="flex h-9 cursor-pointer items-center gap-2 rounded-md border border-border bg-surface-2 px-3 text-sm text-muted transition-colors hover:border-muted/50 hover:text-text">
           <input
             type="checkbox"
             name="onlyDebt"
@@ -203,47 +282,35 @@ export default async function ProjectsPage({
           />
           с долгом
         </label>
-        <Button type="submit" variant="secondary" size="sm">
-          Фильтр
-        </Button>
-        <Link href={resetHref} className="text-sm text-muted hover:text-text">
-          Сбросить
-        </Link>
+        {hasActiveFilters ? (
+          <Link href={resetHref} className="px-2 text-xs text-muted hover:text-text">
+            Сбросить
+          </Link>
+        ) : null}
       </AutoSubmitForm>
-
-      <div className="mb-3 flex w-fit gap-1 rounded-md border border-border p-1">
-        <Link
-          href={`/projects${buildQuery(currentParams, {
-            view: defaultView === "kanban" ? undefined : "kanban",
-          })}`}
-          aria-current={view === "kanban" ? "true" : undefined}
-          className={cn(
-            "rounded px-3 py-1 text-xs",
-            view === "kanban" ? "bg-surface-2 text-text" : "text-muted hover:text-text",
-          )}
-        >
-          Канбан
-        </Link>
-        <Link
-          href={`/projects${buildQuery(currentParams, {
-            view: defaultView === "table" ? undefined : "table",
-          })}`}
-          aria-current={view === "table" ? "true" : undefined}
-          className={cn(
-            "rounded px-3 py-1 text-xs",
-            view === "table" ? "bg-surface-2 text-text" : "text-muted hover:text-text",
-          )}
-        >
-          Таблица
-        </Link>
-      </div>
 
       {rows.length === 0 ? (
         <EmptyState
           icon={FolderKanban}
           title={emptyConfig.title}
           description={emptyConfig.description}
-          action={tab === "active" ? <ProjectDialog triggerLabel="Добавить проект" /> : undefined}
+          action={
+            otherTabLinks.length > 0 ? (
+              <div className="flex flex-wrap items-center justify-center gap-2">
+                {otherTabLinks.map((link) => (
+                  <Link
+                    key={link.href}
+                    href={link.href}
+                    className={buttonVariants({ variant: "secondary", size: "sm" })}
+                  >
+                    Показать: {link.label}
+                  </Link>
+                ))}
+              </div>
+            ) : tab === "active" && !hasActiveFilters ? (
+              <ProjectDialog clientSuggestions={clientSuggestions} triggerLabel="Добавить проект" />
+            ) : undefined
+          }
         />
       ) : view === "table" ? (
         <Table>
@@ -332,7 +399,19 @@ export default async function ProjectsPage({
                     </Badge>
                   ) : null}
                 </Td>
-                <Td className="text-muted">{row.project.clientName ?? "—"}</Td>
+                <Td className="text-muted">
+                  {row.project.clientName ? (
+                    <Link
+                      href={`/projects${buildQuery({ tab: tabParam, view: view === defaultView ? undefined : view, q: row.project.clientName })}`}
+                      className="hover:text-text"
+                      title={`Все проекты заказчика «${row.project.clientName}»`}
+                    >
+                      {row.project.clientName}
+                    </Link>
+                  ) : (
+                    "—"
+                  )}
+                </Td>
                 <Td>
                   <StatusBadge status={row.project.status} />
                   {tab === "active" ? (
@@ -369,33 +448,35 @@ export default async function ProjectsPage({
                   )}
                 </Td>
                 <Td>
-                  <ConfirmButton
-                    action={deleteProject}
-                    fields={{ id: row.project.id }}
-                    label="Удалить"
-                    title={`Удалить «${row.project.title}»`}
-                    icon={<Trash2 className="h-3.5 w-3.5" />}
-                    iconOnly
-                    confirmTitle={`Удалить «${row.project.title}»?`}
-                    confirmText="Исчезнет всё: доплаты, платежи, часы и правки. Отменить это будет нельзя."
-                    details={[
-                      {
-                        label: `Стоимость: ${formatMoney(row.earnedMinor, isCurrency(row.project.currency) ? row.project.currency : "RUB")}`,
-                      },
-                      row.debtMinor > 0
-                        ? {
-                            label: `Долг: ${formatMoney(row.debtMinor, isCurrency(row.project.currency) ? row.project.currency : "RUB")}`,
-                          }
-                        : { label: "Долга нет", muted: true },
-                      row.hours > 0
-                        ? { label: pluralHours(row.hours), muted: true }
-                        : { label: "Часов нет", muted: true },
-                    ]}
-                    destructive
-                    variant="ghost"
-                    size="sm"
-                    successText="Проект удалён"
-                  />
+                  <div className="opacity-45 transition-opacity group-hover:opacity-100 focus-within:opacity-100">
+                    <ConfirmButton
+                      action={deleteProject}
+                      fields={{ id: row.project.id }}
+                      label="Удалить"
+                      title={`Удалить «${row.project.title}»`}
+                      icon={<Trash2 className="h-3.5 w-3.5" />}
+                      iconOnly
+                      confirmTitle={`Удалить «${row.project.title}»?`}
+                      confirmText="Исчезнет всё: доплаты, платежи, часы и правки. Отменить это будет нельзя."
+                      details={[
+                        {
+                          label: `Стоимость: ${formatMoney(row.earnedMinor, isCurrency(row.project.currency) ? row.project.currency : "RUB")}`,
+                        },
+                        row.debtMinor > 0
+                          ? {
+                              label: `Долг: ${formatMoney(row.debtMinor, isCurrency(row.project.currency) ? row.project.currency : "RUB")}`,
+                            }
+                          : { label: "Долга нет", muted: true },
+                        row.hours > 0
+                          ? { label: pluralHours(row.hours), muted: true }
+                          : { label: "Часов нет", muted: true },
+                      ]}
+                      destructive
+                      variant="ghost"
+                      size="sm"
+                      successText="Проект удалён"
+                    />
+                  </div>
                 </Td>
               </Tr>
             ))}

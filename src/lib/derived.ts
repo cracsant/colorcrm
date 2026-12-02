@@ -55,6 +55,14 @@ export function earnedMinor(billing: BillingLike, hours: number, extrasMinor: nu
   return billingBaseMinor(billing, hours) + extrasMinor;
 }
 
+/** Эффективная ставка в час для проектов с записанными часами (в минорных единицах). */
+export function effectiveHourlyRateMinor(earned: number, hours: number): number | null {
+  if (!Number.isFinite(earned) || !Number.isFinite(hours) || earned <= 0 || hours <= 0) {
+    return null;
+  }
+  return Math.round(earned / hours);
+}
+
 export function paidInProjectCurrency(payments: PaymentLike[], projectCurrency: string): number {
   return payments.reduce((sum, payment) => {
     if (payment.currency === projectCurrency) {

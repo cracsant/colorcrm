@@ -2,12 +2,15 @@ import { describe, expect, it } from "vitest";
 import {
   daysSince,
   daysUntil,
+  formatDateSmart,
+  formatMonthLabel,
   pluralDays,
   pluralEntries,
   pluralExtras,
   pluralHours,
   pluralPayments,
   pluralRevisions,
+  shiftMonthIso,
 } from "./dates";
 
 const FROM = new Date(2026, 10, 11); // 11 ноября 2026, локальное время
@@ -86,5 +89,23 @@ describe("склонения для частей проекта", () => {
     expect(pluralHours(12)).toBe("12 часов");
     expect(pluralHours(0.5)).toBe("0,5 часа");
     expect(pluralHours(1.5)).toBe("1,5 часа");
+  });
+});
+
+describe("форматирование и сдвиг дат", () => {
+  it("formatDateSmart опускает текущий год и показывает прошлый", () => {
+    expect(formatDateSmart("2026-11-05", 2026)).toMatch(/^5 нояб\.?$/);
+    expect(formatDateSmart("2025-11-05", 2026)).toMatch(/^5 нояб\.? 2025$/);
+  });
+
+  it("shiftMonthIso корректно переходит через границу года", () => {
+    expect(shiftMonthIso("2026-01", -1)).toBe("2025-12");
+    expect(shiftMonthIso("2026-12", 1)).toBe("2027-01");
+    expect(shiftMonthIso("2026-06", -2)).toBe("2026-04");
+  });
+
+  it("formatMonthLabel собирает название месяца и год", () => {
+    expect(formatMonthLabel("2026-11")).toBe("Ноябрь 2026");
+    expect(formatMonthLabel("2026-01")).toBe("Январь 2026");
   });
 });

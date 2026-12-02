@@ -8,10 +8,18 @@ export type TimeRow = {
   project: Project | null;
 };
 
+export type TimeByProject = {
+  projectId: string;
+  title: string;
+  hours: number;
+  currency: string | null;
+  hourlyEarnedMinor: number | null;
+};
+
 export type TimeData = {
   rows: TimeRow[];
   totalHours: number;
-  byProject: { projectId: string; title: string; hours: number }[];
+  byProject: TimeByProject[];
 };
 
 export function getTime(month?: string, projectId?: string): TimeData {
@@ -24,18 +32,40 @@ export function getTime(month?: string, projectId?: string): TimeData {
     .filter((entry) => !month || entry.date.startsWith(month))
     .sort((a, b) => b.date.localeCompare(a.date));
 
-  const byProjectMap = new Map<string, { projectId: string; title: string; hours: number }>();
+  const byProjectMap = new Map<
+    string,
+    { projectId: string; title: string; hours: number; project: Project | null }
+  >();
   for (const entry of monthEntries) {
-    const project = projectsById.get(entry.projectId);
+    const project = projectsById.get(entry.projectId) ?? null;
     const current = byProjectMap.get(entry.projectId);
-    if (current) current.hours += entry.hours;
-    else
+    if (current) {
+      current.hours += entry.hours;
+    } else {
       byProjectMap.set(entry.projectId, {
         projectId: entry.projectId,
         title: project?.title ?? "Без проекта",
         hours: entry.hours,
+        project,
       });
+    }
   }
+
+  const byProject: TimeByProject[] = [...byProjectMap.values()]
+    .map(({ projectId: id, title, hours, project }) => {
+      const isHourly =
+        project?.billingType === "HOURLY" &&
+        project.hourlyRateMinor != null &&
+        project.hourlyRateMinor > 0;
+      return {
+        projectId: id,
+        title,
+        hours,
+        currency: project?.currency ?? null,
+        hourlyEarnedMinor: isHourly ? Math.round(project.hourlyRateMinor! * hours) : null,
+      };
+    })
+    .sort((a, b) => b.hours - a.hours);
 
   const filtered = projectId
     ? monthEntries.filter((entry) => entry.projectId === projectId)
@@ -49,6 +79,6 @@ export function getTime(month?: string, projectId?: string): TimeData {
   return {
     rows,
     totalHours: filtered.reduce((sum, entry) => sum + entry.hours, 0),
-    byProject: [...byProjectMap.values()].sort((a, b) => b.hours - a.hours),
+    byProject,
   };
 }

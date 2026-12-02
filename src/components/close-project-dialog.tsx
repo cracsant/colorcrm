@@ -16,14 +16,18 @@ export function CloseProjectDialog({
   currency,
   debtMinor,
   variant = "secondary",
-  trigger,
+  label = "Закрыть проект",
+  compact = false,
+  className,
 }: {
   projectId: string;
   projectTitle: string;
   currency: string;
   debtMinor: number;
   variant?: ButtonProps["variant"];
-  trigger?: React.ReactNode;
+  label?: string;
+  compact?: boolean;
+  className?: string;
 }) {
   const router = useRouter();
   const [open, setOpen] = useState(false);
@@ -38,9 +42,7 @@ export function CloseProjectDialog({
       if (result.ok) {
         setOpen(false);
         toast.success(
-          result.data?.paymentRecorded
-            ? "Проект закрыт, оплата записана"
-            : "Проект закрыт",
+          result.data?.paymentRecorded ? "Проект закрыт, оплата записана" : "Проект закрыт",
         );
         router.refresh();
       } else {
@@ -51,16 +53,17 @@ export function CloseProjectDialog({
 
   return (
     <>
-      {trigger ? (
-        <span onClick={() => setOpen(true)} className="inline-flex">
-          {trigger}
-        </span>
-      ) : (
-        <Button variant={variant} size="sm" onClick={() => setOpen(true)} disabled={pending}>
-          <CheckCircle2 className="h-3.5 w-3.5" />
-          Закрыть проект
-        </Button>
-      )}
+      <Button
+        type="button"
+        variant={variant}
+        size="sm"
+        className={compact ? "h-6 px-2 text-[11px]" : className}
+        onClick={() => setOpen(true)}
+        disabled={pending}
+      >
+        {!compact ? <CheckCircle2 className="h-3.5 w-3.5" /> : null}
+        {compact ? "Закрыть" : label}
+      </Button>
 
       <Dialog
         open={open}

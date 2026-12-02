@@ -2,7 +2,7 @@ import { CardsSkeleton, PageHeaderSkeleton, TableSkeleton } from "@/components/s
 
 export default function TimeLoading() {
   return (
-    <div>
+    <div className="max-w-6xl">
       <PageHeaderSkeleton />
       <div className="mb-6">
         <CardsSkeleton count={2} />

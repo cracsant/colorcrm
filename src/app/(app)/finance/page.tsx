@@ -1,13 +1,14 @@
 import Link from "next/link";
-import { Download, Trash2, Wallet } from "lucide-react";
+import { BarChart3, Download, Trash2, Wallet } from "lucide-react";
 import { PageHeader } from "@/components/page-header";
 import { Badge } from "@/components/ui/badge";
-import { Button, buttonVariants } from "@/components/ui/button";
+import { buttonVariants } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { Input, Select } from "@/components/ui/input";
+import { Select } from "@/components/ui/input";
 import { Table, Td, Th, Thead, Tr } from "@/components/ui/table";
 import { AutoSubmitForm } from "@/components/auto-submit-form";
 import { ConfirmButton } from "@/components/confirm-button";
+import { MonthSwitcher } from "@/components/month-switcher";
 import { Money } from "@/components/money";
 import { EmptyState } from "@/components/empty-state";
 import { YearSummary } from "@/components/year-summary";
@@ -17,7 +18,15 @@ import { getFinance, getPaymentYears, getYearTotals } from "@/lib/queries/financ
 import { getProjectOptions } from "@/lib/queries/projects";
 import { CURRENCIES, formatMoney, isCurrency } from "@/lib/money";
 import { PAYMENT_METHOD_LABEL } from "@/lib/constants";
-import { currentMonthIso, pluralDays, todayISO } from "@/lib/dates";
+import {
+  currentMonthIso,
+  formatDateSmart,
+  formatMonthLabel,
+  pluralDays,
+  todayISO,
+} from "@/lib/dates";
+import { buildQuery } from "@/lib/url";
+import { cn } from "@/lib/utils";
 
 export default async function FinancePage({
   searchParams,
@@ -25,11 +34,11 @@ export default async function FinancePage({
   searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
   const params = await searchParams;
+  const tab = params.tab === "year" ? "year" : "overview";
   const rawMonth = typeof params.month === "string" ? params.month : "";
   const month = /^\d{4}-\d{2}$/.test(rawMonth) ? rawMonth : currentMonthIso();
   const currency =
     typeof params.currency === "string" && params.currency !== "" ? params.currency : undefined;
-  const newOpen = params.new === "1";
   const currentYear = Number(todayISO().slice(0, 4));
   const parsedYear = Number(params.year);
   const year =
@@ -43,6 +52,7 @@ export default async function FinancePage({
   const paymentProjects = getProjectOptions("payment");
   const allProjectsById = new Map(getProjectOptions("all").map((item) => [item.id, item]));
   const paymentProjectIds = new Set(paymentProjects.map((item) => item.id));
+
   const currencySet = new Set([
     ...Object.keys(received),
     ...Object.keys(tax),
@@ -63,44 +73,79 @@ export default async function FinancePage({
     currencies.length > 0 || yearRows.length > 0 || journal.length > 0 || debtors.length > 0;
 
   return (
-    <div>
+    <div className="max-w-6xl">
       <PageHeader
         title="Финансы"
         description="Поступления, налог, дебиторка и сводка по валютам"
-        actions={<PaymentDialog projects={paymentProjects} defaultOpen={newOpen} listenGlobalOpen />}
+        actions={
+          tab === "overview" ? (
+            <Link
+              href={`/api/export/payments?${exportQuery.toString()}`}
+              className={buttonVariants({ variant: "outline", size: "sm" })}
+              title={`Экспорт платежей за ${formatMonthLabel(month)} в CSV`}
+            >
+              <Download className="h-4 w-4" />
+              CSV
+            </Link>
+          ) : undefined
+        }
       />
 
-      <AutoSubmitForm
-        key={`${month}:${year}:${currency ?? ""}`}
-        className="mb-4 flex flex-wrap items-end gap-2"
-      >
-        <Input type="month" name="month" defaultValue={month} className="w-40" />
-        <Select name="year" defaultValue={String(year)} className="w-28">
-          {years.map((item) => (
-            <option key={item} value={item}>
-              {item}
-            </option>
-          ))}
-        </Select>
-        <Select name="currency" defaultValue={currency ?? ""} className="w-32">
-          <option value="">Все валюты</option>
-          {CURRENCIES.map((item) => (
-            <option key={item} value={item}>
-              {item}
-            </option>
-          ))}
-        </Select>
-        <Button type="submit" variant="secondary" size="sm">
-          Показать
-        </Button>
-        <Link
-          href={`/api/export/payments?${exportQuery.toString()}`}
-          className={buttonVariants({ variant: "outline", size: "sm" })}
+      {/* Вкладки «Обзор» / «Итоги года» + общий фильтр валюты */}
+      <div className="mb-5 flex flex-wrap items-center justify-between gap-2">
+        <div className="flex w-fit gap-1 rounded-md border border-border bg-surface p-1">
+          <Link
+            href={`/finance${buildQuery({ month: month === currentMonthIso() ? undefined : month, currency })}`}
+            aria-current={tab === "overview" ? "page" : undefined}
+            className={cn(
+              "flex items-center gap-1.5 rounded px-3 py-1 text-xs transition-colors",
+              tab === "overview"
+                ? "bg-surface-2 font-medium text-text"
+                : "text-muted hover:text-text",
+            )}
+          >
+            <Wallet className="h-3.5 w-3.5" />
+            Обзор и дебиторка
+          </Link>
+          <Link
+            href={`/finance${buildQuery({ tab: "year", year: year === currentYear ? undefined : String(year), currency })}`}
+            aria-current={tab === "year" ? "page" : undefined}
+            className={cn(
+              "flex items-center gap-1.5 rounded px-3 py-1 text-xs transition-colors",
+              tab === "year" ? "bg-surface-2 font-medium text-text" : "text-muted hover:text-text",
+            )}
+          >
+            <BarChart3 className="h-3.5 w-3.5" />
+            Итоги года
+          </Link>
+        </div>
+
+        <AutoSubmitForm
+          key={`cur:${tab}:${month}:${year}:${currency ?? ""}`}
+          className="flex items-center gap-2"
         >
-          <Download className="h-4 w-4" />
-          CSV
-        </Link>
-      </AutoSubmitForm>
+          {tab === "year" ? <input type="hidden" name="tab" value="year" /> : null}
+          {tab === "year" && year !== currentYear ? (
+            <input type="hidden" name="year" value={String(year)} />
+          ) : null}
+          {tab === "overview" && month !== currentMonthIso() ? (
+            <input type="hidden" name="month" value={month} />
+          ) : null}
+          <Select
+            name="currency"
+            defaultValue={currency ?? ""}
+            aria-label="Фильтр по валюте"
+            className="w-36"
+          >
+            <option value="">Все валюты</option>
+            {CURRENCIES.map((item) => (
+              <option key={item} value={item}>
+                {item}
+              </option>
+            ))}
+          </Select>
+        </AutoSubmitForm>
+      </div>
 
       {!hasAnyData ? (
         <EmptyState
@@ -108,65 +153,191 @@ export default async function FinancePage({
           title="Данных пока нет"
           description="Добавь платёж или проект со ставкой — здесь появится сводка."
         />
-      ) : (
-        <>
-          {currencies.length > 0 ? (
-            <>
-              <div className="mb-6 grid gap-3 md:grid-cols-3">
-                {currencies.map((item) => (
-                  <Card key={item}>
-                    <CardHeader>
-                      <CardTitle>{item}</CardTitle>
-                    </CardHeader>
-                    <CardContent className="space-y-2 text-sm">
-                      <div className="flex items-baseline justify-between">
-                        <span className="text-muted">Пришло</span>
-                        <Money
-                          minor={received[item] ?? 0}
-                          currency={item}
-                          className="font-medium text-success"
-                        />
-                      </div>
-                      <div className="flex items-baseline justify-between">
-                        <span className="text-muted">Налог (4/6%)</span>
-                        <Money minor={tax[item] ?? 0} currency={item} className="font-medium" />
-                      </div>
-                      <div className="flex items-baseline justify-between">
-                        <span className="text-muted">Ожидается</span>
-                        <Money
-                          minor={(debts[item]?.total ?? 0) - (debts[item]?.overdue ?? 0)}
-                          currency={item}
-                        />
-                      </div>
-                      <div className="flex items-baseline justify-between">
-                        <span className="text-muted">Просрочено</span>
-                        <Money
-                          minor={debts[item]?.overdue ?? 0}
-                          currency={item}
-                          className="font-medium text-danger"
-                        />
-                      </div>
-                    </CardContent>
-                  </Card>
+      ) : tab === "year" ? (
+        <div className="space-y-4">
+          <div className="flex items-center justify-between gap-2">
+            <h2 className="text-sm font-semibold">Сводка за год</h2>
+            <AutoSubmitForm
+              key={`year:${year}:${currency ?? ""}`}
+              className="flex items-center gap-2"
+            >
+              <input type="hidden" name="tab" value="year" />
+              {currency ? <input type="hidden" name="currency" value={currency} /> : null}
+              <Select
+                name="year"
+                defaultValue={String(year)}
+                aria-label="Год сводки"
+                className="w-28"
+              >
+                {years.map((item) => (
+                  <option key={item} value={item}>
+                    {item}
+                  </option>
                 ))}
-              </div>
-
-              <p className="mb-4 text-xs text-muted">
-                «Пришло» и налог считаются по фактическим поступлениям за месяц. Налог: 4% — если
-                заказчик физлицо, 6% — если юрлицо. Оценка, без вычета расходов.
-              </p>
-            </>
-          ) : null}
-
-          <div className="mb-6">
-            <YearSummary year={year} totals={yearRows} currentMonth={highlightMonth} />
+              </Select>
+            </AutoSubmitForm>
           </div>
 
-          <h2 className="mb-2 text-sm font-semibold">Журнал платежей</h2>
-          {journal.length === 0 ? (
-            <p className="mb-6 text-sm text-muted">За выбранный период платежей нет.</p>
-          ) : (
-            <div className="mb-6">
+          <YearSummary
+            year={year}
+            totals={yearRows}
+            currentMonth={highlightMonth}
+            currencyFilter={currency}
+          />
+        </div>
+      ) : (
+        <div className="space-y-6">
+          {/* 1. Сводка месяца с локальным переключением месяца */}
+          <section className="space-y-3">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <h2 className="text-sm font-semibold">Сводка за {formatMonthLabel(month)}</h2>
+              <MonthSwitcher month={month} basePath="/finance" extraParams={{ currency }} />
+            </div>
+
+            {currencies.length > 0 ? (
+              <>
+                <div className="grid gap-3 md:grid-cols-3">
+                  {currencies.map((item) => (
+                    <Card key={item}>
+                      <CardHeader className="pb-2 pt-3">
+                        <CardTitle className="text-xs uppercase tracking-wide text-muted">
+                          {item}
+                        </CardTitle>
+                      </CardHeader>
+                      <CardContent className="space-y-3 pt-2">
+                        <div>
+                          <p className="text-xs text-muted">Пришло за месяц</p>
+                          <Money
+                            minor={received[item] ?? 0}
+                            currency={item}
+                            className="mt-0.5 block text-xl font-semibold text-success"
+                          />
+                        </div>
+                        <div className="space-y-1.5 border-t border-border pt-2.5 text-sm">
+                          <div className="flex items-baseline justify-between">
+                            <span className="text-muted">Налог (4/6%)</span>
+                            <Money minor={tax[item] ?? 0} currency={item} className="font-medium" />
+                          </div>
+                          <div className="flex items-baseline justify-between">
+                            <span className="text-muted">Ожидается</span>
+                            <Money
+                              minor={(debts[item]?.total ?? 0) - (debts[item]?.overdue ?? 0)}
+                              currency={item}
+                            />
+                          </div>
+                          <div className="flex items-baseline justify-between">
+                            <span className="text-muted">Просрочено</span>
+                            <Money
+                              minor={debts[item]?.overdue ?? 0}
+                              currency={item}
+                              className={cn(
+                                "font-medium",
+                                (debts[item]?.overdue ?? 0) > 0 ? "text-danger" : "text-muted",
+                              )}
+                            />
+                          </div>
+                        </div>
+                      </CardContent>
+                    </Card>
+                  ))}
+                </div>
+
+                <p className="text-xs text-muted">
+                  «Пришло» и налог — по фактическим поступлениям за выбранный месяц (4% с физлиц, 6%
+                  с юрлиц). «Ожидается» и «Просрочено» — текущая дебиторка.
+                </p>
+              </>
+            ) : (
+              <p className="text-sm text-muted">За выбранный период и валюту поступлений нет.</p>
+            )}
+          </section>
+
+          {/* 2. Дебиторка — сразу на первом экране */}
+          <section id="debtors" className="scroll-mt-4 space-y-2">
+            <h2 className="text-sm font-semibold">Дебиторка ({debtors.length})</h2>
+            {debtors.length === 0 ? (
+              <p className="text-sm text-muted">Долгов нет.</p>
+            ) : (
+              <Table constrainHeight={false}>
+                <Thead>
+                  <tr>
+                    <Th>Проект</Th>
+                    <Th>Заказчик</Th>
+                    <Th>Валюта</Th>
+                    <Th className="text-right">Долг</Th>
+                    <Th className="text-right">Просрочка</Th>
+                    <Th className="w-28" />
+                  </tr>
+                </Thead>
+                <tbody>
+                  {debtors.map((row) => (
+                    <Tr key={row.project.id}>
+                      <Td>
+                        <Link
+                          href={`/projects/${row.project.id}`}
+                          className="font-medium hover:text-accent"
+                        >
+                          {row.project.title}
+                        </Link>
+                        {row.project.archivedAt != null ? (
+                          <Badge variant="default" className="ml-2">
+                            Завершён
+                          </Badge>
+                        ) : null}
+                      </Td>
+                      <Td className="text-muted">{row.project.clientName ?? "—"}</Td>
+                      <Td className="text-muted">{row.project.currency}</Td>
+                      <Td className="text-right">
+                        <Money
+                          minor={row.debtMinor}
+                          currency={row.project.currency}
+                          className="font-medium text-danger"
+                        />
+                      </Td>
+                      <Td
+                        className={cn(
+                          "text-right",
+                          row.overdue ? "font-medium text-danger" : "text-muted",
+                        )}
+                      >
+                        {row.overdue ? pluralDays(row.overdueDays) : "—"}
+                      </Td>
+                      <Td className="text-right">
+                        <PaymentDialog
+                          projects={
+                            paymentProjectIds.has(row.project.id)
+                              ? paymentProjects
+                              : [
+                                  ...paymentProjects,
+                                  {
+                                    id: row.project.id,
+                                    title: row.project.title,
+                                    currency: row.project.currency,
+                                    debtMinor: row.debtMinor,
+                                  },
+                                ]
+                          }
+                          defaultProjectId={row.project.id}
+                          defaultCurrency={row.project.currency}
+                          prefillAmount={row.debtMinor}
+                          triggerLabel="Оплачено"
+                        />
+                      </Td>
+                    </Tr>
+                  ))}
+                </tbody>
+              </Table>
+            )}
+          </section>
+
+          {/* 3. Журнал платежей за выбранный месяц */}
+          <section className="space-y-2">
+            <h2 className="text-sm font-semibold">
+              Журнал платежей · {formatMonthLabel(month)} ({journal.length})
+            </h2>
+            {journal.length === 0 ? (
+              <p className="text-sm text-muted">За выбранный месяц платежей нет.</p>
+            ) : (
               <Table constrainHeight={false}>
                 <Thead>
                   <tr>
@@ -182,7 +353,9 @@ export default async function FinancePage({
                 <tbody>
                   {journal.map(({ payment, project }) => (
                     <Tr key={payment.id}>
-                      <Td className="text-muted">{payment.paidAt}</Td>
+                      <Td className="whitespace-nowrap tabular text-muted">
+                        {formatDateSmart(payment.paidAt)}
+                      </Td>
                       <Td>
                         {project ? (
                           <Link href={`/projects/${project.id}`} className="hover:text-accent">
@@ -213,7 +386,7 @@ export default async function FinancePage({
                       </Td>
                       <Td className="text-muted">{payment.note ?? "—"}</Td>
                       <Td className="text-right">
-                        <div className="flex items-center justify-end gap-1">
+                        <div className="flex items-center justify-end gap-0.5 opacity-45 transition-opacity group-hover:opacity-100 focus-within:opacity-100">
                           <PaymentDialog
                             projects={
                               paymentProjectIds.has(payment.projectId) ||
@@ -239,7 +412,7 @@ export default async function FinancePage({
                               ...(project
                                 ? [{ label: `Проект: ${project.title}`, muted: true }]
                                 : []),
-                              { label: `Дата: ${payment.paidAt}`, muted: true },
+                              { label: `Дата: ${formatDateSmart(payment.paidAt)}`, muted: true },
                             ]}
                             destructive
                             variant="ghost"
@@ -251,77 +424,9 @@ export default async function FinancePage({
                   ))}
                 </tbody>
               </Table>
-            </div>
-          )}
-
-          <section id="debtors" className="scroll-mt-4">
-            <h2 className="mb-2 text-sm font-semibold">Дебиторка</h2>
-            {debtors.length === 0 ? (
-              <p className="text-sm text-muted">Долгов нет.</p>
-            ) : (
-              <Table constrainHeight={false}>
-                <Thead>
-                  <tr>
-                    <Th>Проект</Th>
-                    <Th>Заказчик</Th>
-                    <Th>Валюта</Th>
-                    <Th className="text-right">Долг</Th>
-                    <Th className="text-right">Просрочка</Th>
-                    <Th className="w-28" />
-                  </tr>
-                </Thead>
-                <tbody>
-                  {debtors.map((row) => (
-                    <Tr key={row.project.id}>
-                      <Td>
-                        <Link href={`/projects/${row.project.id}`} className="hover:text-accent">
-                          {row.project.title}
-                        </Link>
-                        {row.project.archivedAt != null ? (
-                          <Badge variant="default" className="ml-2">
-                            Завершён
-                          </Badge>
-                        ) : null}
-                      </Td>
-                      <Td className="text-muted">{row.project.clientName ?? "—"}</Td>
-                      <Td className="text-muted">{row.project.currency}</Td>
-                      <Td className="text-right">
-                        <Money
-                          minor={row.debtMinor}
-                          currency={row.project.currency}
-                          className="font-medium text-danger"
-                        />
-                      </Td>
-                      <Td className="text-right text-muted">
-                        {row.overdue ? pluralDays(row.overdueDays) : "—"}
-                      </Td>
-                      <Td className="text-right">
-                        <PaymentDialog
-                          projects={
-                            paymentProjectIds.has(row.project.id)
-                              ? paymentProjects
-                              : [
-                                  ...paymentProjects,
-                                  {
-                                    id: row.project.id,
-                                    title: row.project.title,
-                                    currency: row.project.currency,
-                                  },
-                                ]
-                          }
-                          defaultProjectId={row.project.id}
-                          defaultCurrency={row.project.currency}
-                          prefillAmount={row.debtMinor}
-                          triggerLabel="Оплачено"
-                        />
-                      </Td>
-                    </Tr>
-                  ))}
-                </tbody>
-              </Table>
             )}
           </section>
-        </>
+        </div>
       )}
     </div>
   );

@@ -18,6 +18,38 @@ export function formatDate(iso: string): string {
   return format(parseISO(iso), "d MMM", { locale: ru });
 }
 
+/**
+ * Единый читаемый формат даты для журналов и карточки проекта:
+ * для текущего года — «5 нояб.», для других лет — «5 нояб. 2025».
+ */
+export function formatDateSmart(
+  iso: string,
+  currentYear: number = new Date().getFullYear(),
+): string {
+  const date = parseISO(iso);
+  return date.getFullYear() === currentYear
+    ? format(date, "d MMM", { locale: ru })
+    : format(date, "d MMM yyyy", { locale: ru });
+}
+
+/** Сдвиг месяца `YYYY-MM` на `delta` месяцев (например, -1 или +1). */
+export function shiftMonthIso(monthIso: string, delta: number): string {
+  const match = /^(\d{4})-(\d{2})$/.exec(monthIso);
+  if (!match) return currentMonthIso();
+  const year = Number(match[1]);
+  const monthIndex = Number(match[2]) - 1;
+  const shifted = new Date(year, monthIndex + delta, 1);
+  return format(shifted, "yyyy-MM");
+}
+
+/** «Ноябрь 2026» из `YYYY-MM`. */
+export function formatMonthLabel(monthIso: string): string {
+  const match = /^(\d{4})-(\d{2})$/.exec(monthIso);
+  if (!match) return monthIso;
+  const monthNum = Number(match[2]);
+  return `${monthName(monthNum)} ${match[1]}`;
+}
+
 /** Названия месяцев для сводок: январь…декабрь. */
 export const MONTH_NAMES = [
   "Январь",

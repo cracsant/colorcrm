@@ -90,7 +90,7 @@ export function GlobalSearch() {
         ref={inputRef}
         value={value}
         onChange={(event) => setValue(event.target.value)}
-        placeholder="Поиск проектов…  /"
+        placeholder="Поиск проектов…"
         className="pl-8 pr-8"
         aria-label="Поиск"
       />
@@ -104,7 +104,14 @@ export function GlobalSearch() {
         >
           <X className="h-3.5 w-3.5" />
         </button>
-      ) : null}
+      ) : (
+        <kbd
+          aria-hidden="true"
+          className="pointer-events-none absolute right-2.5 top-1/2 -translate-y-1/2 rounded border border-border bg-surface px-1.5 py-0.5 font-mono text-[11px] leading-none text-muted"
+        >
+          /
+        </kbd>
+      )}
     </form>
   );
 }

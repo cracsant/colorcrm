@@ -5,7 +5,7 @@ import { usePathname, useRouter } from "next/navigation";
 import { Pencil } from "lucide-react";
 import { toast } from "sonner";
 import { Money } from "@/components/money";
-import { Button } from "@/components/ui/button";
+import { Button, type ButtonProps } from "@/components/ui/button";
 import { Dialog } from "@/components/ui/dialog";
 import { Field } from "@/components/ui/field";
 import { Input, Select, Textarea } from "@/components/ui/input";
@@ -14,19 +14,42 @@ import { createPayment, updatePayment } from "@/lib/actions/payments";
 import { PAYMENT_METHODS, PAYMENT_METHOD_LABEL } from "@/lib/constants";
 import type { Payment } from "@/lib/db/schema";
 import { todayISO } from "@/lib/dates";
-import { OPEN_DIALOG_EVENT, type OpenDialogKind } from "@/lib/events";
-import {
-  CURRENCIES,
-  MAX_FX_RATE,
-  isCurrency,
-  toMinor,
-  type Currency,
-} from "@/lib/money";
+import { CURRENCIES, MAX_FX_RATE, isCurrency, toMinor, type Currency } from "@/lib/money";
+
+type PaymentMethod = (typeof PAYMENT_METHODS)[number];
+
+const LAST_METHOD_STORAGE_KEY = "colorcrm:last-payment-method";
+
+function readLastPaymentMethod(): PaymentMethod {
+  if (typeof window === "undefined") return "TRANSFER";
+  try {
+    const stored = localStorage.getItem(LAST_METHOD_STORAGE_KEY);
+    if (stored && (PAYMENT_METHODS as readonly string[]).includes(stored)) {
+      return stored as PaymentMethod;
+    }
+  } catch {
+    // Игнорируем ошибку доступа к localStorage.
+  }
+  return "TRANSFER";
+}
+
+function saveLastPaymentMethod(method: string): void {
+  if (typeof window === "undefined") return;
+  try {
+    localStorage.setItem(LAST_METHOD_STORAGE_KEY, method);
+  } catch {
+    // Игнорируем ошибку записи.
+  }
+}
 
 export type ProjectOption = {
   id: string;
   title: string;
   currency: string;
+  group?: "active" | "debt" | "other";
+  debtMinor?: number;
+  billingType?: string;
+  hourlyRateMinor?: number | null;
 };
 
 function amountValue(minor: number | null | undefined): string {
@@ -90,10 +113,12 @@ function PaymentForm({
   const [fxRateInput, setFxRateInput] = useState(() =>
     payment?.fxRateToProject != null ? String(payment.fxRateToProject) : "",
   );
+  const [method, setMethod] = useState<string>(() => payment?.method ?? readLastPaymentMethod());
 
   const action = isEdit ? updatePayment : createPayment;
   const { onSubmit, error, fieldErrors, pending } = useActionForm(action, {
     onSuccess: (data) => {
+      if (!isEdit) saveLastPaymentMethod(method);
       onClose();
       const suggestClose = (data as { suggestClose?: boolean } | undefined)?.suggestClose;
       if (!isEdit && suggestClose) {
@@ -110,6 +135,20 @@ function PaymentForm({
   const needsRate = selected != null && currency !== selected.currency;
   const preview = needsRate ? computeRatePreview(amountInput, fxRateInput) : null;
 
+  const activeGroup = projects.filter((item) => item.group === "active");
+  const debtGroup = projects.filter((item) => item.group === "debt");
+  const otherGroup = projects.filter((item) => item.group === "other");
+  const hasMultipleGroups =
+    [activeGroup.length, debtGroup.length, otherGroup.length].filter((len) => len > 0).length > 1;
+
+  const selectedDebt =
+    !isEdit && selected?.debtMinor && selected.debtMinor > 0 ? selected.debtMinor : null;
+  const remainingFormatted = selectedDebt != null ? amountValue(selectedDebt) : null;
+  const showFillRemaining =
+    selectedDebt != null &&
+    remainingFormatted !== null &&
+    (amountInput.trim() !== remainingFormatted || currency !== selected?.currency);
+
   return (
     <form onSubmit={onSubmit} className="space-y-4">
       {payment ? <input type="hidden" name="id" value={payment.id} /> : null}
@@ -122,44 +161,98 @@ function PaymentForm({
             const id = event.target.value;
             setProjectId(id);
             const project = projects.find((item) => item.id === id);
-            if (project) setCurrency(project.currency as Currency);
+            if (project && isCurrency(project.currency)) {
+              setCurrency(project.currency);
+            }
           }}
           required
         >
           <option value="">Выберите проект</option>
-          {projects.map((project) => (
-            <option key={project.id} value={project.id}>
-              {project.title}
-            </option>
-          ))}
+          {hasMultipleGroups ? (
+            <>
+              {activeGroup.length > 0 ? (
+                <optgroup label="Активные">
+                  {activeGroup.map((project) => (
+                    <option key={project.id} value={project.id}>
+                      {project.title}
+                    </option>
+                  ))}
+                </optgroup>
+              ) : null}
+              {debtGroup.length > 0 ? (
+                <optgroup label="Завершённые с долгом">
+                  {debtGroup.map((project) => (
+                    <option key={project.id} value={project.id}>
+                      {project.title}
+                    </option>
+                  ))}
+                </optgroup>
+              ) : null}
+              {otherGroup.length > 0 ? (
+                <optgroup label="Прочие">
+                  {otherGroup.map((project) => (
+                    <option key={project.id} value={project.id}>
+                      {project.title}
+                    </option>
+                  ))}
+                </optgroup>
+              ) : null}
+            </>
+          ) : (
+            projects.map((project) => (
+              <option key={project.id} value={project.id}>
+                {project.title}
+              </option>
+            ))
+          )}
         </Select>
       </Field>
 
-      <div className="grid grid-cols-2 gap-4">
-        <Field label="Сумма" error={fieldErrors.amount}>
-          <Input
-            name="amount"
-            inputMode="decimal"
-            placeholder="0,00"
-            value={amountInput}
-            onChange={(event) => setAmountInput(event.target.value)}
-            autoFocus
-            required
-          />
-        </Field>
-        <Field label="Валюта" error={fieldErrors.currency}>
-          <Select
-            name="currency"
-            value={currency}
-            onChange={(event) => setCurrency(event.target.value as Currency)}
+      <div className="space-y-2">
+        <div className="grid grid-cols-2 gap-4">
+          <Field label="Сумма" error={fieldErrors.amount}>
+            <Input
+              name="amount"
+              inputMode="decimal"
+              placeholder="0,00"
+              value={amountInput}
+              onChange={(event) => setAmountInput(event.target.value)}
+              autoFocus
+              required
+            />
+          </Field>
+          <Field label="Валюта" error={fieldErrors.currency}>
+            <Select
+              name="currency"
+              value={currency}
+              onChange={(event) => setCurrency(event.target.value as Currency)}
+            >
+              {CURRENCIES.map((item) => (
+                <option key={item} value={item}>
+                  {item}
+                </option>
+              ))}
+            </Select>
+          </Field>
+        </div>
+
+        {showFillRemaining && selected && selectedDebt != null ? (
+          <button
+            type="button"
+            onClick={() => {
+              setAmountInput(amountValue(selectedDebt));
+              if (isCurrency(selected.currency)) setCurrency(selected.currency);
+            }}
+            className="inline-flex items-center gap-1.5 rounded-md border border-border bg-surface-2 px-2.5 py-1 text-xs text-muted transition-colors hover:border-accent/50 hover:text-text"
           >
-            {CURRENCIES.map((item) => (
-              <option key={item} value={item}>
-                {item}
-              </option>
-            ))}
-          </Select>
-        </Field>
+            Подставить остаток:{" "}
+            <Money
+              minor={selectedDebt}
+              currency={selected.currency}
+              className="font-medium text-text"
+            />
+          </button>
+        ) : null}
       </div>
 
       {needsRate && selected ? (
@@ -192,10 +285,10 @@ function PaymentForm({
           <Input name="paidAt" type="date" defaultValue={payment?.paidAt ?? todayISO()} required />
         </Field>
         <Field label="Способ" error={fieldErrors.method}>
-          <Select name="method" defaultValue={payment?.method ?? "TRANSFER"}>
-            {PAYMENT_METHODS.map((method) => (
-              <option key={method} value={method}>
-                {PAYMENT_METHOD_LABEL[method]}
+          <Select name="method" value={method} onChange={(event) => setMethod(event.target.value)}>
+            {PAYMENT_METHODS.map((item) => (
+              <option key={item} value={item}>
+                {PAYMENT_METHOD_LABEL[item]}
               </option>
             ))}
           </Select>
@@ -227,9 +320,13 @@ export function PaymentDialog({
   defaultCurrency,
   payment,
   defaultOpen = false,
+  open: controlledOpen,
+  onOpenChange: controlledOnOpenChange,
+  hideTrigger = false,
   prefillAmount,
   triggerLabel,
-  listenGlobalOpen = false,
+  triggerVariant = "secondary",
+  triggerClassName,
 }: {
   projects: ProjectOption[];
   projectId?: string;
@@ -237,35 +334,33 @@ export function PaymentDialog({
   defaultCurrency?: string;
   payment?: Payment;
   defaultOpen?: boolean;
+  open?: boolean;
+  onOpenChange?: (open: boolean) => void;
+  hideTrigger?: boolean;
   /** Сумма в минорных единицах для предзаполнения при создании. */
   prefillAmount?: number;
   triggerLabel?: string;
-  listenGlobalOpen?: boolean;
+  triggerVariant?: ButtonProps["variant"];
+  triggerClassName?: string;
 }) {
   const resolvedProjectId = defaultProjectId ?? initialProjectId;
   const router = useRouter();
   const pathname = usePathname();
   const isEdit = payment != null;
-  const [open, setOpen] = useState(defaultOpen);
+  const [uncontrolledOpen, setUncontrolledOpen] = useState(defaultOpen);
+  const isControlled = controlledOpen !== undefined;
+  const open = isControlled ? controlledOpen : uncontrolledOpen;
 
   useEffect(() => {
-    if (defaultOpen) setOpen(true);
-  }, [defaultOpen]);
-
-  useEffect(() => {
-    if (!listenGlobalOpen || isEdit) return;
-    function onOpenDialog(event: Event) {
-      const custom = event as CustomEvent<OpenDialogKind>;
-      if (custom.detail === "payment") {
-        setOpen(true);
-      }
-    }
-    window.addEventListener(OPEN_DIALOG_EVENT, onOpenDialog);
-    return () => window.removeEventListener(OPEN_DIALOG_EVENT, onOpenDialog);
-  }, [listenGlobalOpen, isEdit]);
+    if (defaultOpen && !isControlled) setUncontrolledOpen(true);
+  }, [defaultOpen, isControlled]);
 
   function handleOpenChange(nextOpen: boolean) {
-    setOpen(nextOpen);
+    if (isControlled) {
+      controlledOnOpenChange?.(nextOpen);
+    } else {
+      setUncontrolledOpen(nextOpen);
+    }
     if (!nextOpen && typeof window !== "undefined") {
       const params = new URLSearchParams(window.location.search);
       if (params.has("new")) {
@@ -278,26 +373,30 @@ export function PaymentDialog({
 
   return (
     <>
-      {isEdit ? (
-        <Button
-          variant="ghost"
-          size="sm"
-          onClick={() => setOpen(true)}
-          aria-label="Изменить платёж"
-          title="Изменить"
-        >
-          <Pencil className="h-3.5 w-3.5" />
-        </Button>
-      ) : (
-        <Button
-          variant="secondary"
-          size="sm"
-          onClick={() => setOpen(true)}
-          disabled={projects.length === 0}
-        >
-          {triggerLabel ?? "+ Платёж"}
-        </Button>
-      )}
+      {!hideTrigger ? (
+        isEdit ? (
+          <Button
+            variant="ghost"
+            size="sm"
+            className="h-8 w-8 px-0"
+            onClick={() => handleOpenChange(true)}
+            aria-label="Изменить платёж"
+            title="Изменить"
+          >
+            <Pencil className="h-3.5 w-3.5" />
+          </Button>
+        ) : (
+          <Button
+            variant={triggerVariant}
+            size="sm"
+            className={triggerClassName}
+            onClick={() => handleOpenChange(true)}
+            disabled={projects.length === 0}
+          >
+            {triggerLabel ?? "+ Платёж"}
+          </Button>
+        )
+      ) : null}
 
       <Dialog
         open={open}

@@ -93,6 +93,9 @@ export type ProjectOption = {
   archivedAt: number | null;
   archiveReason: string | null;
   group: ProjectOptionGroup;
+  debtMinor: number;
+  billingType: string;
+  hourlyRateMinor: number | null;
 };
 
 const GROUP_RANK: Record<ProjectOptionGroup, number> = {
@@ -122,6 +125,9 @@ export function getProjectOptions(
         archivedAt: project.archivedAt,
         archiveReason: project.archiveReason,
         group,
+        debtMinor: debt,
+        billingType: project.billingType,
+        hourlyRateMinor: project.hourlyRateMinor,
       };
     })
     .sort((a, b) => {
@@ -139,6 +145,46 @@ export function getProjectOptions(
     return options.filter((item) => item.group === "active" || item.id === includeProjectId);
   }
   return options;
+}
+
+/** Уникальные имена заказчиков из существующих проектов для автоподсказки <datalist>. */
+export function getClientSuggestions(): string[] {
+  const seen = new Set<string>();
+  for (const project of getAllProjectsCached()) {
+    const trimmed = project.clientName?.trim();
+    if (trimmed) seen.add(trimmed);
+  }
+  return [...seen].sort((a, b) => a.localeCompare(b, "ru", { sensitivity: "base" }));
+}
+
+export type SidebarIndicators = {
+  activeProjects: number;
+  urgentCount: number;
+};
+
+/** Лёгкие индикаторы для сайдбара: активные проекты и число просрочек (дедлайны + оплаты). */
+export function getSidebarIndicators(): SidebarIndicators {
+  const today = todayISO();
+  let activeProjects = 0;
+  let urgentCount = 0;
+
+  for (const row of getProjectSummaries()) {
+    const isActive = row.project.archivedAt == null;
+    if (isActive) activeProjects += 1;
+
+    const deadlineOverdue =
+      isActive &&
+      row.project.deadlineMode === "DATE" &&
+      row.project.deadline != null &&
+      row.project.deadline < today;
+    const paymentOverdue = row.billable && row.overdue;
+
+    if (deadlineOverdue || paymentOverdue) {
+      urgentCount += 1;
+    }
+  }
+
+  return { activeProjects, urgentCount };
 }
 
 export type ProjectFilters = {
@@ -191,6 +237,33 @@ export function countProjectTabs(): { active: number; completed: number; archive
   let archive = 0;
 
   for (const row of getProjectSummaries()) {
+    if (row.project.archivedAt == null) active += 1;
+    else if (row.project.archiveReason === "COMPLETED") completed += 1;
+    else archive += 1;
+  }
+
+  return { active, completed, archive };
+}
+
+/** Сколько проектов совпало с поисковой строкой q в каждой вкладке (для подсказки при пустом поиске). */
+export function countSearchMatchesByTab(q: string): {
+  active: number;
+  completed: number;
+  archive: number;
+} {
+  const query = q.trim().toLowerCase();
+  if (!query) return { active: 0, completed: 0, archive: 0 };
+
+  let active = 0;
+  let completed = 0;
+  let archive = 0;
+
+  for (const row of getProjectSummaries()) {
+    const matches =
+      row.project.title.toLowerCase().includes(query) ||
+      (row.project.clientName?.toLowerCase().includes(query) ?? false);
+    if (!matches) continue;
+
     if (row.project.archivedAt == null) active += 1;
     else if (row.project.archiveReason === "COMPLETED") completed += 1;
     else archive += 1;

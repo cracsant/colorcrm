@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useId, useState } from "react";
 import { usePathname, useRouter } from "next/navigation";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
@@ -22,7 +22,6 @@ import {
 } from "@/lib/constants";
 import type { Project } from "@/lib/db/schema";
 import { PROJECT_STATUS_LABEL } from "@/components/status-badge";
-import { OPEN_DIALOG_EVENT, type OpenDialogKind } from "@/lib/events";
 import { CURRENCIES } from "@/lib/money";
 
 function SectionTitle({ children }: { children: React.ReactNode }) {
@@ -34,7 +33,16 @@ function amountValue(minor: number | null | undefined): string {
   return minor % 100 === 0 ? String(minor / 100) : (minor / 100).toFixed(2);
 }
 
-function ProjectForm({ project, onClose }: { project?: Project; onClose: () => void }) {
+function ProjectForm({
+  project,
+  clientSuggestions = [],
+  onClose,
+}: {
+  project?: Project;
+  clientSuggestions?: string[];
+  onClose: () => void;
+}) {
+  const datalistId = useId();
   const initialBillingType = project?.billingType ?? "FIXED";
   const [deadlineMode, setDeadlineMode] = useState(
     project?.deadlineMode ?? (project?.deadline ? "DATE" : "UNKNOWN"),
@@ -73,7 +81,16 @@ function ProjectForm({ project, onClose }: { project?: Project; onClose: () => v
               name="clientName"
               defaultValue={project?.clientName ?? ""}
               placeholder="Студия, режиссёр, бренд"
+              list={clientSuggestions.length > 0 ? datalistId : undefined}
+              autoComplete="off"
             />
+            {clientSuggestions.length > 0 ? (
+              <datalist id={datalistId}>
+                {clientSuggestions.map((name) => (
+                  <option key={name} value={name} />
+                ))}
+              </datalist>
+            ) : null}
           </Field>
         </div>
 
@@ -292,38 +309,38 @@ function ProjectForm({ project, onClose }: { project?: Project; onClose: () => v
 
 export function ProjectDialog({
   project,
+  clientSuggestions = [],
   defaultOpen = false,
+  open: controlledOpen,
+  onOpenChange: controlledOnOpenChange,
+  hideTrigger = false,
   triggerLabel,
-  listenGlobalOpen = false,
 }: {
   project?: Project;
+  clientSuggestions?: string[];
   defaultOpen?: boolean;
+  open?: boolean;
+  onOpenChange?: (open: boolean) => void;
+  hideTrigger?: boolean;
   triggerLabel?: string;
-  listenGlobalOpen?: boolean;
 }) {
   const router = useRouter();
   const pathname = usePathname();
-  const isEdit = project != null;
-  const [open, setOpen] = useState(defaultOpen);
+  const [uncontrolledOpen, setUncontrolledOpen] = useState(defaultOpen);
+  const isControlled = controlledOpen !== undefined;
+  const open = isControlled ? controlledOpen : uncontrolledOpen;
 
   useEffect(() => {
-    if (defaultOpen) setOpen(true);
-  }, [defaultOpen]);
-
-  useEffect(() => {
-    if (!listenGlobalOpen || isEdit) return;
-    function onOpenDialog(event: Event) {
-      const custom = event as CustomEvent<OpenDialogKind>;
-      if (custom.detail === "project") {
-        setOpen(true);
-      }
-    }
-    window.addEventListener(OPEN_DIALOG_EVENT, onOpenDialog);
-    return () => window.removeEventListener(OPEN_DIALOG_EVENT, onOpenDialog);
-  }, [listenGlobalOpen, isEdit]);
+    if (defaultOpen && !isControlled) setUncontrolledOpen(true);
+  }, [defaultOpen, isControlled]);
 
   function handleOpenChange(nextOpen: boolean) {
-    setOpen(nextOpen);
+    if (isControlled) {
+      controlledOnOpenChange?.(nextOpen);
+    } else {
+      setUncontrolledOpen(nextOpen);
+    }
+
     if (!nextOpen && typeof window !== "undefined") {
       const params = new URLSearchParams(window.location.search);
       if (params.has("new")) {
@@ -336,13 +353,15 @@ export function ProjectDialog({
 
   return (
     <>
-      <Button
-        variant={project ? "ghost" : "default"}
-        size={project ? "sm" : "default"}
-        onClick={() => setOpen(true)}
-      >
-        {project ? "Изменить" : (triggerLabel ?? "Добавить проект")}
-      </Button>
+      {!hideTrigger ? (
+        <Button
+          variant={project ? "secondary" : "default"}
+          size={project ? "sm" : "default"}
+          onClick={() => handleOpenChange(true)}
+        >
+          {project ? "Изменить" : (triggerLabel ?? "Добавить проект")}
+        </Button>
+      ) : null}
 
       <Dialog
         open={open}
@@ -350,7 +369,13 @@ export function ProjectDialog({
         title={project ? "Редактировать проект" : "Новый проект"}
         className="max-w-2xl"
       >
-        {open ? <ProjectForm project={project} onClose={() => handleOpenChange(false)} /> : null}
+        {open ? (
+          <ProjectForm
+            project={project}
+            clientSuggestions={clientSuggestions}
+            onClose={() => handleOpenChange(false)}
+          />
+        ) : null}
       </Dialog>
     </>
   );

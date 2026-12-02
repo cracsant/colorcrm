@@ -52,7 +52,10 @@ export function KanbanSkeleton({ columns = 4 }: { columns?: number }) {
   return (
     <div className="flex gap-3 overflow-hidden pb-2">
       {Array.from({ length: columns }).map((_, index) => (
-        <div key={index} className="w-64 shrink-0 rounded-lg border border-border bg-surface">
+        <div
+          key={index}
+          className="min-w-[215px] flex-1 rounded-lg border border-border bg-surface"
+        >
           <div className="border-b border-border px-3 py-2">
             <Skeleton className="h-3 w-24" />
           </div>

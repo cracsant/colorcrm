@@ -106,7 +106,7 @@ export function Dialog({
   if (!open) return null;
 
   return (
-    <div className="fixed inset-0 z-50 flex items-start justify-center overflow-y-auto p-4 sm:items-center">
+    <div className="fixed inset-0 z-50 flex items-start justify-center overflow-y-auto p-3 sm:items-center sm:p-4">
       <div
         className="absolute inset-0 animate-[fade-in_150ms_ease-out] bg-black/70"
         onClick={() => onOpenChange(false)}
@@ -120,11 +120,11 @@ export function Dialog({
         aria-describedby={description ? descriptionId : undefined}
         tabIndex={-1}
         className={cn(
-          "relative z-10 my-8 w-full max-w-lg animate-[dialog-in_150ms_cubic-bezier(0.16,1,0.3,1)] rounded-lg border border-border bg-surface shadow-2xl focus:outline-none",
+          "relative z-10 my-4 w-full max-w-lg animate-[dialog-in_150ms_cubic-bezier(0.16,1,0.3,1)] rounded-lg border border-border bg-surface shadow-2xl focus:outline-none sm:my-8",
           className,
         )}
       >
-        <div className="flex items-start justify-between gap-4 border-b border-border px-5 py-4">
+        <div className="flex items-start justify-between gap-4 border-b border-border px-4 py-3.5 sm:px-5 sm:py-4">
           <div>
             <h2 className="text-base font-semibold">{title}</h2>
             {description ? (
@@ -136,13 +136,13 @@ export function Dialog({
           <button
             type="button"
             onClick={() => onOpenChange(false)}
-            className="rounded p-1 text-muted transition-colors hover:bg-surface-2 hover:text-text"
+            className="rounded p-1.5 text-muted transition-colors hover:bg-surface-2 hover:text-text"
             aria-label="Закрыть"
           >
             <X className="h-4 w-4" />
           </button>
         </div>
-        <div className="px-5 py-4">{children}</div>
+        <div className="px-4 py-3.5 sm:px-5 sm:py-4">{children}</div>
       </div>
     </div>
   );

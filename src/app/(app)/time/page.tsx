@@ -194,7 +194,7 @@ export default async function TimePage({
                 <Td className="text-right tabular">{entry.hours}</Td>
                 <Td className="text-muted">{entry.note ?? "—"}</Td>
                 <Td className="text-right">
-                  <div className="flex items-center justify-end gap-0.5 opacity-45 transition-opacity group-hover:opacity-100 focus-within:opacity-100">
+                  <div className="flex items-center justify-end gap-0.5 opacity-80 transition-opacity sm:opacity-45 sm:group-hover:opacity-100 focus-within:opacity-100">
                     <TimeEntryDialog
                       projects={
                         activeProjectIds.has(entry.projectId) ||

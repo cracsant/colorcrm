@@ -1,8 +1,10 @@
-import { AlertTriangle, Database, FolderOpen } from "lucide-react";
+import { AlertTriangle, Database, FolderOpen, ShieldCheck } from "lucide-react";
 import { PageHeader } from "@/components/page-header";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { BackupButton, CopyPath } from "@/components/backup-button";
+import { LogoutButton } from "@/components/logout-button";
 import { CancelRestoreButton, RestoreBackupButton } from "@/components/restore-backup";
+import { getAuthConfig } from "@/lib/auth";
 import { listBackups } from "@/lib/backup";
 import { getBackupsDir, getDbPath } from "@/lib/paths";
 import { getPendingRestore } from "@/lib/restore";
@@ -23,6 +25,7 @@ export default function SettingsPage() {
   const backupsDir = getBackupsDir();
   const backups = listBackups();
   const pending = getPendingRestore();
+  const auth = getAuthConfig();
 
   return (
     <div className="max-w-4xl">
@@ -39,7 +42,7 @@ export default function SettingsPage() {
             <CardContent className="space-y-3 text-sm">
               <p>
                 База будет заменена копией <span className="font-medium">{pending.source}</span> при
-                следующем запуске приложения. Сейчас данные ещё не тронуты.
+                следующем запуске сервера. Сейчас данные ещё не тронуты.
               </p>
               <div className="flex flex-wrap items-center gap-2">
                 <CancelRestoreButton />
@@ -66,9 +69,11 @@ export default function SettingsPage() {
               <p className="mb-1 text-xs text-muted">Папка резервных копий</p>
               <CopyPath path={backupsDir} />
             </div>
-            <div className="flex items-center gap-2 pt-1">
+            <div className="flex flex-wrap items-center gap-2 pt-1">
               <BackupButton />
-              <span className="text-xs text-muted">Копия создаётся и при каждом запуске</span>
+              <span className="text-xs text-muted">
+                Копия создаётся при каждом запуске и ежедневно в 04:00
+              </span>
             </div>
           </CardContent>
         </Card>
@@ -109,21 +114,46 @@ export default function SettingsPage() {
               </>
             )}
             <p className="mt-3 text-xs text-muted">
-              «Восстановить» заменяет базу выбранной копией при следующем запуске. Перед заменой
-              автоматически сохраняется копия текущей базы — файл
+              «Восстановить» перезапускает сервер и заменяет базу выбранной копией на старте. Перед
+              заменой автоматически сохраняется копия текущей базы — файл
               <span className="font-medium"> crm-before-restore-*.db</span>: из него тоже можно
               восстановиться, если выбрали не ту копию.
             </p>
           </CardContent>
         </Card>
 
+        {auth.mode === "enabled" ? (
+          <Card>
+            <CardHeader>
+              <CardTitle className="flex items-center gap-2">
+                <ShieldCheck className="h-4 w-4 text-success" /> Доступ и сессия
+              </CardTitle>
+            </CardHeader>
+            <CardContent className="flex flex-wrap items-center justify-between gap-3 text-sm">
+              <p className="text-muted">
+                Вход защищён паролем
+                {auth.username ? (
+                  <>
+                    {" "}
+                    (логин <span className="font-medium text-text">{auth.username}</span>)
+                  </>
+                ) : null}
+                . Смена <code className="rounded bg-surface-2 px-1 text-xs">CRM_PASSWORD</code> в{" "}
+                <code className="rounded bg-surface-2 px-1 text-xs">docker-compose.yml</code>{" "}
+                автоматически разлогинит все устройства.
+              </p>
+              <LogoutButton variant="button" />
+            </CardContent>
+          </Card>
+        ) : null}
+
         <Card>
           <CardHeader>
             <CardTitle>О приложении</CardTitle>
           </CardHeader>
           <CardContent className="text-sm text-muted">
-            <p>ColorCRM {packageJson.version} — локальная CRM для колориста.</p>
-            <p className="mt-1">Данные не покидают этот компьютер.</p>
+            <p>ColorCRM {packageJson.version} — self-hosted CRM для колориста.</p>
+            <p className="mt-1">Данные хранятся локально в SQLite на вашем сервере.</p>
             <p className="mt-1">
               Налог НПД: 4% с физлиц, 6% с юрлиц. Указывается в карточке проекта.
             </p>

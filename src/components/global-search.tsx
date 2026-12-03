@@ -107,7 +107,7 @@ export function GlobalSearch() {
       ) : (
         <kbd
           aria-hidden="true"
-          className="pointer-events-none absolute right-2.5 top-1/2 -translate-y-1/2 rounded border border-border bg-surface px-1.5 py-0.5 font-mono text-[11px] leading-none text-muted"
+          className="pointer-events-none absolute right-2.5 top-1/2 hidden -translate-y-1/2 rounded border border-border bg-surface px-1.5 py-0.5 font-mono text-[11px] leading-none text-muted sm:inline-block"
         >
           /
         </kbd>

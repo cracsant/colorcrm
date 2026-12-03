@@ -114,7 +114,7 @@ export function ProjectStatusBar({
               disabled={pending}
               onClick={() => selectStatus(item)}
               className={cn(
-                "flex items-center gap-2 rounded-md border px-2.5 py-2 text-left text-xs transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent disabled:opacity-70",
+                "flex items-center gap-2 rounded-md border px-2.5 py-2.5 text-left text-xs transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent disabled:opacity-70 sm:py-2",
                 isCurrent
                   ? cn("font-medium", ACTIVE_TONE[item] ?? "border-accent bg-accent/15 text-accent")
                   : isPassed

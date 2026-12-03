@@ -2,7 +2,7 @@
 
 import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
-import { RotateCcw } from "lucide-react";
+import { Loader2, RotateCcw } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Dialog } from "@/components/ui/dialog";
@@ -12,15 +12,34 @@ import { cancelPendingRestore, restoreFromBackup } from "@/lib/actions/backup";
 
 const CONFIRM_WORD = "восстановить";
 
+async function waitForServerRestart(): Promise<boolean> {
+  // Даём процессу время завершить старый сервер до начала опроса.
+  await new Promise((resolve) => setTimeout(resolve, 1500));
+
+  const deadline = Date.now() + 30_000;
+  while (Date.now() < deadline) {
+    try {
+      const response = await fetch("/api/health", { cache: "no-store" });
+      if (response.ok) return true;
+    } catch {
+      // Сервер ещё перезапускается — ждём следующую попытку.
+    }
+    await new Promise((resolve) => setTimeout(resolve, 800));
+  }
+  return false;
+}
+
 /** Восстановление разрушительное, поэтому просим ввести слово, а не нажать «Да». */
 export function RestoreBackupButton({ name }: { name: string }) {
   const router = useRouter();
   const [open, setOpen] = useState(false);
   const [typed, setTyped] = useState("");
+  const [restarting, setRestarting] = useState(false);
   const [pending, startTransition] = useTransition();
   const ready = typed.trim().toLowerCase() === CONFIRM_WORD;
 
   function handleOpenChange(nextOpen: boolean) {
+    if (restarting) return;
     setOpen(nextOpen);
     if (!nextOpen) setTyped("");
   }
@@ -32,14 +51,28 @@ export function RestoreBackupButton({ name }: { name: string }) {
     startTransition(async () => {
       try {
         const result = await restoreFromBackup(formData);
-        if (result.ok) {
+        if (!result.ok) {
+          toast.error(result.error);
+          return;
+        }
+
+        if (result.data?.autoRestart) {
+          setRestarting(true);
+          toast.message("Перезапускаю сервер для применения копии…");
+          const backUp = await waitForServerRestart();
+          if (backUp) {
+            window.location.reload();
+          } else {
+            setRestarting(false);
+            handleOpenChange(false);
+            toast.warning("Сервер ещё перезапускается — обновите страницу через пару секунд.");
+          }
+        } else {
           handleOpenChange(false);
           toast.success("Восстановление заказано", {
-            description: "Закройте приложение и запустите снова — база заменится при старте.",
+            description: "Перезапустите сервер, чтобы база заменилась при старте.",
           });
           router.refresh();
-        } else {
-          toast.error(result.error);
         }
       } catch {
         toast.error("Не удалось заказать восстановление");
@@ -65,36 +98,50 @@ export function RestoreBackupButton({ name }: { name: string }) {
         title="Восстановить базу из копии"
         description={name}
       >
-        <div className="space-y-4 text-sm">
-          <div className="rounded-md border border-warning/40 bg-warning/10 p-3 text-xs text-warning">
-            Текущая база будет заменена этой копией. Все проекты, платежи и часы, добавленные после
-            неё, исчезнут. Копия текущей базы сохранится автоматически — файл
-            <span className="font-medium"> crm-before-restore-*.db</span> в папке бэкапов.
+        {restarting ? (
+          <div className="flex flex-col items-center gap-3 py-6 text-center text-sm">
+            <Loader2 className="h-6 w-6 animate-spin text-accent" />
+            <p className="font-medium">Перезапускаю сервер для применения копии…</p>
+            <p className="text-xs text-muted">
+              Обычно это занимает 2–3 секунды. Страница обновится автоматически.
+            </p>
           </div>
+        ) : (
+          <div className="space-y-4 text-sm">
+            <div className="rounded-md border border-warning/40 bg-warning/10 p-3 text-xs text-warning">
+              Текущая база будет заменена этой копией. Все проекты, платежи и часы, добавленные
+              после неё, исчезнут. Копия текущей базы сохранится автоматически — файл
+              <span className="font-medium"> crm-before-restore-*.db</span> в папке бэкапов.
+            </div>
 
-          <p className="text-xs text-muted">
-            Замена произойдёт при следующем запуске приложения: под открытой базой SQLite файл не
-            подменить. После подтверждения закройте окно и запустите ColorCRM снова.
-          </p>
+            <p className="text-xs text-muted">
+              После подтверждения сервер автоматически перезапустится (2–3 секунды), подменит файл
+              базы и обновит страницу.
+            </p>
 
-          <Field label={`Введите «${CONFIRM_WORD}», чтобы подтвердить`}>
-            <Input
-              value={typed}
-              onChange={(event) => setTyped(event.target.value)}
-              placeholder={CONFIRM_WORD}
-              autoComplete="off"
-            />
-          </Field>
+            <Field label={`Введите «${CONFIRM_WORD}», чтобы подтвердить`}>
+              <Input
+                value={typed}
+                onChange={(event) => setTyped(event.target.value)}
+                placeholder={CONFIRM_WORD}
+                autoComplete="off"
+              />
+            </Field>
 
-          <div className="flex justify-end gap-2">
-            <Button variant="secondary" onClick={() => handleOpenChange(false)} disabled={pending}>
-              Отмена
-            </Button>
-            <Button variant="danger" onClick={onRestore} disabled={!ready || pending}>
-              {pending ? "Заказываю…" : "Восстановить"}
-            </Button>
+            <div className="flex justify-end gap-2">
+              <Button
+                variant="secondary"
+                onClick={() => handleOpenChange(false)}
+                disabled={pending}
+              >
+                Отмена
+              </Button>
+              <Button variant="danger" onClick={onRestore} disabled={!ready || pending}>
+                {pending ? "Заказываю…" : "Восстановить"}
+              </Button>
+            </div>
           </div>
-        </div>
+        )}
       </Dialog>
     </>
   );

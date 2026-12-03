@@ -5,6 +5,7 @@ import { revalidatePath } from "next/cache";
 import { eq } from "drizzle-orm";
 import type { z } from "zod";
 import { PROJECT_STATUSES } from "@/lib/constants";
+import { assertActionAuth } from "@/lib/auth-server";
 import { todayISO } from "@/lib/dates";
 import { db } from "@/lib/db";
 import { payments, projectExtras, projects, timeEntries } from "@/lib/db/schema";
@@ -70,6 +71,9 @@ function parseOptionalAmount(
 
 export async function createProject(formData: FormData): Promise<ActionResult<string>> {
   try {
+    const authError = await assertActionAuth();
+    if (authError) return authError;
+
     const parsed = projectSchema.safeParse(formToObject(formData));
     if (!parsed.success) {
       return { ok: false, error: "Проверьте поля", fieldErrors: fieldErrors(parsed.error) };
@@ -108,6 +112,9 @@ export async function createProject(formData: FormData): Promise<ActionResult<st
 
 export async function updateProject(formData: FormData): Promise<ActionResult> {
   try {
+    const authError = await assertActionAuth();
+    if (authError) return authError;
+
     const id = String(formData.get("id") ?? "");
     if (!id) return { ok: false, error: "Проект не найден" };
 
@@ -167,6 +174,9 @@ export async function updateProject(formData: FormData): Promise<ActionResult> {
 
 export async function updateProjectStatus(formData: FormData): Promise<ActionResult> {
   try {
+    const authError = await assertActionAuth();
+    if (authError) return authError;
+
     const id = String(formData.get("id") ?? "");
     const status = String(formData.get("status") ?? "");
 
@@ -194,6 +204,9 @@ export async function updateProjectStatus(formData: FormData): Promise<ActionRes
 
 export async function setProjectUnitsDone(formData: FormData): Promise<ActionResult> {
   try {
+    const authError = await assertActionAuth();
+    if (authError) return authError;
+
     const parsed = projectUnitsSchema.safeParse(formToObject(formData));
     if (!parsed.success) {
       return { ok: false, error: "Проверьте поля", fieldErrors: fieldErrors(parsed.error) };
@@ -225,6 +238,9 @@ export async function closeProject(
   options?: { recordPayment?: boolean },
 ): Promise<ActionResult<{ paymentRecorded: boolean; paidMinor: number }>> {
   try {
+    const authError = await assertActionAuth();
+    if (authError) return authError;
+
     const parsed = closeProjectSchema.safeParse({
       id,
       recordPayment: options?.recordPayment ?? false,
@@ -313,6 +329,9 @@ export async function closeProject(
 
 export async function archiveProject(formData: FormData): Promise<ActionResult> {
   try {
+    const authError = await assertActionAuth();
+    if (authError) return authError;
+
     const id = String(formData.get("id") ?? "");
     if (!id) return { ok: false, error: "Проект не найден" };
 
@@ -334,6 +353,9 @@ export async function archiveProject(formData: FormData): Promise<ActionResult> 
 
 export async function unarchiveProject(formData: FormData): Promise<ActionResult> {
   try {
+    const authError = await assertActionAuth();
+    if (authError) return authError;
+
     const id = String(formData.get("id") ?? "");
     if (!id) return { ok: false, error: "Проект не найден" };
 
@@ -354,6 +376,9 @@ export async function unarchiveProject(formData: FormData): Promise<ActionResult
 
 export async function updateProjectNotes(id: string, notes: string): Promise<ActionResult> {
   try {
+    const authError = await assertActionAuth();
+    if (authError) return authError;
+
     const parsed = updateProjectNotesSchema.safeParse({ id, notes });
     if (!parsed.success) {
       return { ok: false, error: "Проверьте поля", fieldErrors: fieldErrors(parsed.error) };
@@ -376,6 +401,9 @@ export async function updateProjectNotes(id: string, notes: string): Promise<Act
 
 export async function deleteProject(formData: FormData): Promise<ActionResult> {
   try {
+    const authError = await assertActionAuth();
+    if (authError) return authError;
+
     const id = String(formData.get("id") ?? "");
     if (!id) return { ok: false, error: "Проект не найден" };
 

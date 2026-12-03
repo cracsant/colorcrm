@@ -33,6 +33,43 @@ const globalForDb = globalThis as unknown as { __crmConnection?: Connection };
 const connection = globalForDb.__crmConnection ?? createConnection();
 globalForDb.__crmConnection = connection;
 
+/**
+ * Сбрасывает WAL в основной файл базы, не закрывая соединение.
+ * Безопасно вызывать при получении SIGTERM/SIGINT до окончания активных запросов.
+ */
+export function checkpointDatabaseSafely(): void {
+  const active = globalForDb.__crmConnection;
+  if (!active || !active.sqlite.open) return;
+  try {
+    active.sqlite.pragma("wal_checkpoint(TRUNCATE)");
+  } catch (error) {
+    console.error("[ColorCRM] Ошибка wal_checkpoint:", error);
+  }
+}
+
+/**
+ * Делает финальный `wal_checkpoint(TRUNCATE)` и закрывает соединение SQLite.
+ * Идемпотентна: повторный вызов ничего не делает.
+ */
+export function closeDatabaseSafely(): void {
+  const active = globalForDb.__crmConnection;
+  if (!active) return;
+  globalForDb.__crmConnection = undefined;
+  if (!active.sqlite.open) return;
+
+  try {
+    active.sqlite.pragma("wal_checkpoint(TRUNCATE)");
+  } catch (error) {
+    console.error("[ColorCRM] Ошибка wal_checkpoint перед закрытием:", error);
+  }
+
+  try {
+    active.sqlite.close();
+  } catch (error) {
+    console.error("[ColorCRM] Ошибка закрытия базы данных:", error);
+  }
+}
+
 export const sqlite = connection.sqlite;
 export const db = connection.db;
 export { schema };

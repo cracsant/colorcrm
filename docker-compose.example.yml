@@ -1,0 +1,28 @@
+# Пример конфигурации ColorCRM для self-hosted запуска на сервере.
+#
+# 1. Скопируйте файл как docker-compose.yml и ограничьте права:
+#      cp docker-compose.example.yml docker-compose.yml
+#      chmod 600 docker-compose.yml
+# 2. Задайте уникальный CRM_PASSWORD (избегайте символа $ или экранируйте как $$)
+#    и при желании CRM_USERNAME (если убрать — вход будет только по паролю).
+# 3. Подготовьте папку данных под UID/GID контейнера (1001:1001):
+#      mkdir -p ./data && sudo chown -R 1001:1001 ./data
+# 4. Запустите:
+#      docker compose up -d
+#
+# Внутри образа уже зашиты CRM_DATA_DIR=/data и CRM_REQUIRE_AUTH=true.
+# Приложение слушает только 127.0.0.1:3000 — снаружи его публикует reverse proxy (Caddy).
+
+services:
+  colorcrm:
+    image: ghcr.io/cracsant/colorcrm:latest
+    container_name: colorcrm
+    restart: unless-stopped
+    environment:
+      - TZ=Europe/Moscow
+      - CRM_USERNAME=alex
+      - CRM_PASSWORD=change-me-to-a-unique-password
+    ports:
+      - "127.0.0.1:3000:3000"
+    volumes:
+      - ./data:/data

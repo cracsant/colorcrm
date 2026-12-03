@@ -10,12 +10,14 @@ import type { SidebarIndicators } from "@/lib/queries/projects";
 
 export function AppShell({
   children,
+  authEnabled = false,
   indicators,
   clientSuggestions,
   paymentProjects,
   timeProjects,
 }: {
   children: React.ReactNode;
+  authEnabled?: boolean;
   indicators: SidebarIndicators;
   clientSuggestions: string[];
   paymentProjects: ProjectOption[];
@@ -52,6 +54,7 @@ export function AppShell({
       ) : null}
 
       <AppSidebar
+        authEnabled={authEnabled}
         indicators={indicators}
         className={
           mobileMenuOpen ? "fixed inset-y-0 left-0 z-50 flex md:static md:z-auto" : "hidden md:flex"

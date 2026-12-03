@@ -10,7 +10,7 @@ dist/
 build/
 *.tsbuildinfo
 
-# База данных (данные живут в Documents\ColorCRM)
+# База данных и локальные данные Docker
 *.db
 *.db-shm
 *.db-wal
@@ -18,9 +18,9 @@ data/
 .tmp-data/
 .tmp-*/
 
-# Состояние локального лаунчера
-.crm-server.json
-crm-server.log
+# Реальный docker-compose.yml с паролем хранится только на сервере
+docker-compose.yml
+docker-compose.override.yml
 
 # Переменные окружения
 .env

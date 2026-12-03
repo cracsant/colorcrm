@@ -85,7 +85,10 @@ export function requestRestore(name: string): { ok: true } | { ok: false; error:
 /** Отменяет заказанное восстановление. */
 export function cancelRestore(): void {
   removeIfExists(markerPath());
-  removeIfExists(pendingDbPath());
+  const pending = pendingDbPath();
+  removeIfExists(pending);
+  removeIfExists(`${pending}-wal`);
+  removeIfExists(`${pending}-shm`);
 }
 
 function stamp(): string {

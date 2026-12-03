@@ -3,6 +3,7 @@
 import { randomUUID } from "node:crypto";
 import { revalidatePath } from "next/cache";
 import { and, eq, ne } from "drizzle-orm";
+import { assertActionAuth } from "@/lib/auth-server";
 import { db } from "@/lib/db";
 import { timeEntries } from "@/lib/db/schema";
 import { MAX_PROJECT_HOURS } from "@/lib/money";
@@ -20,6 +21,9 @@ function revalidateTime(projectId: string) {
 
 export async function createTimeEntry(formData: FormData): Promise<ActionResult> {
   try {
+    const authError = await assertActionAuth();
+    if (authError) return authError;
+
     const parsed = timeEntrySchema.safeParse(formToObject(formData));
     if (!parsed.success) {
       return { ok: false, error: "Проверьте поля", fieldErrors: fieldErrors(parsed.error) };
@@ -56,6 +60,9 @@ export async function createTimeEntry(formData: FormData): Promise<ActionResult>
 
 export async function updateTimeEntry(formData: FormData): Promise<ActionResult> {
   try {
+    const authError = await assertActionAuth();
+    if (authError) return authError;
+
     const id = String(formData.get("id") ?? "");
     if (!id) return { ok: false, error: "Запись не найдена" };
 
@@ -98,6 +105,9 @@ export async function updateTimeEntry(formData: FormData): Promise<ActionResult>
 
 export async function deleteTimeEntry(formData: FormData): Promise<ActionResult> {
   try {
+    const authError = await assertActionAuth();
+    if (authError) return authError;
+
     const id = String(formData.get("id") ?? "");
     const projectId = String(formData.get("projectId") ?? "");
     if (!id || !projectId) return { ok: false, error: "Запись не найдена" };

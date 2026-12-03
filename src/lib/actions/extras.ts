@@ -3,6 +3,7 @@
 import { randomUUID } from "node:crypto";
 import { revalidatePath } from "next/cache";
 import { eq } from "drizzle-orm";
+import { assertActionAuth } from "@/lib/auth-server";
 import { db } from "@/lib/db";
 import { projectExtras } from "@/lib/db/schema";
 import { toMinor } from "@/lib/money";
@@ -29,6 +30,9 @@ function parseAmount(value: string): { ok: true; minor: number } | { ok: false; 
 
 export async function createExtra(formData: FormData): Promise<ActionResult> {
   try {
+    const authError = await assertActionAuth();
+    if (authError) return authError;
+
     const parsed = extraSchema.safeParse(formToObject(formData));
     if (!parsed.success) {
       return { ok: false, error: "Проверьте поля", fieldErrors: fieldErrors(parsed.error) };
@@ -60,6 +64,9 @@ export async function createExtra(formData: FormData): Promise<ActionResult> {
 
 export async function updateExtra(formData: FormData): Promise<ActionResult> {
   try {
+    const authError = await assertActionAuth();
+    if (authError) return authError;
+
     const id = String(formData.get("id") ?? "");
     if (!id) return { ok: false, error: "Доплата не найдена" };
 
@@ -97,6 +104,9 @@ export async function updateExtra(formData: FormData): Promise<ActionResult> {
 
 export async function deleteExtra(formData: FormData): Promise<ActionResult> {
   try {
+    const authError = await assertActionAuth();
+    if (authError) return authError;
+
     const id = String(formData.get("id") ?? "");
     const projectId = String(formData.get("projectId") ?? "");
     if (!id || !projectId) return { ok: false, error: "Доплата не найдена" };

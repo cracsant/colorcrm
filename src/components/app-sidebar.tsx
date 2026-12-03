@@ -4,6 +4,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { CalendarDays, FolderKanban, LayoutDashboard, Settings, Wallet, X } from "lucide-react";
 import { ColorCrmLogo } from "@/components/logo";
+import { LogoutButton } from "@/components/logout-button";
 import { ShortcutsHelpDialog } from "@/components/shortcuts-help-dialog";
 import type { SidebarIndicators } from "@/lib/queries/projects";
 import { cn } from "@/lib/utils";
@@ -16,11 +17,13 @@ const ITEMS = [
 ];
 
 export function AppSidebar({
+  authEnabled = false,
   indicators,
   className,
   onNavigate,
   onCloseMobile,
 }: {
+  authEnabled?: boolean;
   indicators?: SidebarIndicators;
   className?: string;
   onNavigate?: () => void;
@@ -104,6 +107,7 @@ export function AppSidebar({
           Настройки
         </Link>
         <ShortcutsHelpDialog onBeforeOpen={onNavigate} />
+        {authEnabled ? <LogoutButton variant="sidebar" onBeforeLogout={onNavigate} /> : null}
       </div>
     </aside>
   );

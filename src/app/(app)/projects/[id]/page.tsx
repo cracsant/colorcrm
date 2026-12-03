@@ -303,7 +303,7 @@ export default async function ProjectDetailPage({ params }: { params: Promise<{ 
                       </div>
                       <div className="flex shrink-0 items-center gap-1.5">
                         <Money minor={extra.amountMinor} currency={project.currency} />
-                        <div className="flex items-center gap-0.5 opacity-55 transition-opacity group-hover:opacity-100 focus-within:opacity-100">
+                        <div className="flex items-center gap-0.5 opacity-85 transition-opacity sm:opacity-55 sm:group-hover:opacity-100 focus-within:opacity-100">
                           <ExtraDialog projectId={project.id} extra={extra} />
                           <ConfirmButton
                             action={deleteExtra}
@@ -363,7 +363,7 @@ export default async function ProjectDetailPage({ params }: { params: Promise<{ 
                             </span>
                           ) : null}
                         </span>
-                        <span className="flex items-center gap-0.5 opacity-55 transition-opacity group-hover:opacity-100 focus-within:opacity-100">
+                        <span className="flex items-center gap-0.5 opacity-85 transition-opacity sm:opacity-55 sm:group-hover:opacity-100 focus-within:opacity-100">
                           <PaymentDialog
                             projects={projectOptions}
                             projectId={project.id}
@@ -472,7 +472,7 @@ export default async function ProjectDetailPage({ params }: { params: Promise<{ 
                         <span className="tabular">{entry.hours} ч</span>
                         {entry.note ? ` · ${entry.note}` : ""}
                       </span>
-                      <span className="flex shrink-0 items-center gap-0.5 opacity-55 transition-opacity group-hover:opacity-100 focus-within:opacity-100">
+                      <span className="flex shrink-0 items-center gap-0.5 opacity-85 transition-opacity sm:opacity-55 sm:group-hover:opacity-100 focus-within:opacity-100">
                         <TimeEntryDialog
                           projects={projectOptions}
                           projectId={project.id}
@@ -527,7 +527,7 @@ export default async function ProjectDetailPage({ params }: { params: Promise<{ 
                         )}
                         {revision.note ? ` · ${revision.note}` : ""}
                       </span>
-                      <span className="flex shrink-0 items-center gap-0.5 opacity-55 transition-opacity group-hover:opacity-100 focus-within:opacity-100">
+                      <span className="flex shrink-0 items-center gap-0.5 opacity-85 transition-opacity sm:opacity-55 sm:group-hover:opacity-100 focus-within:opacity-100">
                         <RevisionDialog projectId={project.id} revision={revision} />
                         <ConfirmButton
                           action={deleteRevision}

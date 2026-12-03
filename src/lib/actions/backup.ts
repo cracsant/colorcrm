@@ -1,13 +1,18 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
+import { assertActionAuth } from "@/lib/auth-server";
 import { backupDatabase } from "@/lib/backup";
+import { closeDatabaseSafely } from "@/lib/db";
 import { cancelRestore, requestRestore } from "@/lib/restore";
 import { handleActionError } from "./errors";
 import type { ActionResult } from "./types";
 
 export async function createBackup(): Promise<ActionResult<string>> {
   try {
+    const authError = await assertActionAuth();
+    if (authError) return authError;
+
     const destination = await backupDatabase();
     revalidatePath("/settings");
     return { ok: true, data: destination ?? "" };
@@ -17,17 +22,34 @@ export async function createBackup(): Promise<ActionResult<string>> {
 }
 
 /**
- * Заказывает восстановление из копии. Файл базы подменится при следующем
- * запуске приложения — под открытым соединением SQLite это невозможно.
+ * Заказывает восстановление из копии. В production/Docker инициирует мягкий
+ * выход процесса через 500 мс (после отправки ответа клиенту) — Docker с
+ * `restart: unless-stopped` автоматически поднимет контейнер за 2–3 секунды,
+ * и `applyPendingRestore()` применит копию на старте.
  */
-export async function restoreFromBackup(formData: FormData): Promise<ActionResult> {
+export async function restoreFromBackup(
+  formData: FormData,
+): Promise<ActionResult<{ autoRestart: boolean }>> {
   try {
+    const authError = await assertActionAuth();
+    if (authError) return authError;
+
     const name = String(formData.get("name") ?? "");
     const result = requestRestore(name);
     if (!result.ok) return result;
 
     revalidatePath("/settings");
-    return { ok: true };
+
+    const autoRestart = process.env.NODE_ENV === "production";
+    if (autoRestart) {
+      setTimeout(() => {
+        console.log("[ColorCRM] Перезапуск сервера для применения резервной копии...");
+        closeDatabaseSafely();
+        process.exit(0);
+      }, 500).unref();
+    }
+
+    return { ok: true, data: { autoRestart } };
   } catch (err) {
     return handleActionError(err, "Не удалось заказать восстановление");
   }
@@ -35,6 +57,9 @@ export async function restoreFromBackup(formData: FormData): Promise<ActionResul
 
 export async function cancelPendingRestore(): Promise<ActionResult> {
   try {
+    const authError = await assertActionAuth();
+    if (authError) return authError;
+
     cancelRestore();
     revalidatePath("/settings");
     return { ok: true };

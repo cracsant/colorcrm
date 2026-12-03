@@ -20,7 +20,9 @@ v3.7.0: добавлен режим скрытия сумм — кнопка с 
 
 v3.8.0: комплексная доработка UX и визуальной части (M16) — нейтральный графит (`#0e0e10 / #17171a / #212126`), поля на `bg-surface-2`, тёмные скроллбары, `max-w-6xl` для широких экранов, глобальные быстрые диалоги в `AppShell` без редиректа, пересобранные экраны «Сегодня» (KPI-полоса, просрочки дедлайнов и оплат, «Должники» с кнопкой «Оплачено»), «Проекты» (единый тулбар, умный поиск по вкладкам, обновлённый канбан с прогрессом и `+1 ч`), «Карточка проекта» (интерактивная 6-шаговая шкала статуса, меню `•••`, две колонки «Деньги / Производство», вынос «Объёма», эффективная ставка ₽/ч, кликабельный заказчик), «Финансы» (вкладки «Обзор и дебиторка» / «Итоги года», Дебиторка наверху, CSS-полоски динамики) и «Часы» (переключатель месяцев `← →`, доли часов по проектам), плюс автоподсказка заказчиков, запоминание способа оплаты, пресеты часов и единый формат дат. 152 теста в 8 файлах.
 
-Осталось: проверка портативной сборки на другом ПК. Дальше — `docs/IMPROVEMENTS.md`.
+v4.0.0: полный переход на Docker-only / Self-Hosted (M17) — отказ от портативной Windows-сборки, однопользовательская авторизация (`CRM_USERNAME` + `CRM_PASSWORD`, `/data/.auth-secret`, автосброс при смене пароля, rate-limit, Node.js middleware + defense-in-depth, `/login`, кнопка «Выйти»), серверная надёжность 24/7 (ежедневный автобэкап в 04:00, `SIGTERM`/`SIGINT` с `wal_checkpoint(TRUNCATE)`, автоперезапуск контейнера при восстановлении из бэкапа в UI, `/api/health`, `tzdata` / `TZ`), multi-stage `Dockerfile` + `docker-compose.example.yml` + GitHub Actions для multi-arch `ghcr.io/cracsant/colorcrm`, PWA-манифест и мобильная полировка экранов (375–430 px). 171 тест в 10 файлах.
+
+Дальше — `docs/IMPROVEMENTS.md`.
 
 ---
 
@@ -275,3 +277,15 @@ v3.8.0: комплексная доработка UX и визуальной ч�
 - [x] **M16-6** Пересборка «Карточки проекта»: чистая шапка с меню `•••` и кликабельным заказчиком, 6-шаговая шкала статуса, 2 колонки «Деньги / Производство», вынос «Объёма», эффективная ставка ₽/ч для фикса, inline-клик по заметкам
 - [x] **M16-7** Пересборка «Финансов» и «Часов»: вкладки «Обзор / Итоги года», Дебиторка наверху, навигация по месяцам `← →`, CSS-полоски в годовой сводке и часах, единый формат дат
 - [x] **M16-8** Проверка на демо-данных, `npm run verify`, `npm run build`, обновление `docs/UI.md`, `CLAUDE.md`, `docs/JOURNAL.md`
+
+---
+
+## M17 — Переход на Docker-only / Self-Hosted (v4.0.0, план: `docs/PLAN-DOCKER-SELFHOST.md`)
+
+- [x] **M17-1** Однопользовательская авторизация: `src/lib/auth.ts`, `src/lib/auth-server.ts`, `src/middleware.ts` (`runtime: "nodejs"`), `/api/auth/login` (rate-limit), `/api/auth/logout`, `/login`, `LoginForm`, `LogoutButton`, защита `(app)/layout.tsx`, всех Server Actions и `/api/export/payments`, 16 unit-тестов (`src/lib/auth.test.ts`)
+- [x] **M17-2** Серверная надёжность 24/7: ежедневный автобэкап в 04:00 (`src/lib/backup-scheduler.ts` + 3 теста), `SIGTERM`/`SIGINT` с `wal_checkpoint(TRUNCATE)` и закрытием SQLite, `/api/health`, автоперезапуск контейнера при восстановлении из бэкапа в UI с ожиданием `/api/health`, `tzdata` / `TZ`
+- [x] **M17-3** Полное удаление портативной Windows-сборки: `scripts/launcher/`, `scripts/dev/`, `scripts/package-portable.mjs`, `scripts/launch.mjs`, `scripts/stop.mjs`, `src/app/api/shutdown/`, `docs/PORTABLE.md`, очистка `package.json`, `.gitignore`, `.gitattributes`
+- [x] **M17-4** Docker и CI/CD: multi-stage `Dockerfile` (`node:22-bookworm-slim`, UID/GID `1001:1001`), `.dockerignore`, `docker-compose.example.yml`, `.github/workflows/docker-publish.yml` (verify + multi-arch `amd64`/`arm64` → `ghcr.io/cracsant/colorcrm`)
+- [x] **M17-5** PWA и мобильный UX: `src/app/manifest.ts`, `viewport`/`appleWebApp` в `layout.tsx`, мобильная полировка диалогов, таблиц, дашборда, фильтров, `TopBar` и `ProjectStatusBar` под ширину 375–430 px
+- [x] **M17-6** Документация и аудит: `docs/SELFHOST.md`, `docs/DECISIONS.md` (ADR-017), `docs/RELEASES.md`, `docs/ARCHITECTURE.md`, `docs/SECURITY.md`, `docs/PRODUCT.md`, `docs/QUALITY.md`, `docs/ROADMAP.md`, `docs/UI.md`, `CLAUDE.md`, `README.md`, `TASKS.md`, `docs/JOURNAL.md`
+- [x] **M17-7** Полная проверка: `npm run verify`, `npm run audit:exports`, `docker build` и живой прогон всех сценариев в `docker compose up -d`

@@ -163,12 +163,12 @@ export default async function ProjectsPage({
 
       {/* Единый тулбар: вкладки слева, переключатель вида справа (только для активных) */}
       <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
-        <div className="flex w-fit gap-1 rounded-md border border-border bg-surface p-1">
+        <div className="flex max-w-full gap-1 overflow-x-auto rounded-md border border-border bg-surface p-1">
           <Link
             href={`/projects${buildQuery({ q })}`}
             aria-current={tab === "active" ? "page" : undefined}
             className={cn(
-              "rounded px-3 py-1 text-xs transition-colors",
+              "whitespace-nowrap rounded px-3 py-1 text-xs transition-colors",
               tab === "active"
                 ? "bg-surface-2 font-medium text-text"
                 : "text-muted hover:text-text",
@@ -180,7 +180,7 @@ export default async function ProjectsPage({
             href={`/projects${buildQuery({ tab: "completed", q })}`}
             aria-current={tab === "completed" ? "page" : undefined}
             className={cn(
-              "flex items-center gap-1 rounded px-3 py-1 text-xs transition-colors",
+              "flex items-center gap-1 whitespace-nowrap rounded px-3 py-1 text-xs transition-colors",
               tab === "completed"
                 ? "bg-surface-2 font-medium text-text"
                 : "text-muted hover:text-text",
@@ -193,7 +193,7 @@ export default async function ProjectsPage({
             href={`/projects${buildQuery({ tab: "archive", q })}`}
             aria-current={tab === "archive" ? "page" : undefined}
             className={cn(
-              "flex items-center gap-1 rounded px-3 py-1 text-xs transition-colors",
+              "flex items-center gap-1 whitespace-nowrap rounded px-3 py-1 text-xs transition-colors",
               tab === "archive"
                 ? "bg-surface-2 font-medium text-text"
                 : "text-muted hover:text-text",
@@ -252,10 +252,14 @@ export default async function ProjectsPage({
           name="q"
           defaultValue={q ?? ""}
           placeholder="Поиск по проекту или заказчику"
-          className="w-64"
+          className="w-full sm:w-64"
         />
         {tab === "active" ? (
-          <Select name="status" defaultValue={status ?? ""} className="w-40">
+          <Select
+            name="status"
+            defaultValue={status ?? ""}
+            className="min-w-[140px] flex-1 sm:w-40 sm:flex-none"
+          >
             <option value="">Все статусы</option>
             {PROJECT_STATUSES.map((item) => (
               <option key={item} value={item}>
@@ -448,7 +452,7 @@ export default async function ProjectsPage({
                   )}
                 </Td>
                 <Td>
-                  <div className="opacity-45 transition-opacity group-hover:opacity-100 focus-within:opacity-100">
+                  <div className="opacity-80 transition-opacity sm:opacity-45 sm:group-hover:opacity-100 focus-within:opacity-100">
                     <ConfirmButton
                       action={deleteProject}
                       fields={{ id: row.project.id }}

@@ -76,7 +76,7 @@ function TimeEntryForm({
       </Field>
 
       <div className="space-y-2">
-        <div className="grid grid-cols-2 gap-4">
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 sm:gap-4">
           <Field label="Дата" error={fieldErrors.date}>
             <Input name="date" type="date" defaultValue={entry?.date ?? todayISO()} required />
           </Field>
@@ -94,7 +94,7 @@ function TimeEntryForm({
         </div>
 
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <div className="flex items-center gap-1">
+          <div className="flex flex-wrap items-center gap-1.5">
             {HOUR_PRESETS.map((preset) => {
               const active = Number(hoursInput) === preset;
               return (
@@ -103,7 +103,7 @@ function TimeEntryForm({
                   type="button"
                   onClick={() => setHoursInput(String(preset))}
                   className={cn(
-                    "rounded border px-2 py-0.5 text-xs tabular transition-colors",
+                    "rounded border px-2.5 py-1 text-xs tabular transition-colors",
                     active
                       ? "border-accent/60 bg-accent/15 text-accent"
                       : "border-border bg-surface-2 text-muted hover:text-text",

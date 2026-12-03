@@ -1,6 +1,6 @@
 {
   "name": "colorcrm",
-  "version": "3.8.0",
+  "version": "4.0.0",
   "private": true,
   "engines": {
     "node": ">=22"
@@ -21,7 +21,6 @@
     "db:studio": "drizzle-kit studio",
     "backup": "tsx scripts/backup.ts",
     "icons": "node scripts/build-icons.mjs",
-    "package:portable": "node scripts/package-portable.mjs",
     "verify": "npm run typecheck && npm run lint && npm run test && npm run build"
   },
   "dependencies": {

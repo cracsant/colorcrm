@@ -3,14 +3,10 @@
 import { randomUUID } from "node:crypto";
 import { revalidatePath } from "next/cache";
 import { eq } from "drizzle-orm";
+import { assertActionAuth } from "@/lib/auth-server";
 import { db } from "@/lib/db";
 import { revisions } from "@/lib/db/schema";
-import {
-  fieldErrors,
-  formToObject,
-  revisionSchema,
-  updateRevisionSchema,
-} from "@/lib/validation";
+import { fieldErrors, formToObject, revisionSchema, updateRevisionSchema } from "@/lib/validation";
 import { handleActionError } from "./errors";
 import type { ActionResult } from "./types";
 
@@ -21,6 +17,9 @@ function revalidateRevision(projectId: string) {
 
 export async function createRevision(formData: FormData): Promise<ActionResult> {
   try {
+    const authError = await assertActionAuth();
+    if (authError) return authError;
+
     const parsed = revisionSchema.safeParse(formToObject(formData));
     if (!parsed.success) {
       return { ok: false, error: "Проверьте поля", fieldErrors: fieldErrors(parsed.error) };
@@ -46,6 +45,9 @@ export async function createRevision(formData: FormData): Promise<ActionResult> 
 
 export async function updateRevision(id: string, formData: FormData): Promise<ActionResult> {
   try {
+    const authError = await assertActionAuth();
+    if (authError) return authError;
+
     const parsed = updateRevisionSchema.safeParse({ ...formToObject(formData), id });
     if (!parsed.success) {
       return { ok: false, error: "Проверьте поля", fieldErrors: fieldErrors(parsed.error) };
@@ -74,6 +76,9 @@ export async function updateRevision(id: string, formData: FormData): Promise<Ac
 
 export async function deleteRevision(formData: FormData): Promise<ActionResult> {
   try {
+    const authError = await assertActionAuth();
+    if (authError) return authError;
+
     const id = String(formData.get("id") ?? "");
     const projectId = String(formData.get("projectId") ?? "");
     if (!id || !projectId) return { ok: false, error: "Круг не найден" };

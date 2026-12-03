@@ -510,3 +510,40 @@
 - Переписана история коммитов и тегов: удалены строки `Co-Authored-By: Claude Code` из 10 ранних коммитов, заменена локальная почта `colorcrm@localhost` на `platoshin03@mail.ru` во всех 33 коммитах, 11 аннотированных тегах и `git config user.email`. В **Contributors** отображается только `cracsant`.
 - Чистая портативная сборка `dist\ColorCRM` (v3.8.0, проверена на отсутствие `*.db`, логов и профиля Edge) упакована в `ColorCRM-v3.8.0-win-x64.zip` (`56.02 МБ`) и опубликована в **GitHub Releases** на теге `v3.8.0`; заполнены Description и Topics репозитория.
 - Обновлена документация (`README.md`, `CLAUDE.md`, `docs/RELEASES.md`, `docs/JOURNAL.md`) под публикацию на GitHub и релизы.
+
+---
+
+## 2026-12-03 — v4.0.0: переход на Docker-only / Self-Hosted (M17)
+
+**Задача.** Полностью перевести ColorCRM с портативной Windows-сборки на self-hosted Docker Compose за reverse proxy (Caddy) с доступом с ПК и мобильных устройств (PWA), удалить Windows-портативку и перевести публикации на GitHub в `ghcr.io/cracsant/colorcrm`. План — `docs/PLAN-DOCKER-SELFHOST.md`.
+
+**Что сделано (M17-1 … M17-7)**
+
+- **Авторизация для одного владельца без новых зависимостей.**
+  - Реализованы `src/lib/auth.ts` (конфиг, автогенерация `/data/.auth-secret` с правами `0600`, HMAC-SHA256 подпись cookie с привязкой к `.auth-secret` + `CRM_USERNAME`/`CRM_PASSWORD`, сравнение за постоянное время через SHA-256 + `crypto.timingSafeEqual`, in-memory `LoginRateLimiter` по IP — 5 ошибок за 15 мин → блокировка 5 мин, защита от open redirect `sanitizeNextPath`, вычисление внешнего origin `getPublicOrigin` за reverse proxy) и `src/lib/auth-server.ts`.
+  - Добавлен `src/middleware.ts` (`runtime: "nodejs"`), закрывающий все страницы, API и Server Actions (открыты только `/api/health`, `/login`, `/api/auth/*`, `/manifest.webmanifest` и статика `_next/static`, иконки). При `CRM_REQUIRE_AUTH=true` и пустом `CRM_PASSWORD` сервер работает fail-closed (HTTP `503` + понятное сообщение в лог).
+  - Добавлен второй рубеж защиты (defense-in-depth): `requirePageAuth()` в `src/app/(app)/layout.tsx`, `assertActionAuth()` во всех Server Actions (`src/lib/actions/*.ts`) и проверка сессии в `/api/export/payments`.
+  - Созданы `/api/auth/login`, `/api/auth/logout`, страница `/login` (`LoginForm` с `autoComplete="username"` / `"current-password"` под менеджеры паролей и Face ID) и кнопка «Выйти» (`LogoutButton`) в сайдбаре и настройках.
+  - Написаны 16 unit-тестов в `src/lib/auth.test.ts`.
+- **Серверная надёжность 24/7.**
+  - Добавлен ежедневный планировщик бэкапов в 04:00 локального времени (`src/lib/backup-scheduler.ts` + 3 теста в `src/lib/backup-scheduler.test.ts`).
+  - Добавлены `checkpointDatabaseSafely()` и `closeDatabaseSafely()` в `src/lib/db/index.ts` и обработчики `SIGTERM` / `SIGINT` / `exit` в `src/instrumentation.ts`.
+  - Добавлен `/api/health` (возвращает `503` пока идёт стартовое восстановление/миграции и `200 OK` без пользовательских данных после готовности).
+  - Восстановление из бэкапа переведено на серверный сценарий: в production `restoreFromBackup` планирует мягкий выход процесса (`closeDatabaseSafely(); process.exit(0)`), Docker с `restart: unless-stopped` поднимает контейнер за 2–3 секунды, `applyPendingRestore()` применяет копию до открытия БД, а UI опрашивает `/api/health` и автоматически обновляет страницу.
+- **Полная очистка от портативной Windows-сборки.**
+  - Удалены `scripts/launcher/ColorCRM.cs`, `scripts/package-portable.mjs`, `scripts/launch.mjs`, `scripts/stop.mjs`, `scripts/dev/start-dev.bat`, `scripts/dev/stop-dev.bat`, `src/app/api/shutdown/route.ts`, `docs/PORTABLE.md`, скрипт `package:portable` в `package.json`, почищены `.gitignore` и `.gitattributes`.
+- **Docker и CI/CD (`ghcr.io`).**
+  - Созданы multi-stage `Dockerfile` (`node:22-bookworm-slim`, `tzdata`, non-root `1001:1001`, `CRM_DATA_DIR=/data`, `CRM_REQUIRE_AUTH=true`, `HEALTHCHECK` на `/api/health`), `.dockerignore`, `docker-compose.example.yml` и `.github/workflows/docker-publish.yml` (`verify` → multi-arch `linux/amd64,linux/arm64` в `ghcr.io/cracsant/colorcrm`).
+- **PWA и мобильный UX (375–430 px).**
+  - Добавлен `src/app/manifest.ts` (`/manifest.webmanifest`, `display: "standalone"`, `#0e0e10`), настроены `viewport` и `appleWebApp` в `src/app/layout.tsx`.
+  - Проведён мобильный аудит и полировка: одноколоночные поля дат в `PaymentDialog` и `TimeEntryDialog`, комфортные отступы в `Dialog`, `whitespace-nowrap` в шапках таблиц и `overflow-x-auto` в `YearSummary`, адаптивные вкладки и фильтры в `/projects`, адаптивные строки с действиями на «Сегодня», сенсорная видимость иконок действий на узких экранах и скрытие `<kbd>/</kbd>` на телефонах.
+- **Что поймала живая проверка в Docker (и сразу исправлено):**
+  1. Node.js middleware в Next.js 15 требует абсолютный URL в `Location` → внедрён `getPublicOrigin()` по `X-Forwarded-Host` / `Host` и `X-Forwarded-Proto` (редиректы за Caddy корректно ведут на `https://<domain>/login` без утечки `0.0.0.0:3000`).
+  2. На Linux ранний динамический `import("@/lib/db")` в `instrumentation.ts` открывал SQLite-дескриптор до `applyPendingRestore()`, из-за чего `renameSync` подменял путь на диске, но открытый дескриптор продолжал читать старый unlinked inode. Импорт `@/lib/db` и `@/lib/db/migrate` перенесён строго после `applyPendingRestore()`, добавлена очистка `restore-pending.db-wal/-shm` в `cancelRestore()` и гейт готовности `__crmReady` в `/api/health` и `middleware.ts`.
+- **Документация.** Создан `docs/SELFHOST.md`, добавлен `ADR-017` в `docs/DECISIONS.md`, полностью обновлены `README.md`, `CLAUDE.md`, `docs/RELEASES.md`, `docs/ARCHITECTURE.md`, `docs/SECURITY.md`, `docs/PRODUCT.md`, `docs/QUALITY.md`, `docs/ROADMAP.md`, `docs/UI.md`, `TASKS.md`.
+
+**Итог v4.0.0**
+
+- `package.json` и `package-lock.json` обновлены до `4.0.0`.
+- `npm run verify` (`tsc --noEmit`, `eslint .`, `vitest run` — **10 файлов, 171 тест**, `next build`) и `npm run audit:exports` — зелёные.
+- Прогнаны все 13 живых сценариев в собранном Docker-образе (`docker compose up -d`): non-root `1001:1001`, `TZ=Europe/Moscow`, `.auth-secret` (`0600`), `/api/health`, `/manifest.webmanifest`, редиректы локально и за reverse proxy, `401` на CSV и Server Actions без входа, `/login` + rate-limit `429` + `Secure` cookie за HTTPS, сохранение сессии при `restart`, мгновенный сброс при удалении `.auth-secret` и при смене `CRM_PASSWORD`, выход, fail-closed `503` без `CRM_PASSWORD`, импорт существующей БД, восстановление из бэкапа с автоперезапуском контейнера и `SIGTERM` с `wal_checkpoint(TRUNCATE)` (`WAL = 0 байт`).

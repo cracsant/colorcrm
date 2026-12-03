@@ -46,7 +46,7 @@ export function TopBar({
   canAddTime?: boolean;
 }) {
   return (
-    <header className="flex h-14 shrink-0 items-center justify-between gap-2 border-b border-border bg-surface/60 px-4 sm:gap-4 sm:px-6">
+    <header className="flex h-14 shrink-0 items-center justify-between gap-2 border-b border-border bg-surface/60 px-3 sm:gap-4 sm:px-6">
       <div className="flex min-w-0 flex-1 items-center gap-2">
         <Button
           type="button"

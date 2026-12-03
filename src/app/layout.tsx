@@ -1,4 +1,4 @@
-import type { Metadata } from "next";
+import type { Metadata, Viewport } from "next";
 import localFont from "next/font/local";
 import { Toaster } from "sonner";
 import "./globals.css";
@@ -19,9 +19,21 @@ const inter = localFont({
   fallback: ["Segoe UI", "system-ui", "sans-serif"],
 });
 
+export const viewport: Viewport = {
+  themeColor: "#0e0e10",
+  width: "device-width",
+  initialScale: 1,
+  viewportFit: "cover",
+};
+
 export const metadata: Metadata = {
   title: "ColorCRM",
   description: "Личная CRM для колориста",
+  appleWebApp: {
+    capable: true,
+    statusBarStyle: "black-translucent",
+    title: "ColorCRM",
+  },
   icons: {
     icon: [
       { url: "/icon-32.png", type: "image/png", sizes: "32x32" },
@@ -30,7 +42,7 @@ export const metadata: Metadata = {
       { url: "/icon-192.png", type: "image/png", sizes: "192x192" },
       { url: "/favicon.ico", type: "image/x-icon", sizes: "any" },
     ],
-    apple: [{ url: "/icon-192.png", type: "image/png", sizes: "192x192" }],
+    apple: [{ url: "/apple-icon.png", type: "image/png", sizes: "180x180" }],
   },
 };
 

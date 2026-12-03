@@ -4,16 +4,16 @@
 
 # ColorCRM
 
-**Локальная CRM для колориста-фрилансера.**  
-Проекты, статусы готовности, оплата, дебиторка и учёт часов — в одном автономном приложении.  
-Без облака, аккаунтов, телеметрии и подписок.
+**Self-hosted CRM для колориста-фрилансера.**  
+Проекты, статусы готовности, оплата, дебиторка и учёт часов — на собственном сервере в Docker.  
+Доступ с ПК и телефона (PWA), без сторонних облаков, телеметрии и подписок.
 
-![Version](https://img.shields.io/badge/version-3.8.0-212126?style=flat-square)
+![Version](https://img.shields.io/badge/version-4.0.0-212126?style=flat-square)
 ![Next.js](https://img.shields.io/badge/Next.js-15-212126?style=flat-square&logo=next.js&logoColor=white)
 ![TypeScript](https://img.shields.io/badge/TypeScript-5-212126?style=flat-square&logo=typescript&logoColor=3178C6)
 ![SQLite](https://img.shields.io/badge/SQLite-WAL-212126?style=flat-square&logo=sqlite&logoColor=003B57)
-![Platform](https://img.shields.io/badge/Windows-10%20%2F%2011%20x64-212126?style=flat-square)
-![Local-First](https://img.shields.io/badge/mode-100%25%20local-212126?style=flat-square)
+![Docker](https://img.shields.io/badge/Docker-amd64%20%2F%20arm64-212126?style=flat-square&logo=docker&logoColor=2496ED)
+![Self-Hosted](https://img.shields.io/badge/mode-self--hosted-212126?style=flat-square)
 
 </div>
 
@@ -22,85 +22,113 @@
 ## Возможности
 
 - **Проекты и канбан** — единая 6-шаговая шкала статусов (`Обсуждение → Ждём материал → В работе → На проверке → Правки → Сдача`), канбан с drag-and-drop, прогрессом объёма («N из M») и быстрым `+1 ч`, таблица с сортировкой, три вкладки («Активные», «Завершённые», «Архив») и умный поиск по всем вкладкам.
-- **Сроки с режимами** — дедлайн и дата оплаты с режимом *Дата / Плавающий / Неизвестно*; просрочки считаются только по точным датам.
+- **Сроки с режимами** — дедлайн и дата оплаты с режимом *Дата / Плавающий / Неизвестно*; просрочки считаются только по точным датам с учётом часового пояса (`TZ`).
 - **Оплата и доплаты** — фикс за проект (с расчётом эффективной ставки ₽/ч) или почасовая (`ставка × часы`), отдельные записи доплат с датой, заказчик строкой с автоподсказкой и переходом к истории его проектов.
 - **Платежи и дебиторка** — несколько платежей на проект в `RUB` / `USD` / `EUR`, ручной курс, запоминание последнего способа оплаты и подстановка остатка долга. В дебиторку попадают проекты от «В работе» и дальше + завершённые с неоплаченным остатком (отменённые в архиве не учитываются).
 - **Учёт часов и правки** — журнал времени с навигацией по месяцам `← →`, пресетами `0.5 / 1 / 2 / 4 / 8 ч`, долями часов по проектам и журналом кругов правок.
 - **Экран «Сегодня»** — KPI-полоса, просрочки дедлайнов и оплат, списки «Ждут меня», «Ждут заказчика» и «Должники» с быстрой фиксацией оплаты.
 - **Финансы и налоги** — вкладки «Обзор и дебиторка» и «Итоги года» с визуальной динамикой по месяцам, налог самозанятого 4% (физлицо) / 6% (юрлицо) с поступлений, экспорт в CSV.
-- **Интерфейс для колориста** — нейтральный графит (`R≈G≈B`, без цветового паразитного оттенка), режим скрытия сумм (`Shift+M` — маскирует деньги и графики в `••••`), горячие клавиши в EN/RU раскладках (`n`, `p`, `h`, `/`, `?`), быстрые диалоги поверх любого экрана и адаптивный drawer-сайдбар.
-- **Надёжность** — автоматический бэкап SQLite при каждом запуске (хранятся 30 последних копий), ручной бэкап и восстановление из настроек.
+- **Интерфейс для колориста и PWA** — нейтральный графит (`R≈G≈B`, без цветового паразитного оттенка), режим скрытия сумм (`Shift+M` — маскирует деньги и графики в `••••`), горячие клавиши в EN/RU раскладках (`n`, `p`, `h`, `/`, `?`), адаптивная вёрстка и установка «На экран Домой» на iOS и Android.
+- **Защита и надёжность 24/7** — однопользовательская авторизация через `CRM_USERNAME` + `CRM_PASSWORD` без таблиц пользователей и сторонних зависимостей, автосброс сессий при смене пароля, rate-limit, бэкап SQLite при старте и ежедневно в 04:00 (30 последних копий), восстановление из настроек с автоперезапуском контейнера и корректный `SIGTERM` с `wal_checkpoint(TRUNCATE)`.
 
 ## Пять принципов
 
-1. **Только локально.** Никаких облаков, внешних API, аккаунтов и телеметрии.
+1. **Только на вашем сервере.** Никаких чужих облаков, внешних API, шрифтов с CDN и телеметрии.
 2. **Долг считается, а не хранится.** `Σ стоимость и доплаты − Σ платежи` — рассинхрон невозможен.
 3. **Валюты не смешиваются.** Итоги ведутся раздельно по `₽`, `$` и `€`; курс задаётся вручную.
 4. **Деньги — целые копейки.** Все суммы хранятся в `INTEGER` в минорных единицах, без `float`.
-5. **Бэкап при каждом старте.** Один файл SQLite защищён автоматическими резервными копиями.
+5. **Один файл SQLite под страховкой.** Автобэкапы при старте и ежедневно в 04:00, мягкое закрытие при остановке контейнера.
 
 ## Быстрый старт
 
-### 1. Готовая портативная сборка для Windows (без установки Node.js)
+### 1. Docker Compose (продакшен)
 
-1. Скачайте актуальный архив **`ColorCRM-vX.Y.Z-win-x64.zip`** на странице [**GitHub Releases**](https://github.com/cracsant/colorcrm/releases/latest).
-2. Распакуйте папку `ColorCRM` в удобное место и запустите **`ColorCRM.exe`**.
+Готовый multi-arch образ (`linux/amd64`, `linux/arm64`) публикуется в **GitHub Container Registry**: `ghcr.io/cracsant/colorcrm`.
 
-- Открывает отдельное окно приложения (Microsoft Edge в app-режиме) без консоли и адресной строки.
-- Закрытие окна крестиком автоматически останавливает локальный сервер.
-- Node.js уже встроен внутрь — для работы нужна только **Windows 10 / 11 x64** и Microsoft Edge.
-- Для переноса на другой ПК достаточно скопировать папку `ColorCRM` целиком.
+1. Создайте папку и `docker-compose.yml` (образец — [`docker-compose.example.yml`](docker-compose.example.yml)):
 
-### 2. Запуск из исходников (разработка)
+```yaml
+services:
+  colorcrm:
+    image: ghcr.io/cracsant/colorcrm:latest
+    container_name: colorcrm
+    restart: unless-stopped
+    environment:
+      - TZ=Europe/Moscow
+      - CRM_USERNAME=alex
+      - CRM_PASSWORD=change-me-to-a-unique-password
+    ports:
+      - "127.0.0.1:3000:3000"
+    volumes:
+      - ./data:/data
+```
+
+2. Выставьте права и запустите:
+
+```bash
+mkdir -p ./data
+sudo chown -R 1001:1001 ./data
+chmod 600 docker-compose.yml
+docker compose up -d
+```
+
+3. Опубликуйте `127.0.0.1:3000` наружу через reverse proxy с HTTPS (например, **Caddy**).
+
+Подробная инструкция по развёртыванию, Caddy, бэкапам, обновлению и переносу базы с Windows — в **[docs/SELFHOST.md](docs/SELFHOST.md)**.
+
+### 2. Обновление
+
+```bash
+docker compose pull && docker compose up -d
+```
+
+### 3. Локальная разработка
 
 Требуется **Node.js ≥ 22**.
 
 ```bash
 git clone https://github.com/cracsant/colorcrm.git
 cd colorcrm
-npm install
-npm run db:migrate
+npm ci --ignore-scripts
 npm run dev
 ```
 
-Приложение откроется на `http://127.0.0.1:3000`.
-
-### 3. Сборка портативной версии из исходников
-
-Сборка не хранится в git (внутри встроенный `node.exe`, ~160 МБ) и воспроизводится одной командой:
-
-```bash
-npm run package:portable
-```
-
-Результат появится в **`dist\ColorCRM`** (`ColorCRM.exe`). Подробности — в [docs/PORTABLE.md](docs/PORTABLE.md).
+Приложение откроется на `http://127.0.0.1:3000` (в локальной разработке без `CRM_PASSWORD` и `CRM_REQUIRE_AUTH` вход не требуется; для проверки авторизации передайте `CRM_PASSWORD=test npm run dev`).
 
 ## Хранение данных и бэкапы
 
 | Режим | База SQLite | Бэкапы (последние 30) |
 |---|---|---|
-| Портативная сборка | `dist\ColorCRM\data\crm.db` | `dist\ColorCRM\data\backups\` |
-| Разработка | `Documents\ColorCRM\crm.db` | `Documents\ColorCRM\backups\` |
+| Docker (`CRM_DATA_DIR=/data`) | `./data/crm.db` | `./data/backups/` |
+| Локальная разработка | `Documents/ColorCRM/crm.db` | `Documents/ColorCRM/backups/` |
 
-Обновление портативной версии заменяет папку `app\` и не затрагивает пользовательскую папку `data\`.
+Автобэкап создаётся при каждом старте и ежедневно в 04:00 (по `TZ`). Восстановление из настроек автоматически перезапускает контейнер и применяет выбранную копию на старте.
 
 ## Стек и структура
 
-**Стек:** Next.js 15 (App Router) · React 19 · TypeScript (strict) · SQLite (`better-sqlite3`, WAL) · Drizzle ORM · Tailwind CSS · zod · date-fns · lucide-react · sonner · Vitest
+**Стек:** Next.js 15 (App Router) · React 19 · TypeScript (strict) · SQLite (`better-sqlite3`, WAL) · Drizzle ORM · Tailwind CSS · zod · date-fns · lucide-react · sonner · Vitest · Docker
 
 ```text
 ├── src/
-│   ├── app/(app)/          # Экраны: Сегодня, Проекты, Финансы, Часы, Настройки
+│   ├── middleware.ts       # Node.js middleware: авторизация маршрутов, API и Server Actions
+│   ├── instrumentation.ts  # Старт: .auth-secret, restore/backup, миграции, планировщик, SIGTERM
+│   ├── app/
+│   │   ├── (app)/          # Экраны: Сегодня, Проекты, Финансы, Часы, Настройки
+│   │   ├── login/          # Экран входа
+│   │   ├── api/            # /api/auth/*, /api/export/payments, /api/health
+│   │   └── manifest.ts     # PWA-манифест
 │   ├── components/         # UI-компоненты и доменные модули
 │   └── lib/
-│       ├── db/             # Схема Drizzle, подключение, PRAGMA, автомиграции
-│       ├── actions/        # Server Actions (мутации + zod-валидация)
+│       ├── db/             # Схема Drizzle, подключение, PRAGMA, checkpoint/close, миграции
+│       ├── actions/        # Server Actions (assertActionAuth + zod)
 │       ├── queries/        # Серверные выборки и расчёты
-│       └── money.ts / dates.ts / backup.ts
+│       └── auth.ts / money.ts / dates.ts / backup.ts / backup-scheduler.ts / restore.ts
 ├── drizzle/                # SQL-миграции
-├── scripts/                # Портативная сборка, C#-лаунчер, иконки, аудит, seed
-├── assets/icon/            # Векторный мастер иконки
-└── docs/                   # Архитектура, модель данных, UX, решения
+├── scripts/                # Иконки, аудит экспортов, бэкап, миграция, seed
+├── Dockerfile              # Multi-stage образ (node:22-bookworm-slim, non-root 1001:1001)
+├── docker-compose.example.yml
+├── .github/workflows/      # CI verify + публикация multi-arch образа в ghcr.io
+└── docs/                   # Self-hosted гайд, архитектура, модель данных, безопасность, ADR
 ```
 
 ## Команды
@@ -108,9 +136,8 @@ npm run package:portable
 | Команда | Действие |
 |---|---|
 | `npm run dev` | Запуск в режиме разработки |
-| `npm run build` | Production-сборка Next.js |
+| `npm run build` | Production-сборка Next.js (`standalone`) |
 | `npm run start` | Запуск production-сервера на `127.0.0.1` |
-| `npm run package:portable` | Собрать портативную версию в `dist\ColorCRM` |
 | `npm run verify` | Полная проверка: типы + линт + тесты + сборка |
 | `npm run typecheck` | Проверка типов (`tsc --noEmit`) |
 | `npm run lint` | Линтер (`eslint .`) |
@@ -127,17 +154,17 @@ npm run package:portable
 
 | Файл | О чём |
 |---|---|
+| [docs/SELFHOST.md](docs/SELFHOST.md) | Развёртывание в Docker, Caddy, бэкапы, обновление, перенос базы с Windows |
 | [docs/PRODUCT.md](docs/PRODUCT.md) | Продукт, границы, сценарии |
-| [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) | Архитектура, слои, запуск, бэкапы |
-| [docs/PORTABLE.md](docs/PORTABLE.md) | Портативная сборка, перенос, обновление |
-| [docs/RELEASES.md](docs/RELEASES.md) | Версионирование и сборка релизов |
+| [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) | Архитектура, слои, авторизация, бэкапы и SIGTERM |
+| [docs/RELEASES.md](docs/RELEASES.md) | Версионирование, GitHub Actions и релизы в `ghcr.io` |
 | [docs/DATA-MODEL.md](docs/DATA-MODEL.md) | Схема БД, поля и формулы расчётов |
-| [docs/UI.md](docs/UI.md) | Экраны, дизайн-токены, горячие клавиши |
+| [docs/UI.md](docs/UI.md) | Экраны, дизайн-токены, горячие клавиши, PWA |
 | [docs/ROADMAP.md](docs/ROADMAP.md) | Этапы развития |
 | [docs/CONVENTIONS.md](docs/CONVENTIONS.md) | Соглашения по коду, деньгам, датам, тестам |
 | [docs/QUALITY.md](docs/QUALITY.md) | Проверки, тесты и гейт `npm run verify` |
 | [docs/DECISIONS.md](docs/DECISIONS.md) | Журнал архитектурных решений (ADR) |
-| [docs/SECURITY.md](docs/SECURITY.md) | Модель угроз и аудит безопасности |
+| [docs/SECURITY.md](docs/SECURITY.md) | Модель угроз, авторизация и аудит безопасности |
 | [docs/IMPROVEMENTS.md](docs/IMPROVEMENTS.md) | Идеи и дальнейшие доработки |
 | [docs/JOURNAL.md](docs/JOURNAL.md) | Журнал разработки |
 | [TASKS.md](TASKS.md) | Рабочий список задач |

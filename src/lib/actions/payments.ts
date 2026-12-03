@@ -3,6 +3,7 @@
 import { randomUUID } from "node:crypto";
 import { revalidatePath } from "next/cache";
 import { eq } from "drizzle-orm";
+import { assertActionAuth } from "@/lib/auth-server";
 import { db } from "@/lib/db";
 import { payments, projectExtras, projects, timeEntries } from "@/lib/db/schema";
 import { debtMinor, earnedMinor, hoursTotal, paidInProjectCurrency } from "@/lib/derived";
@@ -92,6 +93,9 @@ export async function createPayment(
   formData: FormData,
 ): Promise<ActionResult<{ suggestClose?: boolean; projectId?: string }>> {
   try {
+    const authError = await assertActionAuth();
+    if (authError) return authError;
+
     const parsed = paymentSchema.safeParse(formToObject(formData));
     if (!parsed.success) {
       return { ok: false, error: "Проверьте поля", fieldErrors: fieldErrors(parsed.error) };
@@ -156,6 +160,9 @@ export async function createPayment(
 
 export async function updatePayment(formData: FormData): Promise<ActionResult> {
   try {
+    const authError = await assertActionAuth();
+    if (authError) return authError;
+
     const id = String(formData.get("id") ?? "");
     if (!id) return { ok: false, error: "Платёж не найден" };
 
@@ -196,6 +203,9 @@ export async function updatePayment(formData: FormData): Promise<ActionResult> {
 
 export async function deletePayment(formData: FormData): Promise<ActionResult> {
   try {
+    const authError = await assertActionAuth();
+    if (authError) return authError;
+
     const id = String(formData.get("id") ?? "");
     const projectId = String(formData.get("projectId") ?? "");
     if (!id || !projectId) return { ok: false, error: "Платёж не найден" };

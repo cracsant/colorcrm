@@ -22,9 +22,9 @@ for (const [file, source] of contents) {
 
 const unused = [];
 for (const { name, file } of exported) {
-  // Страницы и route-хендлеры вызываются фреймворком — их не проверяем.
-  if (file.includes("app/") && /(page|layout|route|error|not-found)\.tsx?$/.test(file)) continue;
-  if (file.endsWith("instrumentation.ts")) continue;
+  // Страницы, manifest, middleware и route-хендлеры вызываются фреймворком — их не проверяем.
+  if (file.includes("app/") && /(page|layout|route|error|not-found|manifest)\.tsx?$/.test(file)) continue;
+  if (file.endsWith("instrumentation.ts") || file.endsWith("middleware.ts")) continue;
 
   const re = new RegExp(`(^|[^\\w$])${name}([^\\w$]|$)`);
   let used = false;

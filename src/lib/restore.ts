@@ -62,7 +62,36 @@ export function getPendingRestore(): PendingRestore | null {
 }
 
 /**
- * Кладёт копию рядом с базой и маркер. Существующая база не трогается.
+ * Кладёт произвольный проверенный файл `.db` рядом с базой и ставит маркер
+ * отложенного восстановления. Существующая база при этом не трогается.
+ */
+export function requestRestoreFromFile(
+  sourcePath: string,
+  displayName: string,
+): { ok: true } | { ok: false; error: string } {
+  if (!fs.existsSync(sourcePath)) return { ok: false, error: "Файл копии не найден" };
+
+  const dataDir = getDataDir();
+  fs.mkdirSync(dataDir, { recursive: true });
+  const pending = pendingDbPath();
+  removeIfExists(`${pending}-wal`);
+  removeIfExists(`${pending}-shm`);
+  fs.copyFileSync(sourcePath, pending);
+  fs.writeFileSync(
+    markerPath(),
+    JSON.stringify(
+      { source: displayName, requestedAt: Date.now() } satisfies PendingRestore,
+      null,
+      2,
+    ),
+    "utf8",
+  );
+
+  return { ok: true };
+}
+
+/**
+ * Кладёт копию из папки бэкапов рядом с базой и маркер. Существующая база не трогается.
  */
 export function requestRestore(name: string): { ok: true } | { ok: false; error: string } {
   if (!isBackupName(name)) return { ok: false, error: "Неверное имя копии" };
@@ -70,16 +99,7 @@ export function requestRestore(name: string): { ok: true } | { ok: false; error:
   const source = path.join(getBackupsDir(), name);
   if (!fs.existsSync(source)) return { ok: false, error: "Копия не найдена" };
 
-  const dataDir = getDataDir();
-  fs.mkdirSync(dataDir, { recursive: true });
-  fs.copyFileSync(source, pendingDbPath());
-  fs.writeFileSync(
-    markerPath(),
-    JSON.stringify({ source: name, requestedAt: Date.now() } satisfies PendingRestore, null, 2),
-    "utf8",
-  );
-
-  return { ok: true };
+  return requestRestoreFromFile(source, name);
 }
 
 /** Отменяет заказанное восстановление. */

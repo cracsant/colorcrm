@@ -58,10 +58,11 @@ npm run audit:exports # поиск неиспользуемых экспорто
 
 - обязательные поля, лимиты длин строк, календарная проверка ISO-дат (`2026-02-30` отклоняется), режимы сроков
 
-### `backup.ts`, `backup-scheduler.ts`, `restore.ts`, `csv.ts`
+### `backup.ts`, `backup-scheduler.ts`, `backup-transfer.ts`, `restore.ts`, `csv.ts`
 
 - `backup.test.ts` — создание бэкапа во временной папке, ротация (`MAX_BACKUPS`), сортировка списка
 - `backup-scheduler.test.ts` — расчёт времени до следующего запуска в 04:00 (до, ровно и после целевого часа)
+- `backup-transfer.test.ts` — проверка заголовка SQLite, отбраковка невалидных/чужих/более новых баз, предпросмотр старых и актуальных баз, проверка токена и полный цикл импорта через `applyPendingRestore`
 - `restore.test.ts` — заказ восстановления, проверка имени файла (защита от path traversal), отмена и применение на временной базе
 - `csv.test.ts` — экранирование запятых, кавычек, переносов строк и формул Excel (`=`, `+`, `-`, `@`)
 
@@ -71,7 +72,7 @@ npm run audit:exports # поиск неиспользуемых экспорто
 
 ## Тестовая база
 
-- В репозитории **10 тестовых файлов (171 тест)**: `money`, `dates`, `derived`, `sorting`, `validation`, `backup`, `backup-scheduler`, `csv`, `restore`, `auth`.
+- В репозитории **11 тестовых файлов (176 тестов)**: `money`, `dates`, `derived`, `sorting`, `validation`, `backup`, `backup-scheduler`, `backup-transfer`, `csv`, `restore`, `auth`.
 - Чистые функции в БД не ходят.
 - Тесты бэкапов, восстановления и авторизации работают только во временных каталогах и удаляют их за собой.
 - Рабочая база (`./data/crm.db` или `Documents/ColorCRM/crm.db`) в тестах не участвует никогда.

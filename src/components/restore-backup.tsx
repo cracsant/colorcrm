@@ -12,7 +12,7 @@ import { cancelPendingRestore, restoreFromBackup } from "@/lib/actions/backup";
 
 const CONFIRM_WORD = "восстановить";
 
-async function waitForServerRestart(): Promise<boolean> {
+export async function waitForServerRestart(): Promise<boolean> {
   // Даём процессу время завершить старый сервер до начала опроса.
   await new Promise((resolve) => setTimeout(resolve, 1500));
 

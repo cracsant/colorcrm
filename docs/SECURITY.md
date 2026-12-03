@@ -2,7 +2,7 @@
 
 Начиная с **v4.0.0**, ColorCRM работает как self-hosted Docker-приложение за reverse proxy (Caddy) с доступом по HTTPS с ПК и мобильных устройств. Владелец по-прежнему один, сторонних облаков и телеметрии нет, а периметр расширился до интернета — поэтому добавлена однопользовательская авторизация с эшелонированной защитой.
 
-Последний аудит: **2026-12-03, v4.0.0**.
+Последний аудит: **2026-12-04, v4.1.0**.
 
 ---
 
@@ -37,7 +37,7 @@
   1. `src/middleware.ts` (`runtime: "nodejs"`) защищает все страницы, `/api/*` и Server Actions (кроме `/api/health`, `/login`, `/api/auth/*`, `/manifest.webmanifest` и статики `_next/static`, иконок).
   2. `src/app/(app)/layout.tsx` повторно проверяет сессию через `requirePageAuth()`.
   3. Каждый Server Action в `src/lib/actions/*.ts` вызывает `assertActionAuth()` до работы с БД.
-  4. `src/app/api/export/payments/route.ts` повторно проверяет `getServerAuthStatus()`.
+  4. `src/app/api/export/payments/route.ts`, `src/app/api/backup/download/route.ts` и `src/app/api/backup/import/route.ts` повторно проверяют `getServerAuthStatus()`.
 - **Защита от open-redirect:** параметр `?next=` на `/login` проходит через `sanitizeNextPath()` (допускаются только относительные пути внутри приложения, без `//`, `\`, управляющих символов и внешних URL).
 - **Корректный редирект за reverse proxy:** middleware отдаёт относительный `Location: /login`, поэтому браузер никогда не перенаправляется на внутренний `0.0.0.0:3000`.
 
@@ -66,7 +66,8 @@ HSTS (`Strict-Transport-Security`) и TLS выставляются на уров
 - Контейнер работает от непривилегированного пользователя `colorcrm` (`UID/GID 1001:1001`).
 - Порт проброшен только на `127.0.0.1:3000:3000`.
 - В `.dockerignore` и `.gitignore` исключены `data/`, `*.db*`, `.env*`, реальный `docker-compose.yml` с паролем.
-- `isBackupName()` в `src/lib/restore.ts` допускает только имена `[A-Za-z0-9][A-Za-z0-9._-]*.db` без `..`.
+- `isBackupName()` в `src/lib/restore.ts` допускает только имена `[A-Za-z0-9][A-Za-z0-9._-]*.db` без `..` (применяется и при восстановлении, и при скачивании через `GET /api/backup/download?name=...`).
+- Импорт через `POST /api/backup/import` (`src/lib/backup-transfer.ts`) ограничен 50 МБ, проверяет расширение `.db` и заголовок `"SQLite format 3\0"`, инспектирует staging-файл (`0600`) в режиме `readonly` (`PRAGMA quick_check`, наличие таблицы `projects`, защита от баз более новой версии), требует явный одноразовый токен (`timingSafeEqual`, TTL 30 мин) и подтверждение словом; зависший staging очищается при отмене и на старте.
 - `escapeCsv()` в `src/lib/csv.ts` защищает экспорт от CSV-инъекций формул (`=`, `+`, `-`, `@`, `\t`, `\r`).
 
 ---
@@ -89,7 +90,7 @@ HSTS (`Strict-Transport-Security`) и TLS выставляются на уров
 
 | Команда | Что проверяет |
 |---|---|
-| `npm run verify` | Типы (`tsc`), линт (`eslint`), 170 unit-тестов (`vitest`), сборка (`next build`) |
+| `npm run verify` | Типы (`tsc`), линт (`eslint`), 176 unit-тестов (`vitest`), сборка (`next build`) |
 | `npm run audit:exports` | Неиспользуемые экспорты |
 | `npm audit --omit=dev` | Уязвимости в рантайм-зависимостях |
 

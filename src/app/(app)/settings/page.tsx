@@ -1,13 +1,16 @@
-import { AlertTriangle, Database, FolderOpen, ShieldCheck } from "lucide-react";
+import { AlertTriangle, Database, Download, FolderOpen, ShieldCheck } from "lucide-react";
 import { PageHeader } from "@/components/page-header";
+import { buttonVariants } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { BackupButton, CopyPath } from "@/components/backup-button";
+import { ImportBackupDialog } from "@/components/import-backup-dialog";
 import { LogoutButton } from "@/components/logout-button";
 import { CancelRestoreButton, RestoreBackupButton } from "@/components/restore-backup";
 import { getAuthConfig } from "@/lib/auth";
 import { listBackups } from "@/lib/backup";
 import { getBackupsDir, getDbPath } from "@/lib/paths";
 import { getPendingRestore } from "@/lib/restore";
+import { cn } from "@/lib/utils";
 import packageJson from "../../../../package.json";
 
 function formatStamp(mtime: number): string {
@@ -29,7 +32,7 @@ export default function SettingsPage() {
 
   return (
     <div className="max-w-4xl">
-      <PageHeader title="Настройки" description="Данные, резервные копии и версия" />
+      <PageHeader title="Настройки" description="Данные, резервные копии, перенос и версия" />
 
       <div className="space-y-4">
         {pending ? (
@@ -57,7 +60,7 @@ export default function SettingsPage() {
         <Card>
           <CardHeader>
             <CardTitle className="flex items-center gap-2">
-              <Database className="h-4 w-4 text-accent" /> Данные
+              <Database className="h-4 w-4 text-accent" /> Данные и перенос
             </CardTitle>
           </CardHeader>
           <CardContent className="space-y-3 text-sm">
@@ -71,10 +74,21 @@ export default function SettingsPage() {
             </div>
             <div className="flex flex-wrap items-center gap-2 pt-1">
               <BackupButton />
-              <span className="text-xs text-muted">
-                Копия создаётся при каждом запуске и ежедневно в 04:00
-              </span>
+              <a
+                href="/api/backup/download"
+                download
+                className={buttonVariants({ variant: "secondary", size: "sm" })}
+                title="Скачать свежий консистентный снимок текущей базы (.db)"
+              >
+                <Download className="h-4 w-4" /> Скачать базу
+              </a>
+              <ImportBackupDialog />
             </div>
+            <p className="text-xs text-muted">
+              Автокопия создаётся при каждом запуске и ежедневно в 04:00. «Скачать базу» выгружает
+              актуальный единый файл SQLite; «Импортировать .db» переносит данные со старой версии
+              или локальной копии с предварительной проверкой.
+            </p>
           </CardContent>
         </Card>
 
@@ -102,7 +116,18 @@ export default function SettingsPage() {
                           {backup.safety ? " · копия перед восстановлением" : ""}
                         </span>
                       </span>
-                      <RestoreBackupButton name={backup.name} />
+                      <span className="flex shrink-0 items-center gap-0.5">
+                        <a
+                          href={`/api/backup/download?name=${encodeURIComponent(backup.name)}`}
+                          download={backup.name}
+                          aria-label={`Скачать копию ${backup.name}`}
+                          title={`Скачать копию ${backup.name}`}
+                          className={cn(buttonVariants({ variant: "ghost", size: "sm" }))}
+                        >
+                          <Download className="h-3.5 w-3.5" />
+                        </a>
+                        <RestoreBackupButton name={backup.name} />
+                      </span>
                     </div>
                   ))}
                 </div>

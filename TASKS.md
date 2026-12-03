@@ -22,6 +22,8 @@ v3.8.0: комплексная доработка UX и визуальной ч�
 
 v4.0.0: полный переход на Docker-only / Self-Hosted (M17) — отказ от портативной Windows-сборки, однопользовательская авторизация (`CRM_USERNAME` + `CRM_PASSWORD`, `/data/.auth-secret`, автосброс при смене пароля, rate-limit, Node.js middleware + defense-in-depth, `/login`, кнопка «Выйти»), серверная надёжность 24/7 (ежедневный автобэкап в 04:00, `SIGTERM`/`SIGINT` с `wal_checkpoint(TRUNCATE)`, автоперезапуск контейнера при восстановлении из бэкапа в UI, `/api/health`, `tzdata` / `TZ`), multi-stage `Dockerfile` + `docker-compose.example.yml` + GitHub Actions для multi-arch `ghcr.io/cracsant/colorcrm`, PWA-манифест и мобильная полировка экранов (375–430 px). 171 тест в 10 файлах.
 
+v4.1.0: экспорт и импорт базы `.db` через графический интерфейс (M18) — кнопка «Скачать базу» (консистентный снимок живой БД через `sqlite.backup()`), скачивание любой резервной копии из списка (`GET /api/backup/download`), двухшаговый импорт `.db` с проверкой целостности и предпросмотром количества проектов/платежей/часов до замены рабочей базы (`POST /api/backup/import` + `ImportBackupDialog` + `confirmDatabaseImport`), автомиграции при переносе старых версий с Windows без SSH. 176 тестов в 11 файлах.
+
 Дальше — `docs/IMPROVEMENTS.md`.
 
 ---
@@ -289,3 +291,12 @@ v4.0.0: полный переход на Docker-only / Self-Hosted (M17) — о�
 - [x] **M17-5** PWA и мобильный UX: `src/app/manifest.ts`, `viewport`/`appleWebApp` в `layout.tsx`, мобильная полировка диалогов, таблиц, дашборда, фильтров, `TopBar` и `ProjectStatusBar` под ширину 375–430 px
 - [x] **M17-6** Документация и аудит: `docs/SELFHOST.md`, `docs/DECISIONS.md` (ADR-017), `docs/RELEASES.md`, `docs/ARCHITECTURE.md`, `docs/SECURITY.md`, `docs/PRODUCT.md`, `docs/QUALITY.md`, `docs/ROADMAP.md`, `docs/UI.md`, `CLAUDE.md`, `README.md`, `TASKS.md`, `docs/JOURNAL.md`
 - [x] **M17-7** Полная проверка: `npm run verify`, `npm run audit:exports`, `docker build` и живой прогон всех сценариев в `docker compose up -d`
+
+---
+
+## M18 — Экспорт и импорт базы `.db` через UI (v4.1.0)
+
+- [x] **M18-1** Ядро переноса `src/lib/backup-transfer.ts` (`createLiveDatabaseSnapshot`, `stageUploadedDatabase` с проверкой SQLite magic, `PRAGMA quick_check`, таблицы `projects`, версии миграций и подсчётом записей, `commitStagedImport`, очистка staging при старте в `instrumentation.ts`) и общий `requestRestoreFromFile()` в `src/lib/restore.ts`
+- [x] **M18-2** Защищённые маршруты `GET /api/backup/download` (живой снимок или копия из `/data/backups/` с защитой от path traversal), `POST`/`DELETE /api/backup/import` и Server Action `confirmDatabaseImport` с автоперезапуском контейнера
+- [x] **M18-3** UI в `/settings`: кнопка «Скачать базу», иконки скачивания напротив каждой резервной копии, двухшаговый диалог `ImportBackupDialog` (выбор `.db` → предпросмотр записей и предупреждение при 0 проектах / старой схеме → подтверждение словом → автоперезапуск и обновление страницы)
+- [x] **M18-4** 5 unit-тестов в `src/lib/backup-transfer.test.ts` (всего 176 тестов в 11 файлах), живой Docker E2E прогон всех сценариев экспорта/импорта, обновление документации и релиз `v4.1.0`

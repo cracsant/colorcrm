@@ -102,6 +102,8 @@ crm/
 │   │   ├── api/
 │   │   │   ├── auth/login/route.ts   # Вход + in-memory rate-limit по IP
 │   │   │   ├── auth/logout/route.ts  # Выход (очистка cookie)
+│   │   │   ├── backup/download/      # Скачивание снимка текущей БД или копии из /data/backups
+│   │   │   ├── backup/import/        # Валидация и staging загруженного .db (предпросмотр)
 │   │   │   ├── export/payments/      # Экспорт CSV (защищён авторизацией)
 │   │   │   └── health/route.ts       # 200 OK без данных (для Docker HEALTHCHECK)
 │   │   ├── manifest.ts               # PWA-манифест (/manifest.webmanifest)
@@ -120,6 +122,7 @@ crm/
 │       ├── auth-server.ts            # Гарды для layout, Server Actions и route handlers
 │       ├── backup.ts                 # Резервные копии и ротация (30 + 5)
 │       ├── backup-scheduler.ts       # Ежедневный автобэкап в 04:00 по TZ
+│       ├── backup-transfer.ts        # Консистентный экспорт снимка и 2-шаговый импорт .db
 │       ├── restore.ts                # Отложенное восстановление с проверкой quick_check
 │       ├── money.ts                  # Минорные единицы, форматирование
 │       ├── dates.ts                  # ISO-даты, дедлайны
@@ -181,7 +184,8 @@ formatMoney(150050, "RUB") // "1 500,50 ₽"
 
 - **Автобэкап при старте и ежедневно в 04:00 (по `TZ`):** `sqlite.backup()` → `/data/backups/crm-YYYY-MM-DD_HH-mm-ss-SSS.db`. Ротация: 30 последних обычных и 5 страховочных копий `crm-before-restore-*`.
 - **Корректная остановка (`SIGTERM` / `SIGINT`):** при `docker compose down` или обновлении образа `instrumentation.ts` перехватывает сигнал, выполняет `PRAGMA wal_checkpoint(TRUNCATE)` и закрывает соединение на выходе процесса — все данные гарантированно сброшены в основной файл `crm.db`.
-- **Восстановление из бэкапа в UI:** интерфейс заказывает копию (`restore-pending.db` + `restore-request.json`), после чего сервер в production через 500 мс закрывает БД и выходит (`process.exit(0)`). Благодаря `restart: unless-stopped` Docker перезапускает контейнер за 2–3 секунды; на старте `applyPendingRestore()` проверяет целостность (`PRAGMA quick_check`), снимает страховочную копию, удаляет старые `-wal`/`-shm` и атомарно подменяет `crm.db` до открытия соединения. UI опрашивает `/api/health` и перезагружает страницу автоматически.
+- **Восстановление и импорт `.db` в UI:** интерфейс заказывает копию (`restore-pending.db` + `restore-request.json`) — либо из существующих бэкапов, либо после двухшаговой загрузки и проверки внешнего `.db` (`POST /api/backup/import` → staging + `PRAGMA quick_check` + предпросмотр записей → `confirmDatabaseImport`). После подтверждения сервер в production через 500 мс закрывает БД и выходит (`process.exit(0)`). Благодаря `restart: unless-stopped` Docker перезапускает контейнер за 2–3 секунды; на старте `applyPendingRestore()` проверяет целостность (`PRAGMA quick_check`), снимает страховочную копию, удаляет старые `-wal`/`-shm` и атомарно подменяет `crm.db` до открытия соединения, затем `runMigrations()` обновляет схему при импорте старой версии. UI опрашивает `/api/health` и перезагружает страницу автоматически.
+- **Скачивание базы из UI:** `GET /api/backup/download` снимает свежий однофайловый снимок через `sqlite.backup()` (с полным включением WAL) во временный файл, отдаёт его браузеру и сразу удаляет временный файл; с параметром `?name=` отдаёт выбранную копию из `/data/backups/` после проверки `isBackupName`.
 
 ## Обработка ошибок
 

@@ -3,10 +3,23 @@
 import { revalidatePath } from "next/cache";
 import { assertActionAuth } from "@/lib/auth-server";
 import { backupDatabase } from "@/lib/backup";
+import { commitStagedImport } from "@/lib/backup-transfer";
 import { closeDatabaseSafely } from "@/lib/db";
 import { cancelRestore, requestRestore } from "@/lib/restore";
 import { handleActionError } from "./errors";
 import type { ActionResult } from "./types";
+
+function scheduleProductionRestart(): boolean {
+  const autoRestart = process.env.NODE_ENV === "production";
+  if (autoRestart) {
+    setTimeout(() => {
+      console.log("[ColorCRM] Перезапуск сервера для применения резервной копии...");
+      closeDatabaseSafely();
+      process.exit(0);
+    }, 500).unref();
+  }
+  return autoRestart;
+}
 
 export async function createBackup(): Promise<ActionResult<string>> {
   try {
@@ -39,19 +52,30 @@ export async function restoreFromBackup(
     if (!result.ok) return result;
 
     revalidatePath("/settings");
-
-    const autoRestart = process.env.NODE_ENV === "production";
-    if (autoRestart) {
-      setTimeout(() => {
-        console.log("[ColorCRM] Перезапуск сервера для применения резервной копии...");
-        closeDatabaseSafely();
-        process.exit(0);
-      }, 500).unref();
-    }
-
-    return { ok: true, data: { autoRestart } };
+    return { ok: true, data: { autoRestart: scheduleProductionRestart() } };
   } catch (err) {
     return handleActionError(err, "Не удалось заказать восстановление");
+  }
+}
+
+/**
+ * Подтверждает импорт ранее проверенного файла `.db` (шаг 2 после предпросмотра).
+ * Использует тот же механизм отложенной подмены и автоперезапуска контейнера.
+ */
+export async function confirmDatabaseImport(
+  token: string,
+): Promise<ActionResult<{ autoRestart: boolean }>> {
+  try {
+    const authError = await assertActionAuth();
+    if (authError) return authError;
+
+    const result = commitStagedImport(token);
+    if (!result.ok) return result;
+
+    revalidatePath("/settings");
+    return { ok: true, data: { autoRestart: scheduleProductionRestart() } };
+  } catch (err) {
+    return handleActionError(err, "Не удалось применить импортированную базу");
   }
 }
 

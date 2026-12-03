@@ -70,6 +70,7 @@ src/
 │   ├── login/              # страница входа /login
 │   ├── api/
 │   │   ├── auth/           # /api/auth/login (rate-limit) и /api/auth/logout
+│   │   ├── backup/         # /api/backup/download (снимок/копия .db) и /api/backup/import (валидация/превью)
 │   │   ├── export/payments # экспорт CSV (защищён авторизацией)
 │   │   └── health/         # /api/health (200 OK без данных, для Docker HEALTHCHECK)
 │   ├── manifest.ts         # PWA-манифест (/manifest.webmanifest)
@@ -87,6 +88,7 @@ src/
 │   ├── auth-server.ts      # серверные гарды для layout / actions / route handlers
 │   ├── backup.ts           # резервные копии и ротация (30 + 5)
 │   ├── backup-scheduler.ts # ежедневный автобэкап в 04:00 по TZ
+│   ├── backup-transfer.ts  # консистентный снимок для скачивания и 2-шаговый импорт .db
 │   ├── restore.ts          # отложенное восстановление с проверкой quick_check
 │   ├── money.ts            # минорные единицы, форматирование
 │   └── dates.ts            # ISO-даты, дедлайны
@@ -102,13 +104,10 @@ docker-compose.example.yml  # образец конфигурации для с�
 
 ## Текущий этап
 
-**Релиз v4.0.0 (M17 — Docker-only / Self-Hosted)**: полный переход с портативной Windows-сборки на self-hosted Docker Compose за reverse proxy (Caddy) с доступом с ПК и мобильных устройств (PWA). Реализованы:
-- однопользовательская авторизация без новых зависимостей (`CRM_USERNAME` + `CRM_PASSWORD`, `CRM_REQUIRE_AUTH=true` и `CRM_DATA_DIR=/data` по умолчанию в `Dockerfile`, автогенерация `/data/.auth-secret` с правами `0600`, автосброс всех сессий при смене логина/пароля или удалении `.auth-secret`, `/login` с поддержкой менеджеров паролей / Face ID, in-memory rate-limit по IP, Node.js middleware + независимые гарды в `layout.tsx`, всех Server Actions и `/api/export/payments`, кнопка «Выйти» в сайдбаре и настройках);
-- серверная надёжность 24/7 (ежедневный автобэкап в 04:00 по `TZ`, перехват `SIGTERM`/`SIGINT` с `wal_checkpoint(TRUNCATE)` и закрытием SQLite, автоматический перезапуск контейнера при восстановлении из бэкапа в UI с ожиданием `/api/health`, `tzdata` в образе);
-- полная очистка от Windows-портативки (удалены C#-лаунчер, `package-portable`, `.bat`, `/api/shutdown`, `docs/PORTABLE.md`);
-- multi-stage `Dockerfile`, `.dockerignore`, `docker-compose.example.yml`, GitHub Actions workflow для multi-arch (`amd64`/`arm64`) образов в `ghcr.io/cracsant/colorcrm`;
-- PWA-манифест (`src/app/manifest.ts`) и мобильная полировка экранов и диалогов под ширину 375–430 px;
-- 171 unit-тест в 10 файлах + полная живая проверка в Docker-контейнере.
+**Релиз v4.1.0 (M18 — GUI экспорт и импорт базы `.db`)** поверх **v4.0.0 (M17 — Docker-only / Self-Hosted)**:
+- добавлены защищённые маршруты `GET /api/backup/download` (скачивание свежего консистентного снимка текущей базы через `sqlite.backup()` либо любой копии из `/data/backups/` с защитой от path traversal) и `POST`/`DELETE /api/backup/import` (проверка расширения, лимита 50 МБ, заголовка SQLite, `PRAGMA quick_check`, таблицы `projects`, совместимости миграций и подсчёт записей в staging до замены рабочей базы);
+- добавлен двухшаговый диалог `ImportBackupDialog` в «Настройках» (загрузка → предпросмотр проектов/платежей/часов + предупреждение при 0 проектах и автомиграции старых версий → подтверждение словом → `confirmDatabaseImport` → страховочная копия + автоперезапуск контейнера с сохранением сессии) и кнопки скачивания текущей базы и каждой копии в списке;
+- 176 unit-тестов в 11 файлах + живая проверка в Docker-контейнере.
 
 Что дальше — `TASKS.md` и `docs/IMPROVEMENTS.md`, журнал работы агента — `docs/JOURNAL.md`.
 

@@ -547,3 +547,29 @@
 - `package.json` и `package-lock.json` обновлены до `4.0.0`.
 - `npm run verify` (`tsc --noEmit`, `eslint .`, `vitest run` — **10 файлов, 171 тест**, `next build`) и `npm run audit:exports` — зелёные.
 - Прогнаны все 13 живых сценариев в собранном Docker-образе (`docker compose up -d`): non-root `1001:1001`, `TZ=Europe/Moscow`, `.auth-secret` (`0600`), `/api/health`, `/manifest.webmanifest`, редиректы локально и за reverse proxy, `401` на CSV и Server Actions без входа, `/login` + rate-limit `429` + `Secure` cookie за HTTPS, сохранение сессии при `restart`, мгновенный сброс при удалении `.auth-secret` и при смене `CRM_PASSWORD`, выход, fail-closed `503` без `CRM_PASSWORD`, импорт существующей БД, восстановление из бэкапа с автоперезапуском контейнера и `SIGTERM` с `wal_checkpoint(TRUNCATE)` (`WAL = 0 байт`).
+
+---
+
+## 2026-12-04 — v4.1.0: экспорт и импорт базы `.db` через графический интерфейс (M18)
+
+**Задача.** Упростить перенос данных из старой Windows-версии и работу с резервными копиями: добавить скачивание актуальной базы и любых бэкапов в один клик, а также безопасный двухшаговый импорт `.db` с предпросмотром прямо из раздела «Настройки» (без SSH и ручного `chown`).
+
+**Что сделано (M18-1 … M18-4)**
+
+- **Ядро экспорта/импорта (`src/lib/backup-transfer.ts`, `src/lib/restore.ts`, `src/instrumentation.ts`):**
+  - `createLiveDatabaseSnapshot()` снимает консистентный однофайловый снимок текущей базы через `sqlite.backup()` (с полным включением WAL) во временный файл с автоудалением после отдачи.
+  - `stageUploadedDatabase()` проверяет расширение `.db`, размер (4 КБ – 50 МБ), заголовок `"SQLite format 3\0"`, сохраняет файл в `/data/import-staging.db` (`0600`), открывает его в `readonly`, выполняет `PRAGMA quick_check`, проверяет наличие таблицы `projects`, сверяет `__drizzle_migrations` с текущими миграциями (блокирует базы от более новых версий, помечает `needsMigration` для старых `v1`/`v2`/`v3.x`) и считает проекты, платежи, часы, доплаты и правки для предпросмотра.
+  - `commitStagedImport()` проверяет одноразовый токен (`timingSafeEqual`, TTL 30 мин) и переводит проверенный файл в общий конвейер отложенного восстановления (`requestRestoreFromFile()` в `src/lib/restore.ts`); незавершённый staging очищается при отмене и при каждом старте в `instrumentation.ts`.
+- **Защищённые API и Server Action:**
+  - `GET /api/backup/download` — без параметров отдаёт свежий снимок живой БД (`colorcrm-YYYY-MM-DD.db`), с `?name=` — выбранную копию из `/data/backups/` (с проверкой `isBackupName`).
+  - `POST /api/backup/import` — принимает `multipart/form-data`, валидирует файл и возвращает предпросмотр; `DELETE /api/backup/import` очищает staging при отмене.
+  - `confirmDatabaseImport` в `src/lib/actions/backup.ts` защищён `assertActionAuth()` и в production запускает мягкий перезапуск контейнера (`restart: unless-stopped`), при котором `applyPendingRestore()` делает страховочную копию, подменяет `crm.db`, `runMigrations()` при необходимости дотягивает схему, а `.auth-secret` и сессия входа сохраняются.
+- **UI в «Настройках» (`src/app/(app)/settings/page.tsx`, `src/components/import-backup-dialog.tsx`):**
+  - В блоке «Данные и перенос» добавлены кнопка **«Скачать базу»** и двухшаговый диалог **«Импортировать .db»** (подсказка про `data\backups\` при переносе с Windows, карточка предпросмотра с подсчётом записей, предупреждение при 0 проектах и автомиграции старых версий, подтверждение словом `импортировать`, опрос `/api/health` и автообновление страницы).
+  - В списке резервных копий рядом с кнопкой восстановления добавлена иконка скачивания для каждой копии.
+
+**Итог v4.1.0**
+
+- `package.json` и `package-lock.json` обновлены до `4.1.0`, документация (`docs/SELFHOST.md`, `README.md`, `CLAUDE.md`, `docs/ARCHITECTURE.md`, `docs/SECURITY.md`, `docs/UI.md`, `docs/QUALITY.md`, `TASKS.md`, `docs/JOURNAL.md`) актуализирована.
+- `npm run verify` (`tsc --noEmit`, `eslint .`, `vitest run` — **11 файлов, 176 тестов**, `next build`) и `npm run audit:exports` — зелёные.
+- Живой Docker E2E прогон проверил `401` без авторизации, скачивание живого снимка и резервной копии, защиту от path traversal (`400`), отбраковку поддельного `.db` (`400`), точный предпросмотр (`3/3/4/1/2`), отмену через `DELETE`, полный импорт с автоперезапуском контейнера (`restarts 0 -> 1`), сохранение сессии, страховочную копию и повторную выгрузку обновлённой базы.

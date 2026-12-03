@@ -13,7 +13,11 @@ export async function register() {
     const { getAuthConfig, getOrCreateAuthSecret } = await import("@/lib/auth");
     const { logMisconfiguredAuthOnce } = await import("@/lib/auth-server");
     const { getDbPath } = await import("@/lib/paths");
+    const { clearImportStaging } = await import("@/lib/backup-transfer");
     const { applyPendingRestore, getPendingRestore } = await import("@/lib/restore");
+
+    // Удаляем незавершённые файлы импорта от предыдущей сессии.
+    clearImportStaging();
 
     const auth = getAuthConfig();
     if (auth.mode === "misconfigured") {

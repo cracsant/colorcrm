@@ -498,3 +498,15 @@
 - `package.json` и `package-lock.json` обновлены до `3.8.0`, документация (`README.md`, `CLAUDE.md`, `TASKS.md`, `docs/UI.md`, `docs/PLAN-UX-V3.8.md`, `docs/JOURNAL.md`) актуализирована.
 - Проверки (`tsc --noEmit`, `eslint .`, `vitest run` — 8 файлов, 152 теста, `audit-exports.mjs`, `next build`, живой smoke-прогон 11 маршрутов на демо-данных в `.tmp-data`) зелёные.
 - Временная папка `.tmp-data` удалена; рабочая установка пользователя (`Downloads\ColorCRM`) не затрагивалась.
+
+---
+
+## 2026-12-03 — публикация на GitHub и Release v3.8.0
+
+**Что сделано**
+
+- Репозиторий оформлен и опубликован на GitHub (`https://github.com/cracsant/colorcrm`), подключён `origin`. На GitHub выложена только ветка `main` и все 12 тегов (`v1.0.0` … `v3.8.0`); локальная `dev` синхронизирована с `main`.
+- Обновлён `README.md` под витрину GitHub (шапка с иконкой, бейджи, быстрый старт со ссылкой на готовый релиз, структура, команды, ссылки на `docs/`); в `.gitignore` добавлено `.tmp-*/`.
+- Переписана история коммитов и тегов: удалены строки `Co-Authored-By: Claude Code` из 10 ранних коммитов, заменена локальная почта `colorcrm@localhost` на `platoshin03@mail.ru` во всех 33 коммитах, 11 аннотированных тегах и `git config user.email`. В **Contributors** отображается только `cracsant`.
+- Чистая портативная сборка `dist\ColorCRM` (v3.8.0, проверена на отсутствие `*.db`, логов и профиля Edge) упакована в `ColorCRM-v3.8.0-win-x64.zip` (`56.02 МБ`) и опубликована в **GitHub Releases** на теге `v3.8.0`; заполнены Description и Topics репозитория.
+- Обновлена документация (`README.md`, `CLAUDE.md`, `docs/RELEASES.md`, `docs/JOURNAL.md`) под публикацию на GitHub и релизы.

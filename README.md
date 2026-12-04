@@ -122,11 +122,11 @@ npm run dev
 │       ├── db/             # Схема Drizzle, подключение, PRAGMA, checkpoint/close, миграции
 │       ├── actions/        # Server Actions (assertActionAuth + zod)
 │       ├── queries/        # Серверные выборки и расчёты
-│       └── auth.ts / money.ts / dates.ts / backup.ts / backup-scheduler.ts / restore.ts
+│       └── auth.ts / money.ts / dates.ts / backup*.ts / restore.ts
 ├── drizzle/                # SQL-миграции
 ├── scripts/                # Иконки, аудит экспортов, бэкап, миграция, seed
-├── Dockerfile              # Multi-stage образ (node:22-bookworm-slim, non-root 1001:1001)
-├── docker-compose.example.yml
+├── Dockerfile              # Multi-stage образ (node:22-bookworm-slim, non-root, a+rX /app)
+├── docker-compose.example.yml  # Образец конфигурации (user: "1000:1000")
 ├── .github/workflows/      # CI verify + публикация multi-arch образа в ghcr.io
 └── docs/                   # Self-hosted гайд, архитектура, модель данных, безопасность, ADR
 ```
@@ -160,11 +160,10 @@ npm run dev
 | [docs/RELEASES.md](docs/RELEASES.md) | Версионирование, GitHub Actions и релизы в `ghcr.io` |
 | [docs/DATA-MODEL.md](docs/DATA-MODEL.md) | Схема БД, поля и формулы расчётов |
 | [docs/UI.md](docs/UI.md) | Экраны, дизайн-токены, горячие клавиши, PWA |
-| [docs/ROADMAP.md](docs/ROADMAP.md) | Этапы развития |
+| [docs/ROADMAP.md](docs/ROADMAP.md) | Пройденные этапы и возможные доработки |
 | [docs/CONVENTIONS.md](docs/CONVENTIONS.md) | Соглашения по коду, деньгам, датам, тестам |
 | [docs/QUALITY.md](docs/QUALITY.md) | Проверки, тесты и гейт `npm run verify` |
 | [docs/DECISIONS.md](docs/DECISIONS.md) | Журнал архитектурных решений (ADR) |
 | [docs/SECURITY.md](docs/SECURITY.md) | Модель угроз, авторизация и аудит безопасности |
-| [docs/IMPROVEMENTS.md](docs/IMPROVEMENTS.md) | Идеи и дальнейшие доработки |
-| [docs/JOURNAL.md](docs/JOURNAL.md) | Журнал разработки |
-| [TASKS.md](TASKS.md) | Рабочий список задач |
+| [docs/JOURNAL.md](docs/JOURNAL.md) | Журнал изменений |
+| [TASKS.md](TASKS.md) | Текущие задачи и закрытые вехи |

@@ -87,15 +87,16 @@ npm run audit:exports # поиск неиспользуемых экспорто
 
 - [ ] `npm run verify` и `npm run audit:exports` зелёные
 - [ ] `docker build` собирает multi-stage образ без ошибок
-- [ ] старт контейнера на чистом `./data` (non-root `1001:1001`, миграции из `drizzle/`)
+- [ ] старт контейнера на чистом `./data` под `user: "1000:1000"` без `sudo chown` (и совместимость с дефолтным `1001:1001`)
 - [ ] `GET /api/health` → `200 OK` без авторизации
-- [ ] защищённые маршруты (`/`, `/api/export/payments`, Server Actions) без cookie → редирект / `401`
+- [ ] защищённые маршруты (`/`, `/api/export/payments`, `/api/backup/*`, Server Actions) без cookie → редирект / `401`
 - [ ] `/login`: неверный пароль, rate-limit (429), вход, сохранение сессии после `docker compose restart`, автосброс после смены `CRM_PASSWORD` и удаления `.auth-secret`
 - [ ] мисконфиг: запуск без `CRM_PASSWORD` при `CRM_REQUIRE_AUTH=true` → `503` и понятная запись в лог
 - [ ] `docker compose down` → `SIGTERM` + `wal_checkpoint(TRUNCATE)` (данные в `crm.db`, без хвоста WAL)
-- [ ] восстановление из бэкапа в UI → автоперезапуск контейнера и применение копии на старте
+- [ ] скачивание текущей базы (`GET /api/backup/download`) и копии (`?name=...`), защита от path traversal (`400`)
+- [ ] двухшаговый импорт `.db` (`POST /api/backup/import` → предпросмотр → подтверждение) и восстановление из бэкапа с автоперезапуском контейнера
+- [ ] мобильная ширина (`375–430 px`): `scrollWidth === clientWidth` (0 px переполнения) на всех экранах
 - [ ] работа за reverse proxy (`X-Forwarded-Host`, `X-Forwarded-Proto`) и Server Actions
-- [ ] импорт существующей БД в `./data/crm.db` (миграция с Windows)
 - [ ] `README.md`, `docs/SELFHOST.md`, `CLAUDE.md`, `docs/SECURITY.md` и `docs/JOURNAL.md` актуальны
 
 ## Аудит репозитория

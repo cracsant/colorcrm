@@ -14,7 +14,7 @@ ColorCRM — self-hosted веб-приложение для одного вла�
 │  Caddy (TLS, HSTS, Host / X-Forwarded-Host / Proto / For)    │
 │        │ 127.0.0.1:3000                                      │
 │        ▼                                                     │
-│  Docker container: ghcr.io/cracsant/colorcrm (UID 1001)      │
+│  Docker container: ghcr.io/cracsant/colorcrm (non-root)      │
 │  ├── node server.js (Next.js 15 standalone)                  │
 │  ├── middleware.ts (Node.js runtime — проверка сессии)       │
 │  ├── instrumentation.ts (бэкап, миграции, 04:00, SIGTERM)    │
@@ -131,8 +131,8 @@ crm/
 ├── docs/                             # Документация
 ├── assets/icon/                      # Векторный мастер иконки
 ├── scripts/                          # audit-exports, backup, build-icons, migrate, seed
-├── Dockerfile                        # Multi-stage образ (node:22-bookworm-slim, UID/GID 1001)
-├── docker-compose.example.yml        # Образец конфигурации для сервера
+├── Dockerfile                        # Multi-stage образ (node:22-bookworm-slim, non-root, a+rX /app)
+├── docker-compose.example.yml        # Образец конфигурации для сервера (user: "1000:1000")
 ├── .github/workflows/
 │   └── docker-publish.yml            # CI verify + multi-arch публикация в ghcr.io
 ├── TASKS.md
@@ -176,7 +176,7 @@ formatMoney(150050, "RUB") // "1 500,50 ₽"
 - Реализована на встроенном `node:crypto` без новых зависимостей и без таблицы пользователей (`src/lib/auth.ts`, `src/lib/auth-server.ts`, `src/middleware.ts`).
 - `Dockerfile` задаёт `CRM_REQUIRE_AUTH=true` и `CRM_DATA_DIR=/data` по умолчанию. Если `CRM_PASSWORD` не задан — сервер блокирует все маршруты (кроме `/api/health`) со статусом `503` и пишет причину в лог.
 - Ключ подписи cookie вычисляется через HMAC от `/data/.auth-secret` (автогенерируется с правами `0600`) и текущих `CRM_USERNAME` / `CRM_PASSWORD`: смена пароля или удаление `.auth-secret` немедленно аннулирует все выданные сессии.
-- Эшелонированная защита: Node.js `middleware.ts` + повторные проверки в `(app)/layout.tsx`, во всех Server Actions и в `/api/export/payments`.
+- Эшелонированная защита: Node.js `middleware.ts` + повторные проверки в `(app)/layout.tsx`, во всех Server Actions и во всех защищённых API (`/api/export/payments`, `/api/backup/download`, `/api/backup/import`).
 
 Подробности модели угроз — в [SECURITY.md](SECURITY.md).
 

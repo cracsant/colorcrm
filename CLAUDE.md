@@ -110,7 +110,7 @@ docker-compose.example.yml  # образец конфигурации для с�
 - **Устранено горизонтальное переполнение (0 px overflow на всех экранах):** добавлены `min-w-0` на `Card`, `<main>` и все сетки (`lg:grid-cols-12`), `whitespace-nowrap shrink-0` на `Badge`, `overflow-x-clip` на `AppShell`, `break-words` в заметках и двухстрочная мобильная раскладка строк платежей/доплат/часов/правок в карточке проекта; KPI-полоса на «Сегодня» стала компактной сеткой 2×2.
 - **Docker Compose без `sudo chown`:** в `docker-compose.example.yml` задан `user: "1000:1000"`, в `Dockerfile` добавлен `chmod -R a+rX /app` (при сохранении дефолтного `USER 1001:1001` для обратной совместимости существующих установок).
 
-Что дальше — `TASKS.md` и `docs/IMPROVEMENTS.md`, журнал работы агента — `docs/JOURNAL.md`.
+Что дальше — `TASKS.md` и `docs/ROADMAP.md`, журнал изменений — `docs/JOURNAL.md`.
 
 ## Куда смотреть
 
@@ -120,13 +120,12 @@ docker-compose.example.yml  # образец конфигурации для с�
 - Ветки, версии, Docker-релизы — `docs/RELEASES.md`
 - Схема БД и формулы — `docs/DATA-MODEL.md`
 - Экраны и токены — `docs/UI.md`
-- Этапы — `docs/ROADMAP.md`
+- Дорожная карта и backlog — `docs/ROADMAP.md`
 - Соглашения по коду — `docs/CONVENTIONS.md`
 - Проверки и тесты — `docs/QUALITY.md`
 - Принятые решения — `docs/DECISIONS.md`
 - Безопасность и аудит — `docs/SECURITY.md`
-- Что улучшать дальше — `docs/IMPROVEMENTS.md`
-- Журнал работы агента — `docs/JOURNAL.md`
+- Журнал изменений — `docs/JOURNAL.md`
 
 ## Стиль работы
 

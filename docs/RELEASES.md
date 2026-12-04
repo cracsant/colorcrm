@@ -20,10 +20,10 @@ git commit -am "что сделано"
 
 # когда релиз готов и проверен в Docker
 git switch main
-git merge dev
-git tag -a v4.0.0 -m "v4.0.0: Docker-only / Self-Hosted"
+git merge --ff-only dev
+git tag -a vX.Y.Z -m "vX.Y.Z: краткое описание релиза"
 git push origin main
-git push origin v4.0.0
+git push origin vX.Y.Z
 git switch dev
 ```
 
@@ -60,7 +60,7 @@ git switch dev
 
 После того как workflow `Publish Docker Image` завершится успешно:
 1. Открыть **Releases → Draft a new release** и выбрать тег `vX.Y.Z`.
-2. Описать список изменений (changelog), указать ссылку на образ `ghcr.io/cracsant/colorcrm:vX.Y.Z` и команду обновления на сервере:
+2. Описать список изменений (changelog), указать ссылку на образ `ghcr.io/cracsant/colorcrm:vX.Y.Z`, команду обновления на сервере и актуальный пример `docker-compose.yml`:
    ```bash
    docker compose pull && docker compose up -d
    ```

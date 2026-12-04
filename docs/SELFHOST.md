@@ -33,6 +33,13 @@ services:
     container_name: colorcrm
     restart: unless-stopped
     user: "1000:1000"
+    read_only: true
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    tmpfs:
+      - /tmp:size=128m,mode=1777
     environment:
       - TZ=Europe/Moscow
       - CRM_USERNAME=alex
@@ -66,10 +73,12 @@ curl -s http://127.0.0.1:3000/api/health
 
 | Переменная | По умолчанию в Docker | Назначение |
 |---|---|---|
-| `CRM_PASSWORD` | *(обязательна)* | Пароль владельца. Если не задан при `CRM_REQUIRE_AUTH=true` — сервер блокирует все маршруты (HTTP 503) и пишет причину в лог. |
+| `CRM_PASSWORD` | *(обязательна)* | Пароль владельца (или укажите `CRM_PASSWORD_FILE`). Если не задан при `CRM_REQUIRE_AUTH=true` — сервер блокирует все маршруты (HTTP 503) и пишет причину в лог. |
+| `CRM_PASSWORD_FILE` | *(необязательна)* | Путь к файлу с паролем (например `/data/.crm-password` с правами `0600`), чтобы не хранить пароль в `environment`. |
 | `CRM_USERNAME` | *(необязательна)* | Логин владельца. Если задан — `/login` показывает два поля («Логин» и «Пароль»); если не задан — только «Пароль». |
 | `TZ` | `UTC` | Часовой пояс (например, `Europe/Moscow`). Влияет на «Сегодня», просрочки, границы месяцев и время ежедневного бэкапа (04:00). |
 | `CRM_REQUIRE_AUTH` | `true` *(зашито в Dockerfile)* | Защита от случайного запуска без пароля. |
+| `CRM_AUTO_RESTART` | `true` *(зашито в Dockerfile)* | Автоматический выход контейнера при восстановлении/импорте БД для подмены файла на старте. |
 | `CRM_DATA_DIR` | `/data` *(зашито в Dockerfile)* | Каталог БД, бэкапов и секрета сессий. |
 
 **Правила гигиены:**
@@ -180,7 +189,7 @@ docker compose up -d
    docker compose down
    rm -f ./data/crm.db-wal ./data/crm.db-shm
    cp /путь/к/crm-2026-xx-xx.db ./data/crm.db
-   sudo chown -R 1001:1001 ./data
+   sudo chown -R 1000:1000 ./data
    ```
 2. Поднимите контейнер:
    ```bash

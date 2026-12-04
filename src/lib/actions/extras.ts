@@ -5,7 +5,7 @@ import { revalidatePath } from "next/cache";
 import { eq } from "drizzle-orm";
 import { assertActionAuth } from "@/lib/auth-server";
 import { db } from "@/lib/db";
-import { projectExtras } from "@/lib/db/schema";
+import { projectExtras, projects } from "@/lib/db/schema";
 import { toMinor } from "@/lib/money";
 import { extraSchema, fieldErrors, formToObject } from "@/lib/validation";
 import { handleActionError } from "./errors";
@@ -43,17 +43,25 @@ export async function createExtra(formData: FormData): Promise<ActionResult> {
       return { ok: false, error: "Некорректная сумма", fieldErrors: { amount: amount.error } };
     }
 
-    db.insert(projectExtras)
-      .values({
-        id: randomUUID(),
-        projectId: parsed.data.projectId,
-        title: parsed.data.title,
-        amountMinor: amount.minor,
-        date: parsed.data.date,
-        note: parsed.data.note,
-        createdAt: Date.now(),
-      })
-      .run();
+    const now = Date.now();
+    db.transaction((tx) => {
+      tx.insert(projectExtras)
+        .values({
+          id: randomUUID(),
+          projectId: parsed.data.projectId,
+          title: parsed.data.title,
+          amountMinor: amount.minor,
+          date: parsed.data.date,
+          note: parsed.data.note ?? null,
+          createdAt: now,
+        })
+        .run();
+
+      tx.update(projects)
+        .set({ updatedAt: now })
+        .where(eq(projects.id, parsed.data.projectId))
+        .run();
+    });
 
     revalidateExtra(parsed.data.projectId);
     return { ok: true };
@@ -85,15 +93,20 @@ export async function updateExtra(formData: FormData): Promise<ActionResult> {
       return { ok: false, error: "Некорректная сумма", fieldErrors: { amount: amount.error } };
     }
 
-    db.update(projectExtras)
-      .set({
-        title: parsed.data.title,
-        amountMinor: amount.minor,
-        date: parsed.data.date,
-        note: parsed.data.note,
-      })
-      .where(eq(projectExtras.id, id))
-      .run();
+    const now = Date.now();
+    db.transaction((tx) => {
+      tx.update(projectExtras)
+        .set({
+          title: parsed.data.title,
+          amountMinor: amount.minor,
+          date: parsed.data.date,
+          note: parsed.data.note ?? null,
+        })
+        .where(eq(projectExtras.id, id))
+        .run();
+
+      tx.update(projects).set({ updatedAt: now }).where(eq(projects.id, existing.projectId)).run();
+    });
 
     revalidateExtra(existing.projectId);
     return { ok: true };
@@ -116,7 +129,10 @@ export async function deleteExtra(formData: FormData): Promise<ActionResult> {
       return { ok: false, error: "Доплата не найдена" };
     }
 
-    db.delete(projectExtras).where(eq(projectExtras.id, id)).run();
+    db.transaction((tx) => {
+      tx.delete(projectExtras).where(eq(projectExtras.id, id)).run();
+      tx.update(projects).set({ updatedAt: Date.now() }).where(eq(projects.id, projectId)).run();
+    });
     revalidateExtra(projectId);
     return { ok: true };
   } catch (err) {

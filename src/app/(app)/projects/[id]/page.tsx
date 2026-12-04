@@ -25,7 +25,6 @@ import { deleteTimeEntry } from "@/lib/actions/time-entries";
 import { deleteRevision } from "@/lib/actions/revisions";
 import {
   BILLING_TYPE_LABEL,
-  DATE_MODE_LABEL,
   ENTITY_TYPE_LABEL,
   PAYMENT_METHOD_LABEL,
   PROJECT_TYPE_LABEL,
@@ -33,13 +32,15 @@ import {
 import { effectiveHourlyRateMinor, taxRatePercent } from "@/lib/derived";
 import {
   formatDateSmart,
+  formatHours,
+  pluralDays,
   pluralEntries,
   pluralExtras,
   pluralHours,
   pluralPayments,
   pluralRevisions,
 } from "@/lib/dates";
-import { formatMoney, isCurrency } from "@/lib/money";
+import { isCurrency } from "@/lib/money";
 import { buildQuery } from "@/lib/url";
 import { cn } from "@/lib/utils";
 
@@ -60,7 +61,11 @@ export default async function ProjectDetailPage({ params }: { params: Promise<{ 
     paidMinor,
     debtMinor,
     taxMinor,
+    taxByCurrency,
     paymentState,
+    billable,
+    overdue,
+    overdueDays,
     hours,
   } = detail;
 
@@ -92,29 +97,47 @@ export default async function ProjectDetailPage({ params }: { params: Promise<{ 
   const readyToClose = !archived && project.status === "DELIVERY" && debtMinor <= 0;
 
   const deleteDetails = [
-    { label: `Стоимость: ${formatMoney(earnedMinor, currency)}` },
+    {
+      key: "earned",
+      label: (
+        <>
+          Стоимость: <Money minor={earnedMinor} currency={currency} />
+        </>
+      ),
+    },
     debtMinor > 0
-      ? { label: `Долг: ${formatMoney(debtMinor, currency)}` }
-      : { label: "Долга нет", muted: true },
+      ? {
+          key: "debt",
+          label: (
+            <>
+              Долг: <Money minor={debtMinor} currency={currency} />
+            </>
+          ),
+        }
+      : { key: "debt", label: "Долга нет", muted: true },
     payments.length > 0
-      ? { label: `Платежи: ${pluralPayments(payments.length)}` }
-      : { label: "Платежей нет", muted: true },
+      ? { key: "payments", label: `Платежи: ${pluralPayments(payments.length)}` }
+      : { key: "payments", label: "Платежей нет", muted: true },
     extras.length > 0
-      ? { label: `Доплаты: ${pluralExtras(extras.length)}` }
-      : { label: "Доплат нет", muted: true },
+      ? { key: "extras", label: `Доплаты: ${pluralExtras(extras.length)}` }
+      : { key: "extras", label: "Доплат нет", muted: true },
     timeEntries.length > 0
-      ? { label: `Часы: ${pluralEntries(timeEntries.length)} · ${pluralHours(hours)}` }
-      : { label: "Часов нет", muted: true },
+      ? {
+          key: "hours",
+          label: `Часы: ${pluralEntries(timeEntries.length)} · ${pluralHours(hours)}`,
+        }
+      : { key: "hours", label: "Часов нет", muted: true },
     revisions.length > 0
-      ? { label: `Правки: ${pluralRevisions(revisions.length)}` }
-      : { label: "Правок нет", muted: true },
+      ? { key: "revisions", label: `Правки: ${pluralRevisions(revisions.length)}` }
+      : { key: "revisions", label: "Правок нет", muted: true },
   ];
 
   const billingLine =
     project.billingType === "HOURLY" ? (
       <>
         <Money minor={project.hourlyRateMinor ?? 0} currency={currency} />
-        /ч × {hours} ч = <Money minor={baseMinor} currency={currency} className="font-medium" />
+        /ч × {formatHours(hours)} ч ={" "}
+        <Money minor={baseMinor} currency={currency} className="font-medium" />
       </>
     ) : (
       <>
@@ -210,6 +233,7 @@ export default async function ProjectDetailPage({ params }: { params: Promise<{ 
         projectId={project.id}
         status={project.status}
         statusChangedAt={project.statusChangedAt}
+        disabled={archived}
       />
 
       {/* Контекстная подсказка: проект на сдаче и оплачен */}
@@ -264,16 +288,48 @@ export default async function ProjectDetailPage({ params }: { params: Promise<{ 
                 />
               </div>
               <div>
-                <p className="text-xs text-muted">Долг</p>
+                <p className="text-xs text-muted">
+                  {debtMinor < 0
+                    ? earnedMinor === 0
+                      ? "Аванс"
+                      : "Переплата"
+                    : debtMinor > 0 && !billable
+                      ? "Остаток"
+                      : "Долг"}
+                </p>
                 <Money
-                  minor={debtMinor}
+                  minor={debtMinor < 0 ? Math.abs(debtMinor) : debtMinor}
                   currency={project.currency}
-                  className={cn("font-semibold", debtMinor > 0 ? "text-danger" : "text-muted")}
+                  className={cn(
+                    "font-semibold",
+                    debtMinor < 0
+                      ? "text-success"
+                      : debtMinor > 0 && billable
+                        ? "text-danger"
+                        : "text-muted",
+                  )}
                 />
               </div>
               <div>
                 <p className="text-xs text-muted">Налог {taxRate}%</p>
-                <Money minor={taxMinor} currency={project.currency} className="font-medium" />
+                {taxByCurrency.length <= 1 ? (
+                  <Money
+                    minor={taxByCurrency[0]?.taxMinor ?? taxMinor}
+                    currency={taxByCurrency[0]?.currency ?? project.currency}
+                    className="font-medium"
+                  />
+                ) : (
+                  <div className="space-y-0.5">
+                    {taxByCurrency.map((item) => (
+                      <Money
+                        key={item.currency}
+                        minor={item.taxMinor}
+                        currency={item.currency}
+                        className="block font-medium"
+                      />
+                    ))}
+                  </div>
+                )}
               </div>
             </div>
 
@@ -320,8 +376,19 @@ export default async function ProjectDetailPage({ params }: { params: Promise<{ 
                               iconOnly
                               confirmTitle={`Удалить доплату «${extra.title}»?`}
                               details={[
-                                { label: `Сумма: ${formatMoney(extra.amountMinor, currency)}` },
-                                { label: `Дата: ${formatDateSmart(extra.date)}`, muted: true },
+                                {
+                                  key: "amount",
+                                  label: (
+                                    <>
+                                      Сумма: <Money minor={extra.amountMinor} currency={currency} />
+                                    </>
+                                  ),
+                                },
+                                {
+                                  key: "date",
+                                  label: `Дата: ${formatDateSmart(extra.date)}`,
+                                  muted: true,
+                                },
                               ]}
                               destructive
                               variant="ghost"
@@ -347,8 +414,19 @@ export default async function ProjectDetailPage({ params }: { params: Promise<{ 
                             iconOnly
                             confirmTitle={`Удалить доплату «${extra.title}»?`}
                             details={[
-                              { label: `Сумма: ${formatMoney(extra.amountMinor, currency)}` },
-                              { label: `Дата: ${formatDateSmart(extra.date)}`, muted: true },
+                              {
+                                key: "amount",
+                                label: (
+                                  <>
+                                    Сумма: <Money minor={extra.amountMinor} currency={currency} />
+                                  </>
+                                ),
+                              },
+                              {
+                                key: "date",
+                                label: `Дата: ${formatDateSmart(extra.date)}`,
+                                muted: true,
+                              },
                             ]}
                             destructive
                             variant="ghost"
@@ -423,10 +501,29 @@ export default async function ProjectDetailPage({ params }: { params: Promise<{ 
                               confirmTitle="Удалить платёж?"
                               details={[
                                 {
-                                  label: `Сумма: ${formatMoney(payment.amountMinor, isCurrency(payment.currency) ? payment.currency : "RUB")}`,
+                                  key: "amount",
+                                  label: (
+                                    <>
+                                      Сумма:{" "}
+                                      <Money
+                                        minor={payment.amountMinor}
+                                        currency={
+                                          isCurrency(payment.currency) ? payment.currency : "RUB"
+                                        }
+                                      />
+                                    </>
+                                  ),
                                 },
-                                { label: `Дата: ${formatDateSmart(payment.paidAt)}`, muted: true },
-                                { label: "Долг проекта вырастет на эту сумму", muted: true },
+                                {
+                                  key: "date",
+                                  label: `Дата: ${formatDateSmart(payment.paidAt)}`,
+                                  muted: true,
+                                },
+                                {
+                                  key: "debt",
+                                  label: "Долг проекта вырастет на эту сумму",
+                                  muted: true,
+                                },
                               ]}
                               destructive
                               variant="ghost"
@@ -456,10 +553,29 @@ export default async function ProjectDetailPage({ params }: { params: Promise<{ 
                             confirmTitle="Удалить платёж?"
                             details={[
                               {
-                                label: `Сумма: ${formatMoney(payment.amountMinor, isCurrency(payment.currency) ? payment.currency : "RUB")}`,
+                                key: "amount",
+                                label: (
+                                  <>
+                                    Сумма:{" "}
+                                    <Money
+                                      minor={payment.amountMinor}
+                                      currency={
+                                        isCurrency(payment.currency) ? payment.currency : "RUB"
+                                      }
+                                    />
+                                  </>
+                                ),
                               },
-                              { label: `Дата: ${formatDateSmart(payment.paidAt)}`, muted: true },
-                              { label: "Долг проекта вырастет на эту сумму", muted: true },
+                              {
+                                key: "date",
+                                label: `Дата: ${formatDateSmart(payment.paidAt)}`,
+                                muted: true,
+                              },
+                              {
+                                key: "debt",
+                                label: "Долг проекта вырастет на эту сумму",
+                                muted: true,
+                              },
                             ]}
                             destructive
                             variant="ghost"
@@ -494,15 +610,29 @@ export default async function ProjectDetailPage({ params }: { params: Promise<{ 
                   <p className="text-xs text-muted">Оплата до</p>
                   <p className="mt-0.5 text-xs">
                     {project.paymentMode === "DATE" && project.paymentDueDate ? (
-                      <span className="tabular text-text">
+                      <span
+                        className={cn(
+                          "tabular",
+                          overdue && billable ? "font-medium text-danger" : "text-text",
+                        )}
+                      >
                         {formatDateSmart(project.paymentDueDate)}
+                        {overdue && billable ? ` · просрочен на ${pluralDays(overdueDays)}` : ""}
+                      </span>
+                    ) : project.paymentMode === "FLOATING" ? (
+                      <span className="text-muted">плавающий</span>
+                    ) : project.deadlineMode === "DATE" && project.deadline ? (
+                      <span
+                        className={cn(
+                          "tabular",
+                          overdue && billable ? "font-medium text-danger" : "text-muted",
+                        )}
+                      >
+                        как дедлайн ({formatDateSmart(project.deadline)})
+                        {overdue && billable ? ` · просрочен на ${pluralDays(overdueDays)}` : ""}
                       </span>
                     ) : (
-                      <span className="text-muted">
-                        {project.paymentMode === "DATE"
-                          ? "как дедлайн"
-                          : (DATE_MODE_LABEL[project.paymentMode] ?? "—").toLowerCase()}
-                      </span>
+                      <span className="text-muted">неизвестно</span>
                     )}
                   </p>
                 </div>
@@ -548,7 +678,9 @@ export default async function ProjectDetailPage({ params }: { params: Promise<{ 
                             {formatDateSmart(entry.date)}
                           </span>
                           {" · "}
-                          <span className="tabular font-medium text-text/90">{entry.hours} ч</span>
+                          <span className="tabular font-medium text-text/90">
+                            {formatHours(entry.hours)} ч
+                          </span>
                         </p>
                         {entry.note ? (
                           <p className="mt-0.5 break-words text-xs text-muted">{entry.note}</p>

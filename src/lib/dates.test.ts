@@ -3,6 +3,8 @@ import {
   daysSince,
   daysUntil,
   formatDateSmart,
+  formatHours,
+  formatLocalStamp,
   formatMonthLabel,
   pluralDays,
   pluralEntries,
@@ -87,12 +89,24 @@ describe("склонения для частей проекта", () => {
     expect(pluralHours(1)).toBe("1 час");
     expect(pluralHours(2)).toBe("2 часа");
     expect(pluralHours(12)).toBe("12 часов");
+    expect(pluralHours(0.25)).toBe("0,25 часа");
     expect(pluralHours(0.5)).toBe("0,5 часа");
     expect(pluralHours(1.5)).toBe("1,5 часа");
+    expect(pluralHours(1.2 + 1.4)).toBe("2,6 часа");
+  });
+
+  it("formatHours округляет до 2 знаков без float-артефактов", () => {
+    expect(formatHours(1.2 + 1.4)).toBe("2,6");
+    expect(formatHours(0.25)).toBe("0,25");
+    expect(formatHours(8)).toBe("8");
   });
 });
 
 describe("форматирование и сдвиг дат", () => {
+  it("formatLocalStamp форматирует локальную дату и время", () => {
+    const sample = new Date(2026, 10, 11, 4, 5, 6, 78);
+    expect(formatLocalStamp(sample)).toBe("2026-11-11_04-05-06-078");
+  });
   it("formatDateSmart опускает текущий год и показывает прошлый", () => {
     expect(formatDateSmart("2026-11-05", 2026)).toMatch(/^5 нояб\.?$/);
     expect(formatDateSmart("2025-11-05", 2026)).toMatch(/^5 нояб\.? 2025$/);

@@ -98,6 +98,7 @@ function PaymentForm({
   prefillAmount?: number;
   onClose: () => void;
 }) {
+  const router = useRouter();
   const isEdit = payment != null;
   const initialId = payment?.projectId ?? initialProjectId ?? projects[0]?.id ?? "";
   const [projectId, setProjectId] = useState(initialId);
@@ -120,10 +121,15 @@ function PaymentForm({
     onSuccess: (data) => {
       if (!isEdit) saveLastPaymentMethod(method);
       onClose();
-      const suggestClose = (data as { suggestClose?: boolean } | undefined)?.suggestClose;
-      if (!isEdit && suggestClose) {
+      const res = data as { suggestClose?: boolean; projectId?: string } | undefined;
+      if (!isEdit && res?.suggestClose && res.projectId) {
+        const targetId = res.projectId;
         toast.success("Платёж добавлен", {
           description: "Проект на этапе «Сдача» полностью оплачен — можно закрыть его в карточке.",
+          action: {
+            label: "Открыть",
+            onClick: () => router.push(`/projects/${targetId}`),
+          },
         });
       } else {
         toast.success(isEdit ? "Платёж обновлён" : "Платёж добавлен");
@@ -149,6 +155,25 @@ function PaymentForm({
     remainingFormatted !== null &&
     (amountInput.trim() !== remainingFormatted || currency !== selected?.currency);
 
+  let enteredInProjectCurrency: number | null = null;
+  if (needsRate) {
+    enteredInProjectCurrency = preview?.convertedMinor ?? null;
+  } else {
+    try {
+      const minor = toMinor(amountInput);
+      if (minor > 0) enteredInProjectCurrency = minor;
+    } catch {
+      enteredInProjectCurrency = null;
+    }
+  }
+  const overpayMinor =
+    !isEdit &&
+    selectedDebt != null &&
+    enteredInProjectCurrency != null &&
+    enteredInProjectCurrency > selectedDebt
+      ? enteredInProjectCurrency - selectedDebt
+      : null;
+
   return (
     <form onSubmit={onSubmit} className="space-y-4">
       {payment ? <input type="hidden" name="id" value={payment.id} /> : null}
@@ -160,6 +185,7 @@ function PaymentForm({
           onChange={(event) => {
             const id = event.target.value;
             setProjectId(id);
+            setFxRateInput("");
             const project = projects.find((item) => item.id === id);
             if (project && isCurrency(project.currency)) {
               setCurrency(project.currency);
@@ -242,6 +268,7 @@ function PaymentForm({
             onClick={() => {
               setAmountInput(amountValue(selectedDebt));
               if (isCurrency(selected.currency)) setCurrency(selected.currency);
+              setFxRateInput("");
             }}
             className="inline-flex items-center gap-1.5 rounded-md border border-border bg-surface-2 px-2.5 py-1 text-xs text-muted transition-colors hover:border-accent/50 hover:text-text"
           >
@@ -252,6 +279,14 @@ function PaymentForm({
               className="font-medium text-text"
             />
           </button>
+        ) : null}
+
+        {overpayMinor != null && selected ? (
+          <p className="text-xs text-warning">
+            Сумма превышает остаток долга на{" "}
+            <Money minor={overpayMinor} currency={selected.currency} className="font-medium" /> —
+            запишется переплата.
+          </p>
         ) : null}
       </div>
 

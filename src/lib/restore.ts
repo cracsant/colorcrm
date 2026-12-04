@@ -1,5 +1,6 @@
 import fs from "node:fs";
 import path from "node:path";
+import { formatLocalStamp } from "./dates";
 import { getBackupsDir, getDataDir, getDbPath } from "./paths";
 
 /**
@@ -17,7 +18,12 @@ import { getBackupsDir, getDataDir, getDbPath } from "./paths";
 
 const PENDING_DB = "restore-pending.db";
 const MARKER = "restore-request.json";
+const RESULT_FILE = "restore-result.json";
+const RESULT_TTL_MS = 24 * 60 * 60 * 1000;
 export const SAFETY_PREFIX = "crm-before-restore-";
+const MAX_BACKUPS = 30;
+/** Копии «до восстановления» нужны редко и только на случай отката. */
+const MAX_SAFETY_BACKUPS = 5;
 
 export type PendingRestore = {
   /** Имя файла копии, из которой восстанавливаем. */
@@ -26,12 +32,31 @@ export type PendingRestore = {
   requestedAt: number;
 };
 
+export type RestoreResult = {
+  ok: boolean;
+  source: string;
+  error?: string;
+  finishedAt: number;
+};
+
 function markerPath(): string {
   return path.join(getDataDir(), MARKER);
 }
 
 function pendingDbPath(): string {
   return path.join(getDataDir(), PENDING_DB);
+}
+
+function resultPath(): string {
+  return path.join(getDataDir(), RESULT_FILE);
+}
+
+function setRestrictedMode(filePath: string): void {
+  try {
+    fs.chmodSync(filePath, 0o600);
+  } catch {
+    // Файловая система может не поддерживать chmod.
+  }
 }
 
 function removeIfExists(filePath: string): void {
@@ -50,6 +75,26 @@ export function isBackupName(name: string): boolean {
   return /^[A-Za-z0-9][A-Za-z0-9._-]*\.db$/.test(name) && !name.includes("..");
 }
 
+/** Оставляет последние `MAX_BACKUPS` обычных копий и `MAX_SAFETY_BACKUPS` страховочных. */
+export function pruneBackupsInDir(dir: string): void {
+  if (!fs.existsSync(dir)) return;
+  const files = fs.readdirSync(dir).filter((name) => name.startsWith("crm-") && isBackupName(name));
+
+  const regular = files.filter((name) => !name.startsWith(SAFETY_PREFIX)).sort();
+  const safety = files.filter((name) => name.startsWith(SAFETY_PREFIX)).sort();
+
+  const remove = (names: string[], keep: number) => {
+    const excess = names.length - keep;
+    if (excess <= 0) return;
+    for (const name of names.slice(0, excess)) {
+      removeIfExists(path.join(dir, name));
+    }
+  };
+
+  remove(regular, MAX_BACKUPS);
+  remove(safety, MAX_SAFETY_BACKUPS);
+}
+
 export function getPendingRestore(): PendingRestore | null {
   try {
     const raw = fs.readFileSync(markerPath(), "utf8");
@@ -59,6 +104,42 @@ export function getPendingRestore(): PendingRestore | null {
   } catch {
     return null;
   }
+}
+
+function writeRestoreResult(result: RestoreResult): void {
+  try {
+    fs.mkdirSync(getDataDir(), { recursive: true });
+    const target = resultPath();
+    fs.writeFileSync(target, JSON.stringify(result, null, 2), { encoding: "utf8", mode: 0o600 });
+    setRestrictedMode(target);
+  } catch (error) {
+    console.error("[ColorCRM] Не удалось записать статус восстановления:", error);
+  }
+}
+
+export function getRestoreResult(now: number = Date.now()): RestoreResult | null {
+  try {
+    const raw = fs.readFileSync(resultPath(), "utf8");
+    const parsed = JSON.parse(raw) as RestoreResult;
+    if (
+      !parsed?.source ||
+      typeof parsed.ok !== "boolean" ||
+      typeof parsed.finishedAt !== "number"
+    ) {
+      return null;
+    }
+    if (now - parsed.finishedAt > RESULT_TTL_MS) {
+      clearRestoreResult();
+      return null;
+    }
+    return parsed;
+  } catch {
+    return null;
+  }
+}
+
+export function clearRestoreResult(): void {
+  removeIfExists(resultPath());
 }
 
 /**
@@ -77,6 +158,7 @@ export function requestRestoreFromFile(
   removeIfExists(`${pending}-wal`);
   removeIfExists(`${pending}-shm`);
   fs.copyFileSync(sourcePath, pending);
+  setRestrictedMode(pending);
   fs.writeFileSync(
     markerPath(),
     JSON.stringify(
@@ -84,8 +166,9 @@ export function requestRestoreFromFile(
       null,
       2,
     ),
-    "utf8",
+    { encoding: "utf8", mode: 0o600 },
   );
+  setRestrictedMode(markerPath());
 
   return { ok: true };
 }
@@ -111,22 +194,17 @@ export function cancelRestore(): void {
   removeIfExists(`${pending}-shm`);
 }
 
-function stamp(): string {
-  const iso = new Date().toISOString();
-  const date = iso.slice(0, 10);
-  const time = iso.slice(11, 23).replace(/[:.]/g, "-");
-  return `${date}_${time}`;
-}
-
 /**
- * Копия текущей базы через backup API SQLite. Открываем соединение напрямую,
- * чтобы не тянуть за собой модуль `./db`.
+ * Копия текущей базы через backup API SQLite. Открываем соединение в обычном режиме
+ * (с busy_timeout), чтобы корректно обработать незакрытый WAL после сбоя, но не тянем `./db`.
  */
 async function copyCurrentDatabase(destination: string): Promise<void> {
   const { default: Database } = await import("better-sqlite3");
-  const source = new Database(getDbPath(), { readonly: true });
+  const source = new Database(getDbPath(), { fileMustExist: true });
   try {
+    source.pragma("busy_timeout = 5000");
     await source.backup(destination);
+    setRestrictedMode(destination);
   } finally {
     source.close();
   }
@@ -145,6 +223,8 @@ async function verifyDatabaseFile(filePath: string): Promise<boolean> {
     return false;
   } finally {
     checkDb?.close();
+    removeIfExists(`${filePath}-wal`);
+    removeIfExists(`${filePath}-shm`);
   }
 }
 
@@ -158,6 +238,12 @@ export async function applyPendingRestore(): Promise<string | null> {
 
   const pendingPath = pendingDbPath();
   if (!fs.existsSync(pendingPath)) {
+    writeRestoreResult({
+      ok: false,
+      source: pending.source,
+      error: "Файл отложенного восстановления не найден",
+      finishedAt: Date.now(),
+    });
     cancelRestore();
     return null;
   }
@@ -167,21 +253,35 @@ export async function applyPendingRestore(): Promise<string | null> {
     console.error(
       `[ColorCRM] Копия ${pending.source} повреждена; восстановление отменено, рабочая база не тронута.`,
     );
+    writeRestoreResult({
+      ok: false,
+      source: pending.source,
+      error: "Копия повреждена — проверка целостности SQLite не пройдена",
+      finishedAt: Date.now(),
+    });
     cancelRestore();
     return null;
   }
 
   const dbPath = getDbPath();
-  fs.mkdirSync(getBackupsDir(), { recursive: true });
+  const backupsDir = getBackupsDir();
+  fs.mkdirSync(backupsDir, { recursive: true });
 
   if (fs.existsSync(dbPath)) {
-    const safety = path.join(getBackupsDir(), `${SAFETY_PREFIX}${stamp()}.db`);
+    const safety = path.join(backupsDir, `${SAFETY_PREFIX}${formatLocalStamp()}.db`);
     try {
       await copyCurrentDatabase(safety);
+      pruneBackupsInDir(backupsDir);
     } catch (error) {
       // Без страховочной копии восстановление не начинаем: иначе одна ошибка
       // в файле копии уничтожит текущие данные.
       console.error("[ColorCRM] Не удалось сделать копию перед восстановлением:", error);
+      writeRestoreResult({
+        ok: false,
+        source: pending.source,
+        error: "Не удалось сохранить страховочную копию текущей базы",
+        finishedAt: Date.now(),
+      });
       cancelRestore();
       return null;
     }
@@ -194,18 +294,31 @@ export async function applyPendingRestore(): Promise<string | null> {
 
   try {
     fs.copyFileSync(pendingPath, restoringPath);
+    setRestrictedMode(restoringPath);
 
     // WAL и SHM от прежней базы нельзя оставлять рядом с новым файлом:
     // SQLite применит их к восстановленной базе и испортит её.
     removeIfExists(`${dbPath}-wal`);
     removeIfExists(`${dbPath}-shm`);
     fs.renameSync(restoringPath, dbPath);
+    setRestrictedMode(dbPath);
     cancelRestore();
   } catch (error) {
     removeIfExists(restoringPath);
+    writeRestoreResult({
+      ok: false,
+      source: pending.source,
+      error: "Не удалось заменить файл базы данных",
+      finishedAt: Date.now(),
+    });
     throw error;
   }
 
+  writeRestoreResult({
+    ok: true,
+    source: pending.source,
+    finishedAt: Date.now(),
+  });
   console.log(`[ColorCRM] База восстановлена из копии ${pending.source}`);
   return pending.source;
 }

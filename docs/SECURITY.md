@@ -2,7 +2,7 @@
 
 Начиная с **v4.0.0**, ColorCRM работает как self-hosted Docker-приложение за reverse proxy (Caddy) с доступом по HTTPS с ПК и мобильных устройств. Владелец по-прежнему один, сторонних облаков и телеметрии нет, а периметр расширился до интернета — поэтому добавлена однопользовательская авторизация с эшелонированной защитой.
 
-Последний аудит: **2026-12-04, v4.2.0**.
+Последний аудит: **2026-12-04, v4.3.0**.
 
 ---
 
@@ -10,14 +10,14 @@
 
 | Что защищаем | От кого | Как |
 |---|---|---|
-| Доступ к CRM, экспорт и мутации | Посторонние в интернете | Однопользовательская авторизация (`CRM_USERNAME` + `CRM_PASSWORD`), Node.js middleware + гарды в `layout.tsx`, Server Actions и всех защищённых API (`/api/export/payments`, `/api/backup/*`) |
-| Подбор пароля | Автоматический перебор на `/login` | In-memory rate-limit по IP (5 ошибок за 15 мин → блокировка 5 мин, HTTP 429), сравнение через SHA-256 + `crypto.timingSafeEqual` без утечки по полям |
-| Случайный «голый» запуск | Ошибка конфигурации на сервере | `CRM_REQUIRE_AUTH=true` зашито в `Dockerfile`; без `CRM_PASSWORD` сервер закрывает все маршруты (HTTP 503) и логирует ошибку |
-| Перехват и подмена сессии | Сеть, XSS, смена пароля | `HttpOnly; SameSite=Lax; Secure` (при HTTPS / `X-Forwarded-Proto: https`), HMAC-SHA256 с привязкой к `/data/.auth-secret` (`0600`) и текущим логину/паролю |
-| Деньги и проекты | Ошибки ввода, переполнение | Целые минорные единицы, границы `MAX_AMOUNT_MINOR` / `MAX_HOURS_PER_ENTRY` / `MAX_FX_RATE`, zod-лимиты длин |
-| База данных | Потеря файла, сбой при остановке | Бэкап при старте и в 04:00, `SIGTERM` → `wal_checkpoint(TRUNCATE)` + `close()`, `PRAGMA quick_check` и страховочная копия перед восстановлением |
-| Файлы и контейнер | Path traversal, эскалация прав | Белый список имён копий (`isBackupName`), non-root в Docker (`1000:1000` в `docker-compose.example.yml`, дефолт `1001:1001` в образе), порт только на `127.0.0.1:3000` |
-| Интерфейс и редиректы | XSS, clickjacking, open redirect | Строгий CSP, `X-Frame-Options: DENY`, `sanitizeNextPath()`, React-экранирование, отсутствие `dangerouslySetInnerHTML` |
+| Доступ к CRM, экспорт и мутации | Посторонние в интернете | Однопользовательская авторизация (`CRM_USERNAME` + `CRM_PASSWORD` / `CRM_PASSWORD_FILE`), Node.js middleware + гарды в `layout.tsx`, Server Actions и всех защищённых API (`/api/export/payments`, `/api/backup/*`, `/api/auth/check`, `/api/auth/revoke-all`) |
+| Подбор пароля | Автоматический перебор на `/login` | In-memory rate-limit по реальному IP (`X-Real-Ip` / крайний правый `X-Forwarded-For`, 5 ошибок за 15 мин → 5 мин, приоритет сохранения заблокированных) + глобальный лимит (25 ошибок → 5 мин), SHA-256 + `crypto.timingSafeEqual`, лимиты размера тела и полей |
+| Случайный «голый» запуск | Ошибка конфигурации на сервере | `CRM_REQUIRE_AUTH=true` зашито в `Dockerfile`; без `CRM_PASSWORD` / `CRM_PASSWORD_FILE` сервер закрывает все маршруты (HTTP 503) и логирует ошибку |
+| Перехват, CSRF и подмена сессии | Сеть, XSS, CSRF, смена пароля | `HttpOnly; SameSite=Lax; Secure` (при HTTPS), HMAC-SHA256 с привязкой к `/data/.auth-secret` (`0600`) и текущим логину/паролю, `isSameOriginRequest()` (`Sec-Fetch-Site` + `Origin`) на auth/import API, ротация секрета из UI («Выйти везде») |
+| Деньги и проекты | Ошибки ввода, переполнение | Целые минорные единицы, границы `MAX_AMOUNT_MINOR` / `MAX_HOURS_PER_ENTRY` / `MAX_FX_RATE`, zod-лимиты длин и верхние границы чисел |
+| База данных | Потеря файла, сбой при остановке | Бэкап при старте и в 04:00 по `TZ`, `SIGTERM` → `wal_checkpoint(TRUNCATE)` + `close()`, `PRAGMA quick_check` и страховочная копия перед восстановлением, права `0600` на БД и копии |
+| Файлы и контейнер | Path traversal, эскалация прав | Белый список имён копий (`isBackupName`), non-root в Docker (`1000:1000`), `read_only: true`, `cap_drop: [ALL]`, `no-new-privileges:true`, порт только на `127.0.0.1:3000` |
+| Интерфейс и редиректы | XSS, clickjacking, open redirect | Строгий CSP, `X-Frame-Options: DENY`, `sanitizeNextPath()`, относительный `Location` в `middleware.ts`, React-экранирование, отсутствие `dangerouslySetInnerHTML` |
 
 **Вне области:** защита от скомпрометированного root-доступа на самом сервере, многопользовательские роли (один владелец).
 
@@ -29,17 +29,16 @@
 
 - **Без новых зависимостей и таблиц пользователей:** вся криптография на встроенном `node:crypto`.
 - **Fail-closed по умолчанию в Docker:** `CRM_REQUIRE_AUTH=true` зашито в `Dockerfile`. Если `CRM_PASSWORD` не задан (или состоит из пробелов), доступ закрыт на всех маршрутах (кроме `/api/health`) со статусом `503`.
-- **Секрет подписи `/data/.auth-secret`:** генерируется автоматически (`crypto.randomBytes(32)`), сохраняется с правами `0600` атомарно (`flag: "wx"`). Читается с диска без вечного кэширования — удаление файла немедленно разлогинивает все активные устройства.
-- **Привязка ключа к учётным данным:** ключ HMAC вычисляется от `.auth-secret`, `CRM_USERNAME` и `CRM_PASSWORD`. Смена логина или пароля в `docker-compose.yml` автоматически аннулирует все старые cookie.
+- **Секрет подписи `/data/.auth-secret`:** генерируется автоматически (`crypto.randomBytes(32)`), сохраняется с правами `0600` атомарно (`flag: "wx"`). Читается с диска без вечного кэширования — удаление файла или нажатие «Выйти везде, кроме этого браузера» (`POST /api/auth/revoke-all` → `rotateAuthSecret()`) немедленно разлогинивает другие устройства.
+- **Привязка ключа к учётным данным:** ключ HMAC вычисляется от `.auth-secret`, `CRM_USERNAME` и `CRM_PASSWORD` (или `CRM_PASSWORD_FILE`). Смена логина или пароля в `docker-compose.yml` автоматически аннулирует все старые cookie.
 - **Сравнение за постоянное время:** логин и пароль хешируются SHA-256 и сравниваются через `crypto.timingSafeEqual` без короткого замыкания; при ошибке возвращается единое сообщение «Неверный логин или пароль».
-- **Rate-limit:** `LoginRateLimiter` по клиентскому IP (`X-Forwarded-For` / `X-Real-Ip`) ограничивает 5 неудачными попытками за 15 минут, далее блокирует на 5 минут с заголовком `Retry-After` (HTTP 429). Память ограничена (`maxKeys = 1000`) с автоочисткой просроченных записей.
+- **Rate-limit:** `LoginRateLimiter` по клиентскому IP (`X-Real-Ip` / крайний правый элемент `X-Forwarded-For`) ограничивает 5 неудачными попытками за 15 минут (плюс глобальный лимит 25 попыток за 15 мин с любых IP), далее блокирует на 5 минут с заголовком `Retry-After` (HTTP 429). Память ограничена (`maxKeys = 1000`), при вытеснении активно заблокированные IP сохраняются.
 - **Эшелонированная защита (defense-in-depth):**
   1. `src/middleware.ts` (`runtime: "nodejs"`) защищает все страницы, `/api/*` и Server Actions (кроме `/api/health`, `/login`, `/api/auth/*`, `/manifest.webmanifest` и статики `_next/static`, иконок).
   2. `src/app/(app)/layout.tsx` повторно проверяет сессию через `requirePageAuth()`.
-  3. Каждый Server Action в `src/lib/actions/*.ts` вызывает `assertActionAuth()` до работы с БД.
-  4. `src/app/api/export/payments/route.ts`, `src/app/api/backup/download/route.ts` и `src/app/api/backup/import/route.ts` повторно проверяют `getServerAuthStatus()`.
-- **Защита от open-redirect:** параметр `?next=` на `/login` проходит через `sanitizeNextPath()` (допускаются только относительные пути внутри приложения, без `//`, `\`, управляющих символов и внешних URL).
-- **Корректный редирект за reverse proxy:** middleware отдаёт относительный `Location: /login`, поэтому браузер никогда не перенаправляется на внутренний `0.0.0.0:3000`.
+  3. Каждый Server Action в `src/lib/actions/*.ts` вызывает `assertActionAuth()` до работы с БД; клиент при истечении сессии проверяет `/api/auth/check` и перенаправляет на `/login`.
+  4. `src/app/api/export/payments/route.ts`, `src/app/api/backup/download/route.ts`, `src/app/api/backup/import/route.ts`, `src/app/api/auth/check/route.ts` и `src/app/api/auth/revoke-all/route.ts` повторно проверяют `getServerAuthStatus()`.
+- **Защита от CSRF и open-redirect:** мутирующие auth/import API проверяют `isSameOriginRequest()` (`Sec-Fetch-Site` + `Origin`), параметр `?next=` на `/login` проходит через `sanitizeNextPath()`, а middleware всегда отдаёт относительный `Location: /login` без доверия к `X-Forwarded-Host`.
 
 ### Деньги не могут стать `REAL`
 
@@ -67,8 +66,9 @@ HSTS (`Strict-Transport-Security`) и TLS выставляются на уров
 - Порт проброшен только на `127.0.0.1:3000:3000`.
 - В `.dockerignore` и `.gitignore` исключены `data/`, `*.db*`, `.env*`, реальный `docker-compose.yml` с паролем.
 - `isBackupName()` в `src/lib/restore.ts` допускает только имена `[A-Za-z0-9][A-Za-z0-9._-]*.db` без `..` (применяется и при восстановлении, и при скачивании через `GET /api/backup/download?name=...`).
-- Импорт через `POST /api/backup/import` (`src/lib/backup-transfer.ts`) ограничен 50 МБ, проверяет расширение `.db` и заголовок `"SQLite format 3\0"`, инспектирует staging-файл (`0600`) в режиме `readonly` (`PRAGMA quick_check`, наличие таблицы `projects`, защита от баз более новой версии), требует явный одноразовый токен (`timingSafeEqual`, TTL 30 мин) и подтверждение словом; зависший staging очищается при отмене и на старте.
-- `escapeCsv()` в `src/lib/csv.ts` защищает экспорт от CSV-инъекций формул (`=`, `+`, `-`, `@`, `\t`, `\r`).
+- Импорт через `POST /api/backup/import` (`src/lib/backup-transfer.ts`) предварительно отсекает запросы больше 50 МБ по `Content-Length`, проверяет расширение `.db` и заголовок `"SQLite format 3\0"`, инспектирует staging-файл (`0600`) в режиме `readonly` (`PRAGMA quick_check`, обязательные колонки таблицы `projects`, `PRAGMA foreign_key_check`, наличие непустой `__drizzle_migrations`, защита от баз более новой версии), требует явный одноразовый токен (`timingSafeEqual`, TTL 30 мин) и подтверждение словом; зависший staging очищается при отмене и на старте.
+- Файлы базы и резервных копий сохраняются с правами `0600`, а скачивание через `/api/backup/download` идёт потоком с заголовком `Cache-Control: no-store`.
+- `escapeCsv()` в `src/lib/csv.ts` защищает экспорт от CSV-инъекций формул (`=`, `+`, `-`, `@`, `\t`, `\r`), а сам `/api/export/payments` отдаётся с `Cache-Control: no-store`.
 
 ---
 
@@ -90,7 +90,7 @@ HSTS (`Strict-Transport-Security`) и TLS выставляются на уров
 
 | Команда | Что проверяет |
 |---|---|
-| `npm run verify` | Типы (`tsc`), линт (`eslint`), 176 unit-тестов (`vitest`), сборка (`next build`) |
+| `npm run verify` | Типы (`tsc`), линт (`eslint`), 193 unit-теста (`vitest`), сборка (`next build`) |
 | `npm run audit:exports` | Неиспользуемые экспорты |
 | `npm audit --omit=dev` | Уязвимости в рантайм-зависимостях |
 

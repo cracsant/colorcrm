@@ -213,13 +213,14 @@ isBillable =
 
 ```
 dueDate = payment_mode = DATE и payment_due_date задан ? payment_due_date
-        : deadline_mode = DATE и deadline задан      ? deadline
+        : payment_mode = FLOATING                       ? null
+        : deadline_mode = DATE и deadline задан         ? deadline
         : null
 isOverdue = debtMinor > 0 AND dueDate != null AND dueDate < today
 overdueDays = differenceInCalendarDays(today, dueDate)
 ```
 
-Режимы `FLOATING` и `UNKNOWN` не создают дату: такие проекты не попадают в просрочку и в блок «Горит».
+Режим `FLOATING` не привязывается к дедлайну и не уходит в просрочку. Режим `UNKNOWN` без даты оплаты берёт дату дедлайна (если у дедлайна режим `DATE`).
 
 ### Налог НПД
 

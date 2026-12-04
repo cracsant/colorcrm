@@ -32,9 +32,25 @@ export function taxRatePercent(entityType: string): number {
   return entityType === "LEGAL" ? 6 : DEFAULT_TAX_RATE;
 }
 
-/** Сумма часов по записям. */
+/** Налог по фактическим валютам поступлений, отсортированный по порядку CURRENCIES. */
+export function taxByCurrency(
+  payments: Array<{ amountMinor: number; currency: string }>,
+  entityType: string,
+): Array<{ currency: string; taxMinor: number }> {
+  const byCurrency = new Map<string, number>();
+  for (const payment of payments) {
+    const prev = byCurrency.get(payment.currency) ?? 0;
+    byCurrency.set(payment.currency, prev + taxMinor(payment.amountMinor, entityType));
+  }
+  return [...byCurrency.entries()]
+    .sort((a, b) => currencyRank(a[0]) - currencyRank(b[0]))
+    .map(([currency, tax]) => ({ currency, taxMinor: tax }));
+}
+
+/** Сумма часов по записям (с округлением от IEEE-754 дрейфа). */
 export function hoursTotal(entries: TimeEntryLike[]): number {
-  return entries.reduce((sum, entry) => sum + entry.hours, 0);
+  const sum = entries.reduce((acc, entry) => acc + entry.hours, 0);
+  return Math.round(sum * 10_000) / 10_000;
 }
 
 /** База проекта: фикс или ставка × часы. Доплаты добавляются отдельно. */
@@ -81,6 +97,18 @@ export function paymentState(earned: number, paid: number): PaymentState {
   if (paid >= earned && (earned > 0 || paid > 0)) return "PAID";
   if (paid > 0) return "PARTIAL";
   return "UNPAID";
+}
+
+export function effectiveDueDate(project: {
+  paymentMode: string;
+  paymentDueDate: string | null;
+  deadlineMode: string;
+  deadline: string | null;
+}): string | null {
+  if (project.paymentMode === "DATE" && project.paymentDueDate) return project.paymentDueDate;
+  if (project.paymentMode === "FLOATING") return null;
+  if (project.deadlineMode === "DATE" && project.deadline) return project.deadline;
+  return null;
 }
 
 export function isOverdue(debt: number, dueDate: string | null, today: string): boolean {

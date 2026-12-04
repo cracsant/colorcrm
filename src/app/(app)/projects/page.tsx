@@ -8,7 +8,6 @@ import { buttonVariants } from "@/components/ui/button";
 import { Select } from "@/components/ui/input";
 import { Table, Td, Th, Thead, Tr } from "@/components/ui/table";
 import { AutoSubmitForm } from "@/components/auto-submit-form";
-import { ClearableSearchInput } from "@/components/clearable-search-input";
 import { SortableTh } from "@/components/sortable-th";
 import { Money } from "@/components/money";
 import { DueDate } from "@/components/due-date";
@@ -26,11 +25,20 @@ import {
 } from "@/lib/queries/projects";
 import { deleteProject } from "@/lib/actions/projects";
 import { PROJECT_STATUSES, type ProjectTab } from "@/lib/constants";
-import { CURRENCIES, formatMoney, isCurrency } from "@/lib/money";
+import { CURRENCIES, isCurrency } from "@/lib/money";
 import { pluralHours } from "@/lib/dates";
 import { buildQuery } from "@/lib/url";
 import { cn } from "@/lib/utils";
-import { isSortDir, isSortKey, sortRows, type SortDir, type SortKey } from "@/lib/sorting";
+import {
+  defaultDirFor,
+  isSortDir,
+  isSortKey,
+  SORT_KEYS,
+  SORT_LABEL,
+  sortRows,
+  type SortDir,
+  type SortKey,
+} from "@/lib/sorting";
 
 function formatArchivedDate(timestampMs: number | null): string {
   if (!timestampMs) return "—";
@@ -69,7 +77,7 @@ export default async function ProjectsPage({
   const rawSort = typeof params.sort === "string" ? params.sort : undefined;
   const rawDir = typeof params.dir === "string" ? params.dir : undefined;
   const sortKey: SortKey | null = isSortKey(rawSort) ? rawSort : null;
-  const sortDir: SortDir = isSortDir(rawDir) ? rawDir : "asc";
+  const sortDir: SortDir = isSortDir(rawDir) ? rawDir : sortKey ? defaultDirFor(sortKey) : "asc";
 
   const filtered = listProjects({ q, status, currency, onlyDebt, tab });
   const rows = sortRows(filtered, sortKey, sortDir);
@@ -241,19 +249,14 @@ export default async function ProjectsPage({
       </div>
 
       <AutoSubmitForm
-        key={`${tabParam ?? "active"}:${view}:${q ?? ""}:${status ?? ""}:${currency ?? ""}:${onlyDebt ? "1" : "0"}`}
+        key={`${tabParam ?? "active"}:${view}:${q ?? ""}:${status ?? ""}:${currency ?? ""}:${onlyDebt ? "1" : "0"}:${sortKey ?? ""}:${sortDir}`}
         className="mb-4 flex flex-wrap items-center gap-2"
       >
         {view !== defaultView ? <input type="hidden" name="view" value={view} /> : null}
         {tabParam ? <input type="hidden" name="tab" value={tabParam} /> : null}
+        {q ? <input type="hidden" name="q" value={q} /> : null}
         {sortKey ? <input type="hidden" name="sort" value={sortKey} /> : null}
         {sortKey ? <input type="hidden" name="dir" value={sortDir} /> : null}
-        <ClearableSearchInput
-          name="q"
-          defaultValue={q ?? ""}
-          placeholder="Поиск по проекту или заказчику"
-          className="w-full sm:w-64"
-        />
         {tab === "active" ? (
           <Select
             name="status"
@@ -318,6 +321,43 @@ export default async function ProjectsPage({
         />
       ) : view === "table" ? (
         <>
+          {/* Мобильная сортировка для карточек (< md) */}
+          <div className="mb-2.5 flex items-center gap-2 md:hidden">
+            <AutoSubmitForm
+              key={`msort:${tabParam ?? "active"}:${view}:${q ?? ""}:${status ?? ""}:${currency ?? ""}:${onlyDebt ? "1" : "0"}:${sortKey ?? ""}:${sortDir}`}
+              className="flex flex-1 items-center gap-2"
+            >
+              {view !== defaultView ? <input type="hidden" name="view" value={view} /> : null}
+              {tabParam ? <input type="hidden" name="tab" value={tabParam} /> : null}
+              {q ? <input type="hidden" name="q" value={q} /> : null}
+              {status ? <input type="hidden" name="status" value={status} /> : null}
+              {currency ? <input type="hidden" name="currency" value={currency} /> : null}
+              {onlyDebt ? <input type="hidden" name="onlyDebt" value="1" /> : null}
+              <Select
+                name="sort"
+                defaultValue={sortKey ?? ""}
+                aria-label="Сортировка проектов"
+                className="flex-1"
+              >
+                <option value="">По дате обновления</option>
+                {SORT_KEYS.map((key) => (
+                  <option key={key} value={key}>
+                    Сортировка: {SORT_LABEL[key]}
+                  </option>
+                ))}
+              </Select>
+              {sortKey ? (
+                <Link
+                  href={`${sortBase}${sortBase.includes("?") ? "&" : "?"}sort=${sortKey}&dir=${sortDir === "asc" ? "desc" : "asc"}`}
+                  className={buttonVariants({ variant: "secondary", size: "sm" })}
+                  title="Изменить направление сортировки"
+                >
+                  {sortDir === "asc" ? "↑" : "↓"}
+                </Link>
+              ) : null}
+            </AutoSubmitForm>
+          </div>
+
           {/* Мобильный список карточек — вся информация без обрезки колонок */}
           <div className="space-y-2.5 md:hidden">
             {rows.map((row) => {
@@ -379,7 +419,7 @@ export default async function ProjectsPage({
                       <StatusBadge status={row.project.status} />
                       {tab === "active" ? (
                         <StatusAge since={row.project.statusChangedAt} />
-                      ) : row.debtMinor > 0 ? (
+                      ) : row.billable && row.debtMinor > 0 ? (
                         <Badge variant="danger">Долг</Badge>
                       ) : null}
                     </div>
@@ -407,11 +447,22 @@ export default async function ProjectsPage({
                       ) : null}
                       {row.debtMinor > 0 ? (
                         <div>
-                          <span className="text-muted">Долг: </span>
+                          <span className="text-muted">
+                            {row.billable ? "Долг: " : "Остаток: "}
+                          </span>
                           <Money
                             minor={row.debtMinor}
                             currency={row.project.currency}
-                            className="font-medium text-danger"
+                            className={row.billable ? "font-medium text-danger" : "text-muted"}
+                          />
+                        </div>
+                      ) : row.debtMinor < 0 ? (
+                        <div>
+                          <span className="text-muted">Аванс: </span>
+                          <Money
+                            minor={Math.abs(row.debtMinor)}
+                            currency={row.project.currency}
+                            className="font-medium text-success"
                           />
                         </div>
                       ) : row.earnedMinor > 0 ? (
@@ -431,16 +482,26 @@ export default async function ProjectsPage({
                         confirmText="Исчезнет всё: доплаты, платежи, часы и правки. Отменить это будет нельзя."
                         details={[
                           {
-                            label: `Стоимость: ${formatMoney(row.earnedMinor, currencyCode)}`,
+                            key: "earned",
+                            label: (
+                              <>
+                                Стоимость: <Money minor={row.earnedMinor} currency={currencyCode} />
+                              </>
+                            ),
                           },
                           row.debtMinor > 0
                             ? {
-                                label: `Долг: ${formatMoney(row.debtMinor, currencyCode)}`,
+                                key: "debt",
+                                label: (
+                                  <>
+                                    Долг: <Money minor={row.debtMinor} currency={currencyCode} />
+                                  </>
+                                ),
                               }
-                            : { label: "Долга нет", muted: true },
+                            : { key: "debt", label: "Долга нет", muted: true },
                           row.hours > 0
-                            ? { label: pluralHours(row.hours), muted: true }
-                            : { label: "Часов нет", muted: true },
+                            ? { key: "hours", label: pluralHours(row.hours), muted: true }
+                            : { key: "hours", label: "Часов нет", muted: true },
                         ]}
                         destructive
                         variant="ghost"
@@ -536,7 +597,7 @@ export default async function ProjectsPage({
                       >
                         {row.project.title}
                       </Link>
-                      {tab !== "active" && row.debtMinor > 0 ? (
+                      {tab !== "active" && row.billable && row.debtMinor > 0 ? (
                         <Badge variant="danger" className="ml-2">
                           Долг
                         </Badge>
@@ -584,7 +645,14 @@ export default async function ProjectsPage({
                         <Money
                           minor={row.debtMinor}
                           currency={row.project.currency}
-                          className="font-medium text-danger"
+                          className={row.billable ? "font-medium text-danger" : "text-muted"}
+                        />
+                      ) : row.debtMinor < 0 ? (
+                        <Money
+                          minor={Math.abs(row.debtMinor)}
+                          currency={row.project.currency}
+                          prefix="+"
+                          className="font-medium text-success"
                         />
                       ) : (
                         <span className="text-muted">—</span>
@@ -603,16 +671,42 @@ export default async function ProjectsPage({
                           confirmText="Исчезнет всё: доплаты, платежи, часы и правки. Отменить это будет нельзя."
                           details={[
                             {
-                              label: `Стоимость: ${formatMoney(row.earnedMinor, isCurrency(row.project.currency) ? row.project.currency : "RUB")}`,
+                              key: "earned",
+                              label: (
+                                <>
+                                  Стоимость:{" "}
+                                  <Money
+                                    minor={row.earnedMinor}
+                                    currency={
+                                      isCurrency(row.project.currency)
+                                        ? row.project.currency
+                                        : "RUB"
+                                    }
+                                  />
+                                </>
+                              ),
                             },
                             row.debtMinor > 0
                               ? {
-                                  label: `Долг: ${formatMoney(row.debtMinor, isCurrency(row.project.currency) ? row.project.currency : "RUB")}`,
+                                  key: "debt",
+                                  label: (
+                                    <>
+                                      Долг:{" "}
+                                      <Money
+                                        minor={row.debtMinor}
+                                        currency={
+                                          isCurrency(row.project.currency)
+                                            ? row.project.currency
+                                            : "RUB"
+                                        }
+                                      />
+                                    </>
+                                  ),
                                 }
-                              : { label: "Долга нет", muted: true },
+                              : { key: "debt", label: "Долга нет", muted: true },
                             row.hours > 0
-                              ? { label: pluralHours(row.hours), muted: true }
-                              : { label: "Часов нет", muted: true },
+                              ? { key: "hours", label: pluralHours(row.hours), muted: true }
+                              : { key: "hours", label: "Часов нет", muted: true },
                           ]}
                           destructive
                           variant="ghost"

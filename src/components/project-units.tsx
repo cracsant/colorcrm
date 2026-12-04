@@ -5,6 +5,11 @@ import { useRouter } from "next/navigation";
 import { Minus, Plus } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
+import {
+  isAuthExpiredMessage,
+  redirectIfUnauthenticated,
+  redirectToLogin,
+} from "@/lib/actions/client";
 import { setProjectUnitsDone } from "@/lib/actions/projects";
 
 export function ProjectUnits({
@@ -35,9 +40,19 @@ export function ProjectUnits({
     formData.set("unitsDone", String(next));
 
     startTransition(async () => {
-      const result = await setProjectUnitsDone(formData);
-      if (result.ok) router.refresh();
-      else toast.error(result.error);
+      try {
+        const result = await setProjectUnitsDone(formData);
+        if (result.ok) router.refresh();
+        else if (isAuthExpiredMessage(result.error)) {
+          toast.error(result.error);
+          redirectToLogin();
+        } else {
+          toast.error(result.error);
+        }
+      } catch {
+        if (await redirectIfUnauthenticated()) return;
+        toast.error("Не удалось обновить объём");
+      }
     });
   }
 

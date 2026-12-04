@@ -19,6 +19,9 @@ export const MAX_TITLE_LENGTH = 200;
 export const MAX_NAME_LENGTH = 120;
 export const MAX_NOTE_LENGTH = 2000;
 export const MAX_UNITS_LABEL_LENGTH = 50;
+export const MAX_DURATION_MINUTES = 100_000;
+export const MAX_UNITS_TOTAL = 100_000;
+export const MAX_REVISION_ROUND = 1_000;
 
 const optionalString = z
   .string()
@@ -47,19 +50,26 @@ const optionalDate = z
   .refine((value) => !value || isValidIsoDate(value), "Неверная дата")
   .transform((value) => (value ? value : undefined));
 
-const requiredDate = z
-  .string()
-  .min(1, "Укажите дату")
-  .refine(isValidIsoDate, "Неверная дата");
+const requiredDate = z.string().min(1, "Укажите дату").refine(isValidIsoDate, "Неверная дата");
 
 const optionalNonNegativeInt = z.preprocess(
   (value) => (value === "" || value == null ? undefined : value),
-  z.coerce.number().int().nonnegative().optional(),
+  z.coerce
+    .number()
+    .int()
+    .nonnegative()
+    .max(MAX_DURATION_MINUTES, `Не больше ${MAX_DURATION_MINUTES}`)
+    .optional(),
 );
 
 const optionalPositiveInt = z.preprocess(
   (value) => (value === "" || value == null ? undefined : value),
-  z.coerce.number().int("Укажите целое число").min(1, "Минимум 1").optional(),
+  z.coerce
+    .number()
+    .int("Укажите целое число")
+    .min(1, "Минимум 1")
+    .max(MAX_UNITS_TOTAL, `Не больше ${MAX_UNITS_TOTAL}`)
+    .optional(),
 );
 
 export const projectSchema = z
@@ -108,7 +118,11 @@ export const projectSchema = z
 
 export const projectUnitsSchema = z.object({
   projectId: z.string().min(1, "Проект не найден"),
-  unitsDone: z.coerce.number().int().nonnegative("Количество не может быть отрицательным"),
+  unitsDone: z.coerce
+    .number()
+    .int()
+    .nonnegative("Количество не может быть отрицательным")
+    .max(MAX_UNITS_TOTAL, `Не больше ${MAX_UNITS_TOTAL}`),
 });
 
 export const extraSchema = z.object({
@@ -139,16 +153,24 @@ export const timeEntrySchema = z.object({
   id: optionalString,
   projectId: z.string().min(1, "Выберите проект"),
   date: requiredDate,
-  hours: z.coerce
-    .number()
-    .positive("Количество должно быть больше нуля")
-    .max(MAX_HOURS_PER_ENTRY, `Не больше ${MAX_HOURS_PER_ENTRY} часов за запись`),
+  hours: z.preprocess(
+    (value) => (typeof value === "string" ? value.trim().replace(",", ".") : value),
+    z.coerce
+      .number()
+      .finite("Некорректное число часов")
+      .positive("Количество должно быть больше нуля")
+      .max(MAX_HOURS_PER_ENTRY, `Не больше ${MAX_HOURS_PER_ENTRY} часов за запись`),
+  ),
   note: optionalText(MAX_NOTE_LENGTH, `Заметка не длиннее ${MAX_NOTE_LENGTH} символов`),
 });
 
 export const revisionSchema = z.object({
   projectId: z.string().min(1, "Проект не найден"),
-  roundNumber: z.coerce.number().int().positive("Укажите номер круга"),
+  roundNumber: z.coerce
+    .number()
+    .int()
+    .positive("Укажите номер круга")
+    .max(MAX_REVISION_ROUND, `Не больше ${MAX_REVISION_ROUND}`),
   isPaid: z.enum(["0", "1"]),
   note: optionalText(MAX_NOTE_LENGTH, `Заметка не длиннее ${MAX_NOTE_LENGTH} символов`),
 });
@@ -160,6 +182,8 @@ export const updateRevisionSchema = revisionSchema.extend({
 export const closeProjectSchema = z.object({
   id: z.string().min(1, "Проект не найден"),
   recordPayment: z.boolean().optional().default(false),
+  method: z.enum(PAYMENT_METHODS).optional().default("TRANSFER"),
+  paidAt: optionalDate,
 });
 
 export const updateProjectNotesSchema = z.object({

@@ -5,7 +5,7 @@ import { revalidatePath } from "next/cache";
 import { and, eq, ne } from "drizzle-orm";
 import { assertActionAuth } from "@/lib/auth-server";
 import { db } from "@/lib/db";
-import { timeEntries } from "@/lib/db/schema";
+import { projects, timeEntries } from "@/lib/db/schema";
 import { MAX_PROJECT_HOURS } from "@/lib/money";
 import { fieldErrors, formToObject, timeEntrySchema } from "@/lib/validation";
 import { handleActionError } from "./errors";
@@ -40,16 +40,24 @@ export async function createTimeEntry(formData: FormData): Promise<ActionResult>
       return { ok: false, error: msg, fieldErrors: { hours: msg } };
     }
 
-    db.insert(timeEntries)
-      .values({
-        id: randomUUID(),
-        projectId: parsed.data.projectId,
-        date: parsed.data.date,
-        hours: parsed.data.hours,
-        note: parsed.data.note,
-        createdAt: Date.now(),
-      })
-      .run();
+    const now = Date.now();
+    db.transaction((tx) => {
+      tx.insert(timeEntries)
+        .values({
+          id: randomUUID(),
+          projectId: parsed.data.projectId,
+          date: parsed.data.date,
+          hours: parsed.data.hours,
+          note: parsed.data.note ?? null,
+          createdAt: now,
+        })
+        .run();
+
+      tx.update(projects)
+        .set({ updatedAt: now })
+        .where(eq(projects.id, parsed.data.projectId))
+        .run();
+    });
 
     revalidateTime(parsed.data.projectId);
     return { ok: true };
@@ -85,15 +93,26 @@ export async function updateTimeEntry(formData: FormData): Promise<ActionResult>
       return { ok: false, error: msg, fieldErrors: { hours: msg } };
     }
 
-    db.update(timeEntries)
-      .set({
-        projectId: parsed.data.projectId,
-        date: parsed.data.date,
-        hours: parsed.data.hours,
-        note: parsed.data.note,
-      })
-      .where(eq(timeEntries.id, id))
-      .run();
+    const now = Date.now();
+    db.transaction((tx) => {
+      tx.update(timeEntries)
+        .set({
+          projectId: parsed.data.projectId,
+          date: parsed.data.date,
+          hours: parsed.data.hours,
+          note: parsed.data.note ?? null,
+        })
+        .where(eq(timeEntries.id, id))
+        .run();
+
+      tx.update(projects).set({ updatedAt: now }).where(eq(projects.id, entry.projectId)).run();
+      if (entry.projectId !== parsed.data.projectId) {
+        tx.update(projects)
+          .set({ updatedAt: now })
+          .where(eq(projects.id, parsed.data.projectId))
+          .run();
+      }
+    });
 
     revalidateTime(entry.projectId);
     if (entry.projectId !== parsed.data.projectId) revalidateTime(parsed.data.projectId);
@@ -117,7 +136,10 @@ export async function deleteTimeEntry(formData: FormData): Promise<ActionResult>
       return { ok: false, error: "Запись не найдена" };
     }
 
-    db.delete(timeEntries).where(eq(timeEntries.id, id)).run();
+    db.transaction((tx) => {
+      tx.delete(timeEntries).where(eq(timeEntries.id, id)).run();
+      tx.update(projects).set({ updatedAt: Date.now() }).where(eq(projects.id, projectId)).run();
+    });
     revalidateTime(projectId);
     return { ok: true };
   } catch (err) {

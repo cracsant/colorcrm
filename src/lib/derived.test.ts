@@ -3,6 +3,7 @@ import {
   billingBaseMinor,
   debtMinor,
   earnedMinor,
+  effectiveDueDate,
   effectiveHourlyRateMinor,
   hoursTotal,
   isBillable,
@@ -10,6 +11,7 @@ import {
   overdueDays,
   paidInProjectCurrency,
   paymentState,
+  taxByCurrency,
   taxMinor,
   taxRatePercent,
   yearTotals,
@@ -123,8 +125,9 @@ describe("effectiveHourlyRateMinor", () => {
 });
 
 describe("hoursTotal", () => {
-  it("sums hours", () => {
+  it("sums hours without float drift", () => {
     expect(hoursTotal([{ hours: 8 }, { hours: 4 }, { hours: 0.5 }])).toBe(12.5);
+    expect(hoursTotal([{ hours: 1.2 }, { hours: 1.4 }])).toBe(2.6);
   });
 
   it("returns zero for empty", () => {
@@ -337,5 +340,72 @@ describe("yearTotals", () => {
 
   it("returns empty list for a year without payments", () => {
     expect(yearTotals(payments, 2024)).toEqual([]);
+  });
+});
+
+describe("effectiveDueDate", () => {
+  it("uses paymentDueDate when paymentMode is DATE", () => {
+    expect(
+      effectiveDueDate({
+        paymentMode: "DATE",
+        paymentDueDate: "2026-12-10",
+        deadlineMode: "DATE",
+        deadline: "2026-12-01",
+      }),
+    ).toBe("2026-12-10");
+  });
+
+  it("returns null for FLOATING paymentMode even when deadline is DATE", () => {
+    expect(
+      effectiveDueDate({
+        paymentMode: "FLOATING",
+        paymentDueDate: null,
+        deadlineMode: "DATE",
+        deadline: "2026-12-01",
+      }),
+    ).toBeNull();
+  });
+
+  it("falls back to deadline when paymentMode is UNKNOWN and deadlineMode is DATE", () => {
+    expect(
+      effectiveDueDate({
+        paymentMode: "UNKNOWN",
+        paymentDueDate: null,
+        deadlineMode: "DATE",
+        deadline: "2026-12-01",
+      }),
+    ).toBe("2026-12-01");
+  });
+
+  it("returns null when both are UNKNOWN/FLOATING", () => {
+    expect(
+      effectiveDueDate({
+        paymentMode: "UNKNOWN",
+        paymentDueDate: null,
+        deadlineMode: "FLOATING",
+        deadline: null,
+      }),
+    ).toBeNull();
+  });
+});
+
+describe("taxByCurrency", () => {
+  it("aggregates tax per actual payment currency in CURRENCIES order", () => {
+    const result = taxByCurrency(
+      [
+        { amountMinor: 100_000, currency: "USD" },
+        { amountMinor: 50_000, currency: "RUB" },
+        { amountMinor: 25_000, currency: "RUB" },
+      ],
+      "LEGAL",
+    );
+    expect(result).toEqual([
+      { currency: "RUB", taxMinor: 4_500 },
+      { currency: "USD", taxMinor: 6_000 },
+    ]);
+  });
+
+  it("returns empty array when no payments exist", () => {
+    expect(taxByCurrency([], "INDIVIDUAL")).toEqual([]);
   });
 });

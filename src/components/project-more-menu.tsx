@@ -2,12 +2,17 @@
 
 import { useEffect, useRef, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
-import { Archive, MoreHorizontal, Trash2 } from "lucide-react";
+import { Archive, Copy, MoreHorizontal, Trash2 } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Dialog } from "@/components/ui/dialog";
 import type { ConfirmDetail } from "@/components/confirm-button";
-import { archiveProject, deleteProject } from "@/lib/actions/projects";
+import {
+  isAuthExpiredMessage,
+  redirectIfUnauthenticated,
+  redirectToLogin,
+} from "@/lib/actions/client";
+import { archiveProject, deleteProject, duplicateProject } from "@/lib/actions/projects";
 
 /**
  * Компактное меню «•••» в шапке карточки проекта для второстепенных и
@@ -62,6 +67,31 @@ export function ProjectMoreMenu({
     setConfirmKind(kind);
   }
 
+  function onDuplicate() {
+    setMenuOpen(false);
+    const formData = new FormData();
+    formData.set("id", projectId);
+
+    startTransition(async () => {
+      try {
+        const result = await duplicateProject(formData);
+        if (result.ok && result.data) {
+          toast.success("Копия проекта создана");
+          router.push(`/projects/${result.data}`);
+          router.refresh();
+        } else if (!result.ok && isAuthExpiredMessage(result.error)) {
+          toast.error(result.error);
+          redirectToLogin();
+        } else if (!result.ok) {
+          toast.error(result.error);
+        }
+      } catch {
+        if (await redirectIfUnauthenticated()) return;
+        toast.error("Не удалось дублировать проект");
+      }
+    });
+  }
+
   function runAction() {
     if (!confirmKind) return;
     const formData = new FormData();
@@ -80,11 +110,15 @@ export function ProjectMoreMenu({
           toast.success(kind === "archive" ? "Проект в архиве" : "Проект удалён");
           if (kind === "delete") router.push(redirectAfterDelete);
           router.refresh();
+        } else if (isAuthExpiredMessage(result.error)) {
+          toast.error(result.error);
+          redirectToLogin();
         } else {
           setError(result.error);
           toast.error(result.error);
         }
       } catch {
+        if (await redirectIfUnauthenticated()) return;
         const message = "Произошла ошибка. Попробуйте ещё раз.";
         setError(message);
         toast.error(message);
@@ -112,8 +146,18 @@ export function ProjectMoreMenu({
         {menuOpen ? (
           <div
             role="menu"
-            className="absolute right-0 z-30 mt-1.5 w-44 rounded-md border border-border bg-surface p-1 shadow-xl"
+            className="absolute right-0 z-30 mt-1.5 w-48 rounded-md border border-border bg-surface p-1 shadow-xl"
           >
+            <button
+              type="button"
+              role="menuitem"
+              disabled={pending}
+              onClick={onDuplicate}
+              className="flex w-full items-center gap-2 rounded px-2.5 py-1.5 text-left text-sm text-text transition-colors hover:bg-surface-2 disabled:opacity-50"
+            >
+              <Copy className="h-3.5 w-3.5 text-muted" />
+              Дублировать
+            </button>
             {!archived ? (
               <button
                 type="button"
@@ -187,8 +231,11 @@ export function ProjectMoreMenu({
 
           {deleteDetails.length > 0 ? (
             <ul className="space-y-1 rounded-md bg-surface-2 px-3 py-2">
-              {deleteDetails.map((item) => (
-                <li key={item.label} className={item.muted ? "text-xs text-muted" : "text-xs"}>
+              {deleteDetails.map((item, index) => (
+                <li
+                  key={item.key ?? (typeof item.label === "string" ? item.label : index)}
+                  className={item.muted ? "text-xs text-muted" : "text-xs"}
+                >
                   {item.label}
                 </li>
               ))}

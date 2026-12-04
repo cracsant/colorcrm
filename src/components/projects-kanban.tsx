@@ -10,8 +10,13 @@ import { Money } from "@/components/money";
 import { QuickAddHourButton } from "@/components/quick-add-hour";
 import { PROJECT_STATUS_LABEL } from "@/components/status-badge";
 import { StatusAge } from "@/components/status-age";
+import {
+  isAuthExpiredMessage,
+  redirectIfUnauthenticated,
+  redirectToLogin,
+} from "@/lib/actions/client";
 import { updateProjectStatus } from "@/lib/actions/projects";
-import { AWAITING_CLIENT_STATUSES } from "@/lib/constants";
+import { AWAITING_CLIENT_STATUSES, PROJECT_STATUSES } from "@/lib/constants";
 import type { ProjectSummary } from "@/lib/queries/projects";
 import { cn } from "@/lib/utils";
 
@@ -73,19 +78,12 @@ export function ProjectsKanban({
     }
   }
 
-  function handleDrop(event: React.DragEvent<HTMLDivElement>, nextStatus: string) {
-    if (!enableDrag) return;
-    event.preventDefault();
-    setDragOverStatus(null);
-    setDraggedId(null);
-
-    const projectId = event.dataTransfer.getData("text/plain");
-    if (!projectId) return;
-
+  function moveCard(projectId: string, nextStatus: string) {
     const current = items.find((item) => item.project.id === projectId);
     if (!current || current.project.status === nextStatus) return;
 
-    const previousItems = items;
+    const previousStatus = current.project.status;
+    const previousChangedAt = current.project.statusChangedAt;
     const now = Date.now();
 
     setItems((prev) =>
@@ -113,15 +111,56 @@ export function ProjectsKanban({
         if (result.ok) {
           toast.success("Статус обновлён");
           router.refresh();
+        } else if (isAuthExpiredMessage(result.error)) {
+          toast.error(result.error);
+          redirectToLogin();
         } else {
-          setItems(previousItems);
+          setItems((prev) =>
+            prev.map((item) =>
+              item.project.id === projectId
+                ? {
+                    ...item,
+                    project: {
+                      ...item.project,
+                      status: previousStatus,
+                      statusChangedAt: previousChangedAt,
+                    },
+                  }
+                : item,
+            ),
+          );
           toast.error(result.error);
         }
       } catch {
-        setItems(previousItems);
+        if (await redirectIfUnauthenticated()) return;
+        setItems((prev) =>
+          prev.map((item) =>
+            item.project.id === projectId
+              ? {
+                  ...item,
+                  project: {
+                    ...item.project,
+                    status: previousStatus,
+                    statusChangedAt: previousChangedAt,
+                  },
+                }
+              : item,
+          ),
+        );
         toast.error("Не удалось сменить статус");
       }
     });
+  }
+
+  function handleDrop(event: React.DragEvent<HTMLDivElement>, nextStatus: string) {
+    if (!enableDrag) return;
+    event.preventDefault();
+    setDragOverStatus(null);
+    setDraggedId(null);
+
+    const projectId = event.dataTransfer.getData("text/plain");
+    if (!projectId) return;
+    moveCard(projectId, nextStatus);
   }
 
   const singleColumn = statuses.length === 1;
@@ -176,7 +215,9 @@ export function ProjectsKanban({
                       Math.round((row.project.unitsDone / row.project.unitsTotal!) * 100),
                     )
                   : 0;
-                const showMoneyRow = row.earnedMinor > 0 || row.debtMinor > 0 || showUnits;
+                const showDebt = row.billable && row.debtMinor > 0;
+                const showOverpay = row.debtMinor < 0;
+                const showMoneyRow = row.earnedMinor > 0 || showDebt || showOverpay || showUnits;
                 const canClose =
                   row.project.archivedAt == null && row.project.status === "DELIVERY";
                 const canQuickHour =
@@ -215,7 +256,7 @@ export function ProjectsKanban({
                             {row.earnedMinor > 0 ? (
                               <Money minor={row.earnedMinor} currency={row.project.currency} />
                             ) : null}
-                            {row.debtMinor > 0 ? (
+                            {showDebt ? (
                               <span
                                 className={cn(
                                   "font-medium",
@@ -223,6 +264,14 @@ export function ProjectsKanban({
                                 )}
                               >
                                 долг <Money minor={row.debtMinor} currency={row.project.currency} />
+                              </span>
+                            ) : showOverpay ? (
+                              <span className="font-medium text-success">
+                                аванс{" "}
+                                <Money
+                                  minor={Math.abs(row.debtMinor)}
+                                  currency={row.project.currency}
+                                />
                               </span>
                             ) : null}
                           </div>
@@ -261,6 +310,21 @@ export function ProjectsKanban({
                           />
                         ) : null}
                       </div>
+                    </div>
+
+                    <div className="mt-2 border-t border-border/50 pt-1.5 sm:sr-only sm:focus-within:not-sr-only">
+                      <select
+                        aria-label={`Статус проекта «${row.project.title}»`}
+                        value={row.project.status}
+                        onChange={(event) => moveCard(row.project.id, event.target.value)}
+                        className="h-7 w-full rounded border border-border bg-surface px-2 text-xs text-muted focus:border-accent focus:text-text focus:outline-none"
+                      >
+                        {PROJECT_STATUSES.map((st) => (
+                          <option key={st} value={st}>
+                            {PROJECT_STATUS_LABEL[st]}
+                          </option>
+                        ))}
+                      </select>
                     </div>
                   </div>
                 );

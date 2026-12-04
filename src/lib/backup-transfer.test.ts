@@ -81,7 +81,9 @@ describe("backup-transfer", () => {
   it("rejects database from a newer ColorCRM version", async () => {
     const known = getKnownMigrationsCount();
     const futureDb = createTestSqliteBuffer((db) => {
-      db.exec("CREATE TABLE projects (id TEXT PRIMARY KEY)");
+      db.exec(
+        "CREATE TABLE projects (id TEXT PRIMARY KEY, title TEXT, status TEXT, currency TEXT)",
+      );
       db.exec("CREATE TABLE __drizzle_migrations (id INTEGER PRIMARY KEY)");
       const insert = db.prepare("INSERT INTO __drizzle_migrations (id) VALUES (?)");
       for (let i = 1; i <= known + 2; i++) insert.run(i);
@@ -94,13 +96,59 @@ describe("backup-transfer", () => {
     }
   });
 
+  it("rejects database with incompatible projects columns, missing migrations, or FK violations", async () => {
+    const wrongCols = createTestSqliteBuffer((db) => {
+      db.exec("CREATE TABLE projects (id INTEGER PRIMARY KEY, name TEXT)");
+      db.exec("CREATE TABLE __drizzle_migrations (id INTEGER PRIMARY KEY)");
+      db.exec("INSERT INTO __drizzle_migrations (id) VALUES (1)");
+    });
+    const wrongColsRes = await stageUploadedDatabase(wrongCols, "wrong-cols.db");
+    expect(wrongColsRes.ok).toBe(false);
+    if (!wrongColsRes.ok) {
+      expect(wrongColsRes.error).toContain("несовместима");
+    }
+
+    const noMigrations = createTestSqliteBuffer((db) => {
+      db.exec(
+        "CREATE TABLE projects (id TEXT PRIMARY KEY, title TEXT, status TEXT, currency TEXT)",
+      );
+    });
+    const noMigRes = await stageUploadedDatabase(noMigrations, "no-mig.db");
+    expect(noMigRes.ok).toBe(false);
+    if (!noMigRes.ok) {
+      expect(noMigRes.error).toContain("миграций");
+    }
+
+    const brokenFk = createTestSqliteBuffer((db) => {
+      db.exec(
+        "CREATE TABLE projects (id TEXT PRIMARY KEY, title TEXT, status TEXT, currency TEXT)",
+      );
+      db.exec(
+        "CREATE TABLE payments (id TEXT PRIMARY KEY, project_id TEXT NOT NULL REFERENCES projects(id))",
+      );
+      db.exec("CREATE TABLE __drizzle_migrations (id INTEGER PRIMARY KEY)");
+      db.exec("INSERT INTO __drizzle_migrations (id) VALUES (1)");
+      db.exec("PRAGMA foreign_keys = OFF");
+      db.exec("INSERT INTO payments (id, project_id) VALUES ('pay1', 'missing-project')");
+    });
+    const fkRes = await stageUploadedDatabase(brokenFk, "broken-fk.db");
+    expect(fkRes.ok).toBe(false);
+    if (!fkRes.ok) {
+      expect(fkRes.error).toContain("целостность связей");
+    }
+  });
+
   it("stages an older-version database (without project_extras) with needsMigration=true", async () => {
     const oldDb = createTestSqliteBuffer((db) => {
-      db.exec("CREATE TABLE projects (id TEXT PRIMARY KEY, title TEXT)");
+      db.exec(
+        "CREATE TABLE projects (id TEXT PRIMARY KEY, title TEXT, status TEXT, currency TEXT)",
+      );
       db.exec("CREATE TABLE payments (id TEXT PRIMARY KEY)");
       db.exec("CREATE TABLE __drizzle_migrations (id INTEGER PRIMARY KEY)");
       db.exec("INSERT INTO __drizzle_migrations (id) VALUES (1), (2)");
-      db.exec("INSERT INTO projects (id, title) VALUES ('p1', 'Old project')");
+      db.exec(
+        "INSERT INTO projects (id, title, status, currency) VALUES ('p1', 'Old project', 'IN_PROGRESS', 'RUB')",
+      );
       db.exec("INSERT INTO payments (id) VALUES ('pay1'), ('pay2')");
     });
 
@@ -125,7 +173,9 @@ describe("backup-transfer", () => {
 
     const known = getKnownMigrationsCount();
     const incomingBuf = createTestSqliteBuffer((db) => {
-      db.exec("CREATE TABLE projects (id TEXT PRIMARY KEY, title TEXT)");
+      db.exec(
+        "CREATE TABLE projects (id TEXT PRIMARY KEY, title TEXT, status TEXT, currency TEXT)",
+      );
       db.exec("CREATE TABLE payments (id TEXT PRIMARY KEY)");
       db.exec("CREATE TABLE time_entries (id TEXT PRIMARY KEY)");
       db.exec("CREATE TABLE project_extras (id TEXT PRIMARY KEY)");
@@ -135,7 +185,7 @@ describe("backup-transfer", () => {
       for (let i = 1; i <= known; i++) ins.run(i);
 
       db.exec(
-        "INSERT INTO projects (id, title) VALUES ('p1', 'Импортированный проект'), ('p2', 'Второй')",
+        "INSERT INTO projects (id, title, status, currency) VALUES ('p1', 'Импортированный проект', 'IN_PROGRESS', 'RUB'), ('p2', 'Второй', 'DISCUSSION', 'RUB')",
       );
       db.exec("INSERT INTO payments (id) VALUES ('pay1')");
       db.exec("INSERT INTO time_entries (id) VALUES ('t1'), ('t2'), ('t3')");

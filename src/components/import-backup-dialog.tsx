@@ -10,7 +10,13 @@ import { Dialog } from "@/components/ui/dialog";
 import { Field } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
 import { confirmDatabaseImport } from "@/lib/actions/backup";
+import {
+  isAuthExpiredMessage,
+  redirectIfUnauthenticated,
+  redirectToLogin,
+} from "@/lib/actions/client";
 import type { ImportPreview } from "@/lib/backup-transfer";
+import { cn } from "@/lib/utils";
 
 const CONFIRM_WORD = "импортировать";
 
@@ -30,6 +36,7 @@ export function ImportBackupDialog() {
   const [uploadError, setUploadError] = useState<string | null>(null);
   const [preview, setPreview] = useState<ImportPreview | null>(null);
   const [typed, setTyped] = useState("");
+  const [draggingOver, setDraggingOver] = useState(false);
   const [restarting, setRestarting] = useState(false);
   const [pending, startTransition] = useTransition();
 
@@ -49,6 +56,7 @@ export function ImportBackupDialog() {
     setUploadError(null);
     setPreview(null);
     setTyped("");
+    setDraggingOver(false);
     if (inputRef.current) inputRef.current.value = "";
   }
 
@@ -99,6 +107,11 @@ export function ImportBackupDialog() {
       try {
         const result = await confirmDatabaseImport(token);
         if (!result.ok) {
+          if (isAuthExpiredMessage(result.error)) {
+            toast.error(result.error);
+            redirectToLogin();
+            return;
+          }
           toast.error(result.error);
           return;
         }
@@ -124,6 +137,7 @@ export function ImportBackupDialog() {
           router.refresh();
         }
       } catch {
+        if (await redirectIfUnauthenticated()) return;
         toast.error("Не удалось применить импортированную базу");
       }
     });
@@ -163,7 +177,30 @@ export function ImportBackupDialog() {
             <div className="space-y-2">
               <label
                 htmlFor="import-db-file"
-                className="flex cursor-pointer flex-col items-center justify-center gap-2 rounded-lg border border-dashed border-border bg-surface-2/50 px-4 py-6 text-center transition-colors hover:border-accent/60 hover:bg-surface-2"
+                onDragOver={(event) => {
+                  event.preventDefault();
+                  setDraggingOver(true);
+                }}
+                onDragLeave={(event) => {
+                  if (!event.currentTarget.contains(event.relatedTarget as Node | null)) {
+                    setDraggingOver(false);
+                  }
+                }}
+                onDrop={(event) => {
+                  event.preventDefault();
+                  setDraggingOver(false);
+                  const file = event.dataTransfer.files?.[0] ?? null;
+                  if (file) {
+                    setSelectedFile(file);
+                    setUploadError(null);
+                  }
+                }}
+                className={cn(
+                  "flex cursor-pointer flex-col items-center justify-center gap-2 rounded-lg border border-dashed px-4 py-6 text-center transition-colors",
+                  draggingOver
+                    ? "border-accent bg-accent/10"
+                    : "border-border bg-surface-2/50 hover:border-accent/60 hover:bg-surface-2",
+                )}
               >
                 <FileUp className="h-5 w-5 text-muted" />
                 {selectedFile ? (
@@ -281,27 +318,36 @@ export function ImportBackupDialog() {
               Текущая сессия входа сохранится.
             </div>
 
-            <Field label={`Введите «${CONFIRM_WORD}», чтобы подтвердить`}>
-              <Input
-                value={typed}
-                onChange={(event) => setTyped(event.target.value)}
-                placeholder={CONFIRM_WORD}
-                autoComplete="off"
-              />
-            </Field>
+            <form
+              onSubmit={(event) => {
+                event.preventDefault();
+                if (readyToConfirm && !pending) onConfirmImport();
+              }}
+              className="space-y-4"
+            >
+              <Field label={`Введите «${CONFIRM_WORD}», чтобы подтвердить`}>
+                <Input
+                  value={typed}
+                  onChange={(event) => setTyped(event.target.value)}
+                  placeholder={CONFIRM_WORD}
+                  autoComplete="off"
+                />
+              </Field>
 
-            <div className="flex justify-end gap-2">
-              <Button variant="secondary" onClick={() => resetState(true)} disabled={pending}>
-                Назад
-              </Button>
-              <Button
-                variant="danger"
-                onClick={onConfirmImport}
-                disabled={!readyToConfirm || pending}
-              >
-                {pending ? "Применяю…" : "Импортировать"}
-              </Button>
-            </div>
+              <div className="flex justify-end gap-2">
+                <Button
+                  type="button"
+                  variant="secondary"
+                  onClick={() => resetState(true)}
+                  disabled={pending}
+                >
+                  Назад
+                </Button>
+                <Button type="submit" variant="danger" disabled={!readyToConfirm || pending}>
+                  {pending ? "Применяю…" : "Импортировать"}
+                </Button>
+              </div>
+            </form>
           </div>
         )}
       </Dialog>

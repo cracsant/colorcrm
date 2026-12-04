@@ -11,15 +11,19 @@ import type { SidebarIndicators } from "@/lib/queries/projects";
 export function AppShell({
   children,
   authEnabled = false,
+  initialHideMoney = false,
   indicators,
   clientSuggestions,
+  allProjects,
   paymentProjects,
   timeProjects,
 }: {
   children: React.ReactNode;
   authEnabled?: boolean;
+  initialHideMoney?: boolean;
   indicators: SidebarIndicators;
   clientSuggestions: string[];
+  allProjects: ProjectOption[];
   paymentProjects: ProjectOption[];
   timeProjects: ProjectOption[];
 }) {
@@ -67,14 +71,18 @@ export function AppShell({
         <TopBar
           mobileMenuOpen={mobileMenuOpen}
           onToggleMenu={() => setMobileMenuOpen((prev) => !prev)}
+          initialHideMoney={initialHideMoney}
           canAddPayment={paymentProjects.length > 0}
           canAddTime={timeProjects.length > 0}
         />
-        <main className="min-w-0 flex-1 px-4 py-5 sm:px-6 sm:py-6">{children}</main>
+        <main className="min-w-0 flex-1 px-4 py-5 pb-[max(1.25rem,env(safe-area-inset-bottom))] sm:px-6 sm:py-6">
+          {children}
+        </main>
       </div>
 
       <GlobalActionDialogs
         clientSuggestions={clientSuggestions}
+        allProjects={allProjects}
         paymentProjects={paymentProjects}
         timeProjects={timeProjects}
       />

@@ -6,15 +6,18 @@ const DEFAULT_BACKUP_MINUTE = 0;
 /**
  * Вычисляет миллисекунды до следующего запуска в локальном времени процесса
  * (учитывает переменную окружения `TZ`, например `Europe/Moscow`).
+ * `minDelayMs` защищает от повторного мгновенного запуска, если таймер
+ * проснулся на пару миллисекунд раньше целевой отметки.
  */
 export function msUntilNextDailyRun(
   hour: number = DEFAULT_BACKUP_HOUR,
   minute: number = DEFAULT_BACKUP_MINUTE,
   now: Date = new Date(),
+  minDelayMs: number = 0,
 ): number {
   const next = new Date(now.getTime());
   next.setHours(hour, minute, 0, 0);
-  if (next.getTime() <= now.getTime()) {
+  if (next.getTime() - now.getTime() <= minDelayMs) {
     next.setDate(next.getDate() + 1);
   }
   return next.getTime() - now.getTime();
@@ -35,8 +38,8 @@ export function startDailyBackupScheduler(
   if (globalForScheduler.__crmBackupSchedulerStarted) return;
   globalForScheduler.__crmBackupSchedulerStarted = true;
 
-  const scheduleNext = () => {
-    const delayMs = msUntilNextDailyRun(hour, minute);
+  const scheduleNext = (minDelayMs = 0) => {
+    const delayMs = msUntilNextDailyRun(hour, minute, new Date(), minDelayMs);
     const timer = setTimeout(async () => {
       try {
         const destination = await backupDatabase();
@@ -46,7 +49,7 @@ export function startDailyBackupScheduler(
       } catch (error) {
         console.error("[ColorCRM] Ошибка ежедневного резервного копирования:", error);
       } finally {
-        scheduleNext();
+        scheduleNext(5_000);
       }
     }, delayMs);
 

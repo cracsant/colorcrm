@@ -334,7 +334,7 @@ export default function DashboardPage() {
                                   className="text-[11px]"
                                 />
                               ) : null}
-                              {row.debtMinor > 0 ? (
+                              {row.billable && row.debtMinor > 0 ? (
                                 <span
                                   className={cn(
                                     "font-medium",
@@ -343,6 +343,14 @@ export default function DashboardPage() {
                                 >
                                   долг{" "}
                                   <Money minor={row.debtMinor} currency={row.project.currency} />
+                                </span>
+                              ) : row.debtMinor < 0 ? (
+                                <span className="font-medium text-success">
+                                  аванс{" "}
+                                  <Money
+                                    minor={Math.abs(row.debtMinor)}
+                                    currency={row.project.currency}
+                                  />
                                 </span>
                               ) : null}
                             </div>

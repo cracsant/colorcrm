@@ -8,24 +8,21 @@ import {
   billingBaseMinor,
   debtMinor,
   earnedMinor,
+  effectiveDueDate,
   hoursTotal,
   isBillable,
   isOverdue,
   overdueDays,
   paidInProjectCurrency,
   paymentState,
+  taxByCurrency,
   taxMinor,
   type PaymentState,
 } from "@/lib/derived";
-import { todayISO } from "@/lib/dates";
+import { daysUntil, todayISO } from "@/lib/dates";
 import { getAllPaymentsCached, getAllProjectsCached, groupBy } from "./helpers";
 
-/** Срок оплаты с учётом режима: плавающий и неизвестный не дают даты. */
-export function effectiveDueDate(project: Project): string | null {
-  if (project.paymentMode === "DATE" && project.paymentDueDate) return project.paymentDueDate;
-  if (project.deadlineMode === "DATE" && project.deadline) return project.deadline;
-  return null;
-}
+export { effectiveDueDate };
 
 export type ProjectSummary = {
   project: Project;
@@ -142,7 +139,12 @@ export function getProjectOptions(
     );
   }
   if (mode === "time") {
-    return options.filter((item) => item.group === "active" || item.id === includeProjectId);
+    return options.filter(
+      (item) =>
+        item.group === "active" ||
+        item.archiveReason === "COMPLETED" ||
+        item.id === includeProjectId,
+    );
   }
   return options;
 }
@@ -160,31 +162,38 @@ export function getClientSuggestions(): string[] {
 export type SidebarIndicators = {
   activeProjects: number;
   urgentCount: number;
+  overdueCount: number;
+  burningCount: number;
 };
 
-/** Лёгкие индикаторы для сайдбара: активные проекты и число просрочек (дедлайны + оплаты). */
+/** Лёгкие индикаторы для сайдбара: активные проекты, просрочки и горящие дедлайны. */
 export function getSidebarIndicators(): SidebarIndicators {
-  const today = todayISO();
   let activeProjects = 0;
+  let overdueCount = 0;
+  let burningCount = 0;
   let urgentCount = 0;
 
   for (const row of getProjectSummaries()) {
     const isActive = row.project.archivedAt == null;
     if (isActive) activeProjects += 1;
 
-    const deadlineOverdue =
-      isActive &&
-      row.project.deadlineMode === "DATE" &&
-      row.project.deadline != null &&
-      row.project.deadline < today;
+    const deadlineDays =
+      isActive && row.project.deadlineMode === "DATE" && row.project.deadline != null
+        ? daysUntil(row.project.deadline)
+        : null;
+    const deadlineOverdue = deadlineDays !== null && deadlineDays < 0;
+    const deadlineBurning = deadlineDays !== null && deadlineDays >= 0 && deadlineDays <= 3;
     const paymentOverdue = row.billable && row.overdue;
 
-    if (deadlineOverdue || paymentOverdue) {
+    if (deadlineOverdue || paymentOverdue) overdueCount += 1;
+    else if (deadlineBurning) burningCount += 1;
+
+    if (deadlineOverdue || deadlineBurning || paymentOverdue) {
       urgentCount += 1;
     }
   }
 
-  return { activeProjects, urgentCount };
+  return { activeProjects, urgentCount, overdueCount, burningCount };
 }
 
 export type ProjectFilters = {
@@ -221,12 +230,13 @@ export function listProjects(filters: ProjectFilters = {}): ProjectSummary[] {
     rows = rows.filter(
       (row) =>
         row.project.title.toLowerCase().includes(query) ||
-        (row.project.clientName?.toLowerCase().includes(query) ?? false),
+        (row.project.clientName?.toLowerCase().includes(query) ?? false) ||
+        (row.project.notes?.toLowerCase().includes(query) ?? false),
     );
   }
   if (filters.status) rows = rows.filter((row) => row.project.status === filters.status);
   if (filters.currency) rows = rows.filter((row) => row.project.currency === filters.currency);
-  if (filters.onlyDebt) rows = rows.filter((row) => row.debtMinor > 0);
+  if (filters.onlyDebt) rows = rows.filter((row) => row.billable && row.debtMinor > 0);
 
   return rows;
 }
@@ -261,7 +271,8 @@ export function countSearchMatchesByTab(q: string): {
   for (const row of getProjectSummaries()) {
     const matches =
       row.project.title.toLowerCase().includes(query) ||
-      (row.project.clientName?.toLowerCase().includes(query) ?? false);
+      (row.project.clientName?.toLowerCase().includes(query) ?? false) ||
+      (row.project.notes?.toLowerCase().includes(query) ?? false);
     if (!matches) continue;
 
     if (row.project.archivedAt == null) active += 1;
@@ -294,6 +305,7 @@ export type ProjectDetail = {
   paidMinor: number;
   debtMinor: number;
   taxMinor: number;
+  taxByCurrency: Array<{ currency: string; taxMinor: number }>;
   paymentState: PaymentState;
   billable: boolean;
   overdue: boolean;
@@ -309,25 +321,25 @@ export function getProjectDetail(id: string): ProjectDetail | null {
     .select()
     .from(projectExtras)
     .where(eq(projectExtras.projectId, id))
-    .orderBy(asc(projectExtras.date))
+    .orderBy(asc(projectExtras.date), asc(projectExtras.createdAt))
     .all();
   const projectPayments = db
     .select()
     .from(payments)
     .where(eq(payments.projectId, id))
-    .orderBy(desc(payments.paidAt))
+    .orderBy(desc(payments.paidAt), desc(payments.createdAt))
     .all();
   const projectTime = db
     .select()
     .from(timeEntries)
     .where(eq(timeEntries.projectId, id))
-    .orderBy(desc(timeEntries.date))
+    .orderBy(desc(timeEntries.date), desc(timeEntries.createdAt))
     .all();
   const projectRevisions = db
     .select()
     .from(revisions)
     .where(eq(revisions.projectId, id))
-    .orderBy(asc(revisions.roundNumber))
+    .orderBy(asc(revisions.roundNumber), asc(revisions.createdAt))
     .all();
 
   const hours = hoursTotal(projectTime);
@@ -352,6 +364,7 @@ export function getProjectDetail(id: string): ProjectDetail | null {
     paidMinor: paid,
     debtMinor: debt,
     taxMinor: taxMinor(paid, project.entityType),
+    taxByCurrency: taxByCurrency(projectPayments, project.entityType),
     paymentState: paymentState(earned, paid),
     billable: isBillable(project.status, project.archivedAt, project.archiveReason),
     overdue,

@@ -5,7 +5,7 @@ import { revalidatePath } from "next/cache";
 import { eq } from "drizzle-orm";
 import { assertActionAuth } from "@/lib/auth-server";
 import { db } from "@/lib/db";
-import { revisions } from "@/lib/db/schema";
+import { projects, revisions } from "@/lib/db/schema";
 import { fieldErrors, formToObject, revisionSchema, updateRevisionSchema } from "@/lib/validation";
 import { handleActionError } from "./errors";
 import type { ActionResult } from "./types";
@@ -25,16 +25,24 @@ export async function createRevision(formData: FormData): Promise<ActionResult> 
       return { ok: false, error: "Проверьте поля", fieldErrors: fieldErrors(parsed.error) };
     }
 
-    db.insert(revisions)
-      .values({
-        id: randomUUID(),
-        projectId: parsed.data.projectId,
-        roundNumber: parsed.data.roundNumber,
-        isPaid: parsed.data.isPaid === "1" ? 1 : 0,
-        note: parsed.data.note,
-        createdAt: Date.now(),
-      })
-      .run();
+    const now = Date.now();
+    db.transaction((tx) => {
+      tx.insert(revisions)
+        .values({
+          id: randomUUID(),
+          projectId: parsed.data.projectId,
+          roundNumber: parsed.data.roundNumber,
+          isPaid: parsed.data.isPaid === "1" ? 1 : 0,
+          note: parsed.data.note ?? null,
+          createdAt: now,
+        })
+        .run();
+
+      tx.update(projects)
+        .set({ updatedAt: now })
+        .where(eq(projects.id, parsed.data.projectId))
+        .run();
+    });
 
     revalidateRevision(parsed.data.projectId);
     return { ok: true };
@@ -58,14 +66,21 @@ export async function updateRevision(id: string, formData: FormData): Promise<Ac
       return { ok: false, error: "Круг не найден" };
     }
 
-    db.update(revisions)
-      .set({
-        roundNumber: parsed.data.roundNumber,
-        isPaid: parsed.data.isPaid === "1" ? 1 : 0,
-        note: parsed.data.note ?? null,
-      })
-      .where(eq(revisions.id, parsed.data.id))
-      .run();
+    db.transaction((tx) => {
+      tx.update(revisions)
+        .set({
+          roundNumber: parsed.data.roundNumber,
+          isPaid: parsed.data.isPaid === "1" ? 1 : 0,
+          note: parsed.data.note ?? null,
+        })
+        .where(eq(revisions.id, parsed.data.id))
+        .run();
+
+      tx.update(projects)
+        .set({ updatedAt: Date.now() })
+        .where(eq(projects.id, existing.projectId))
+        .run();
+    });
 
     revalidateRevision(existing.projectId);
     return { ok: true };
@@ -88,7 +103,10 @@ export async function deleteRevision(formData: FormData): Promise<ActionResult> 
       return { ok: false, error: "Круг не найден" };
     }
 
-    db.delete(revisions).where(eq(revisions.id, id)).run();
+    db.transaction((tx) => {
+      tx.delete(revisions).where(eq(revisions.id, id)).run();
+      tx.update(projects).set({ updatedAt: Date.now() }).where(eq(projects.id, projectId)).run();
+    });
     revalidateRevision(projectId);
     return { ok: true };
   } catch (err) {

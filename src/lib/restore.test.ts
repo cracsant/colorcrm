@@ -6,7 +6,13 @@ import { drizzle } from "drizzle-orm/better-sqlite3";
 import { migrate } from "drizzle-orm/better-sqlite3/migrator";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import * as schema from "./db/schema";
-import { applyPendingRestore, getPendingRestore, requestRestore } from "./restore";
+import {
+  applyPendingRestore,
+  clearRestoreResult,
+  getPendingRestore,
+  getRestoreResult,
+  requestRestore,
+} from "./restore";
 
 function createMigratedDb(dbFile: string, title: string): void {
   fs.mkdirSync(path.dirname(dbFile), { recursive: true });
@@ -108,6 +114,10 @@ describe("migrations and restore", () => {
     const restored = await applyPendingRestore();
     expect(restored).toBe(backupName);
     expect(getPendingRestore()).toBeNull();
+    expect(getRestoreResult()?.ok).toBe(true);
+    expect(getRestoreResult()?.source).toBe(backupName);
+    clearRestoreResult();
+    expect(getRestoreResult()).toBeNull();
 
     expect(readProjectTitles(dbFile)).toEqual(["FromBackup"]);
 
@@ -132,6 +142,8 @@ describe("migrations and restore", () => {
     const restored = await applyPendingRestore();
     expect(restored).toBeNull();
     expect(getPendingRestore()).toBeNull();
+    expect(getRestoreResult()?.ok).toBe(false);
+    expect(getRestoreResult()?.source).toBe(corruptName);
 
     expect(readProjectTitles(dbFile)).toEqual(["IntactWork"]);
   });

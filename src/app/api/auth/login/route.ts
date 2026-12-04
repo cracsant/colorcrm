@@ -4,6 +4,7 @@ import {
   extractClientIp,
   getAuthConfig,
   getLoginRateLimiter,
+  isSameOriginRequest,
   isSecureRequest,
   SESSION_COOKIE_NAME,
   SESSION_MAX_AGE_SECONDS,
@@ -13,6 +14,10 @@ import { logMisconfiguredAuthOnce } from "@/lib/auth-server";
 
 export const dynamic = "force-dynamic";
 
+const MAX_LOGIN_BODY_BYTES = 4096;
+const MAX_USERNAME_LEN = 256;
+const MAX_PASSWORD_LEN = 512;
+
 function formatRetryMessage(retryAfterSec: number): string {
   const minutes = Math.max(1, Math.ceil(retryAfterSec / 60));
   return `Слишком много неудачных попыток. Попробуйте через ${minutes} мин.`;
@@ -20,33 +25,52 @@ function formatRetryMessage(retryAfterSec: number): string {
 
 async function parseCredentials(
   request: Request,
-): Promise<{ username: string; password: string } | null> {
+): Promise<{ ok: true; username: string; password: string } | { ok: false; error: string }> {
   const contentType = request.headers.get("content-type") ?? "";
   try {
+    let username = "";
+    let password = "";
+
     if (contentType.includes("application/json")) {
       const body = (await request.json()) as Record<string, unknown>;
-      return {
-        username: typeof body.username === "string" ? body.username : "",
-        password: typeof body.password === "string" ? body.password : "",
-      };
-    }
-    if (
+      username = typeof body.username === "string" ? body.username : "";
+      password = typeof body.password === "string" ? body.password : "";
+    } else if (
       contentType.includes("application/x-www-form-urlencoded") ||
       contentType.includes("multipart/form-data")
     ) {
       const form = await request.formData();
-      return {
-        username: String(form.get("username") ?? ""),
-        password: String(form.get("password") ?? ""),
-      };
+      username = String(form.get("username") ?? "");
+      password = String(form.get("password") ?? "");
+    } else {
+      return { ok: false, error: "Неверный формат запроса" };
     }
+
+    if (username.length > MAX_USERNAME_LEN || password.length > MAX_PASSWORD_LEN) {
+      return { ok: false, error: "Слишком длинные учётные данные" };
+    }
+    return { ok: true, username, password };
   } catch {
-    return null;
+    return { ok: false, error: "Неверный формат запроса" };
   }
-  return null;
 }
 
 export async function POST(request: Request) {
+  if (!isSameOriginRequest(request.headers, request.url)) {
+    return NextResponse.json(
+      { ok: false, error: "Запрос отклонён политикой источника" },
+      { status: 403, headers: { "Cache-Control": "no-store" } },
+    );
+  }
+
+  const contentLength = Number(request.headers.get("content-length") ?? "0");
+  if (Number.isFinite(contentLength) && contentLength > MAX_LOGIN_BODY_BYTES) {
+    return NextResponse.json(
+      { ok: false, error: "Запрос слишком большой" },
+      { status: 413, headers: { "Cache-Control": "no-store" } },
+    );
+  }
+
   const auth = getAuthConfig();
 
   if (auth.mode === "disabled") {
@@ -77,15 +101,15 @@ export async function POST(request: Request) {
     );
   }
 
-  const credentials = await parseCredentials(request);
-  if (!credentials) {
+  const parsed = await parseCredentials(request);
+  if (!parsed.ok) {
     return NextResponse.json(
-      { ok: false, error: "Неверный формат запроса" },
+      { ok: false, error: parsed.error },
       { status: 400, headers: { "Cache-Control": "no-store" } },
     );
   }
 
-  const valid = verifyCredentials(credentials, auth);
+  const valid = verifyCredentials(parsed, auth);
   if (!valid) {
     const outcome = limiter.recordFailure(ip);
     if (outcome.blocked) {

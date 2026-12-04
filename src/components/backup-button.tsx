@@ -3,6 +3,11 @@
 import { useState } from "react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
+import {
+  isAuthExpiredMessage,
+  redirectIfUnauthenticated,
+  redirectToLogin,
+} from "@/lib/actions/client";
 import { createBackup } from "@/lib/actions/backup";
 
 export function BackupButton() {
@@ -14,10 +19,14 @@ export function BackupButton() {
       const result = await createBackup();
       if (result.ok) {
         toast.success(result.data ? "Копия создана" : "База ещё не создана");
+      } else if (isAuthExpiredMessage(result.error)) {
+        toast.error(result.error);
+        redirectToLogin();
       } else {
         toast.error(result.error);
       }
     } catch {
+      if (await redirectIfUnauthenticated()) return;
       toast.error("Не удалось создать копию");
     } finally {
       setPending(false);

@@ -14,10 +14,12 @@ import { OPEN_DIALOG_EVENT, type OpenDialogKind } from "@/lib/events";
  */
 export function GlobalActionDialogs({
   clientSuggestions,
+  allProjects,
   paymentProjects,
   timeProjects,
 }: {
   clientSuggestions: string[];
+  allProjects: ProjectOption[];
   paymentProjects: ProjectOption[];
   timeProjects: ProjectOption[];
 }) {
@@ -32,27 +34,40 @@ export function GlobalActionDialogs({
     else if (pathname === "/time" && timeProjects.length > 0) setActive("time");
   }, [pathname, paymentProjects.length, timeProjects.length]);
 
+  const projectMatch = /^\/projects\/([^/]+)$/.exec(pathname);
+  const currentProjectId = projectMatch?.[1];
+  const currentProjectOption = currentProjectId
+    ? allProjects.find((item) => item.id === currentProjectId)
+    : undefined;
+
+  const dialogPaymentProjects =
+    currentProjectOption && !paymentProjects.some((item) => item.id === currentProjectOption.id)
+      ? [...paymentProjects, currentProjectOption]
+      : paymentProjects;
+
+  const dialogTimeProjects =
+    currentProjectOption && !timeProjects.some((item) => item.id === currentProjectOption.id)
+      ? [...timeProjects, currentProjectOption]
+      : timeProjects;
+
   useEffect(() => {
     function onOpenDialog(event: Event) {
       const custom = event as CustomEvent<OpenDialogKind>;
       const kind = custom.detail;
-      if (kind === "payment" && paymentProjects.length === 0) return;
-      if (kind === "time" && timeProjects.length === 0) return;
+      if (kind === "payment" && dialogPaymentProjects.length === 0) return;
+      if (kind === "time" && dialogTimeProjects.length === 0) return;
       setActive(kind);
     }
 
     window.addEventListener(OPEN_DIALOG_EVENT, onOpenDialog);
     return () => window.removeEventListener(OPEN_DIALOG_EVENT, onOpenDialog);
-  }, [paymentProjects.length, timeProjects.length]);
-
-  const projectMatch = /^\/projects\/([^/]+)$/.exec(pathname);
-  const currentProjectId = projectMatch?.[1];
+  }, [dialogPaymentProjects.length, dialogTimeProjects.length]);
 
   const currentPaymentProject = currentProjectId
-    ? paymentProjects.find((item) => item.id === currentProjectId)
+    ? dialogPaymentProjects.find((item) => item.id === currentProjectId)
     : undefined;
   const currentTimeProject = currentProjectId
-    ? timeProjects.find((item) => item.id === currentProjectId)
+    ? dialogTimeProjects.find((item) => item.id === currentProjectId)
     : undefined;
 
   return (
@@ -67,7 +82,7 @@ export function GlobalActionDialogs({
       />
 
       <PaymentDialog
-        projects={paymentProjects}
+        projects={dialogPaymentProjects}
         defaultProjectId={currentPaymentProject?.id}
         defaultCurrency={currentPaymentProject?.currency}
         prefillAmount={
@@ -83,7 +98,7 @@ export function GlobalActionDialogs({
       />
 
       <TimeEntryDialog
-        projects={timeProjects}
+        projects={dialogTimeProjects}
         projectId={currentTimeProject?.id}
         open={active === "time"}
         onOpenChange={(open) => {

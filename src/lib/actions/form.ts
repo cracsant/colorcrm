@@ -3,6 +3,11 @@
 import * as React from "react";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
+import {
+  isAuthExpiredMessage,
+  redirectIfUnauthenticated,
+  redirectToLogin,
+} from "@/lib/actions/client";
 import type { ActionResult } from "@/lib/actions/types";
 
 export function useActionForm(
@@ -31,11 +36,15 @@ export function useActionForm(
         if (result.ok) {
           options?.onSuccess?.(result.data);
           router.refresh();
+        } else if (isAuthExpiredMessage(result.error)) {
+          toast.error(result.error);
+          redirectToLogin();
         } else {
           setError(result.error);
           setFieldErrors(result.fieldErrors ?? {});
         }
       } catch {
+        if (await redirectIfUnauthenticated()) return;
         const message = "Произошла ошибка. Попробуйте ещё раз.";
         setError(message);
         toast.error(message);

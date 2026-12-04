@@ -1,7 +1,10 @@
 import type { Metadata, Viewport } from "next";
+import { cookies } from "next/headers";
 import localFont from "next/font/local";
 import { Toaster } from "sonner";
 import "./globals.css";
+
+export const dynamic = "force-dynamic";
 
 /**
  * Inter подключён локально: файл лежит в `src/app/fonts`, внешних запросов нет.
@@ -46,9 +49,12 @@ export const metadata: Metadata = {
   },
 };
 
-export default function RootLayout({ children }: { children: React.ReactNode }) {
+export default async function RootLayout({ children }: { children: React.ReactNode }) {
+  const cookieStore = await cookies();
+  const hideMoney = cookieStore.get("crm_hide_money")?.value === "1";
+
   return (
-    <html lang="ru" className={inter.variable}>
+    <html lang="ru" className={inter.variable} data-hide-money={hideMoney ? "true" : "false"}>
       <body className="min-h-screen bg-bg text-text antialiased">
         {children}
         <Toaster theme="dark" position="bottom-right" richColors />

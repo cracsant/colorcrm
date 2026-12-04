@@ -5,11 +5,17 @@ import { useRouter } from "next/navigation";
 import { toast } from "sonner";
 import { Button, type ButtonProps } from "@/components/ui/button";
 import { Dialog } from "@/components/ui/dialog";
+import {
+  isAuthExpiredMessage,
+  redirectIfUnauthenticated,
+  redirectToLogin,
+} from "@/lib/actions/client";
 import type { ActionResult } from "@/lib/actions/types";
 
 export type ConfirmDetail = {
   /** Что исчезнет: «Долг 75 000 ₽», «3 платежа». */
-  label: string;
+  label: React.ReactNode;
+  key?: string;
   /** Приглушённый вариант для второстепенных строк. */
   muted?: boolean;
 };
@@ -88,11 +94,15 @@ export function ConfirmButton({
           toast.success(successText);
           if (redirectTo) router.push(redirectTo);
           router.refresh();
+        } else if (isAuthExpiredMessage(result.error)) {
+          toast.error(result.error);
+          redirectToLogin();
         } else {
           setError(result.error);
           toast.error(result.error);
         }
       } catch {
+        if (await redirectIfUnauthenticated()) return;
         const message = "Произошла ошибка. Попробуйте ещё раз.";
         setError(message);
         toast.error(message);
@@ -120,8 +130,11 @@ export function ConfirmButton({
 
           {details && details.length > 0 ? (
             <ul className="space-y-1 rounded-md bg-surface-2 px-3 py-2">
-              {details.map((item) => (
-                <li key={item.label} className={item.muted ? "text-xs text-muted" : "text-xs"}>
+              {details.map((item, index) => (
+                <li
+                  key={item.key ?? (typeof item.label === "string" ? item.label : index)}
+                  className={item.muted ? "text-xs text-muted" : "text-xs"}
+                >
                   {item.label}
                 </li>
               ))}

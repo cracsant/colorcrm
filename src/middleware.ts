@@ -1,11 +1,5 @@
 import { NextResponse, type NextRequest } from "next/server";
-import {
-  getAuthConfig,
-  getPublicOrigin,
-  isPublicPath,
-  SESSION_COOKIE_NAME,
-  verifySessionToken,
-} from "@/lib/auth";
+import { getAuthConfig, isPublicPath, SESSION_COOKIE_NAME, verifySessionToken } from "@/lib/auth";
 import { logMisconfiguredAuthOnce } from "@/lib/auth-server";
 import { getPendingRestore } from "@/lib/restore";
 
@@ -98,13 +92,12 @@ export function middleware(request: NextRequest) {
     );
   }
 
-  // Строим абсолютный URL на основе X-Forwarded-Host / Host и X-Forwarded-Proto,
-  // чтобы за Caddy не уйти на внутренний адрес контейнера (0.0.0.0:3000).
+  // Next.js 15 требует абсолютный URL в middleware, а затем сам релятивизирует его
+  // относительно origin запроса (initUrl) в `Location: /login?...`, не доверяя X-Forwarded-Host.
   const target = `${pathname}${request.nextUrl.search}`;
   const loginLocation =
     target && target !== "/" ? `/login?next=${encodeURIComponent(target)}` : "/login";
-  const publicOrigin = getPublicOrigin(request.headers, request.nextUrl.origin);
-  const response = NextResponse.redirect(new URL(loginLocation, publicOrigin), 307);
+  const response = NextResponse.redirect(new URL(loginLocation, request.url), 307);
   response.headers.set("Cache-Control", "no-store");
   return response;
 }

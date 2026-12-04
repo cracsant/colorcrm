@@ -117,8 +117,19 @@ export function pluralRevisions(count: number): string {
 }
 
 export function pluralHours(hours: number): string {
-  // Часы бывают дробные: «0,5 часа», «12 часов».
-  const rounded = Math.round(hours * 10) / 10;
+  // Часы бывают дробные: «0,25 часа», «0,5 часа», «12 часов».
+  const rounded = Math.round(hours * 100) / 100;
   if (Number.isInteger(rounded)) return plural(rounded, "час", "часа", "часов");
   return `${String(rounded).replace(".", ",")} часа`;
+}
+
+/** Форматирует часы без IEEE-754 хвостов (до 2 знаков после запятой). */
+export function formatHours(hours: number): string {
+  const rounded = Math.round(hours * 100) / 100;
+  return String(rounded).replace(".", ",");
+}
+
+/** Локальная метка времени (по TZ процесса) для имён резервных копий. */
+export function formatLocalStamp(date: Date = new Date()): string {
+  return format(date, "yyyy-MM-dd_HH-mm-ss-SSS");
 }

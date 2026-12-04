@@ -6,6 +6,11 @@ import { Check } from "lucide-react";
 import { toast } from "sonner";
 import { PROJECT_STATUS_LABEL } from "@/components/status-badge";
 import { StatusAge } from "@/components/status-age";
+import {
+  isAuthExpiredMessage,
+  redirectIfUnauthenticated,
+  redirectToLogin,
+} from "@/lib/actions/client";
 import { updateProjectStatus } from "@/lib/actions/projects";
 import { PROJECT_STATUSES } from "@/lib/constants";
 import { cn } from "@/lib/utils";
@@ -36,10 +41,12 @@ export function ProjectStatusBar({
   projectId,
   status,
   statusChangedAt,
+  disabled = false,
 }: {
   projectId: string;
   status: string;
   statusChangedAt: number;
+  disabled?: boolean;
 }) {
   const router = useRouter();
   const [value, setValue] = useState(status);
@@ -57,7 +64,7 @@ export function ProjectStatusBar({
   const currentIndex = (PROJECT_STATUSES as readonly string[]).indexOf(value);
 
   function selectStatus(next: string) {
-    if (next === value || pending) return;
+    if (disabled || next === value || pending) return;
     const previous = value;
     const previousChangedAt = changedAt;
     setValue(next);
@@ -73,12 +80,16 @@ export function ProjectStatusBar({
         if (result.ok) {
           toast.success("Статус обновлён");
           router.refresh();
+        } else if (isAuthExpiredMessage(result.error)) {
+          toast.error(result.error);
+          redirectToLogin();
         } else {
           setValue(previous);
           setChangedAt(previousChangedAt);
           toast.error(result.error);
         }
       } catch {
+        if (await redirectIfUnauthenticated()) return;
         setValue(previous);
         setChangedAt(previousChangedAt);
         toast.error("Не удалось обновить статус");
@@ -89,7 +100,10 @@ export function ProjectStatusBar({
   return (
     <div className="rounded-lg border border-border bg-surface p-3">
       <div className="mb-2 flex items-center justify-between gap-2">
-        <span className="text-xs font-medium uppercase tracking-wide text-muted">Этап работы</span>
+        <span className="text-xs font-medium uppercase tracking-wide text-muted">
+          Этап работы
+          {disabled ? " · верните проект в работу для смены статуса" : ""}
+        </span>
         <span className="flex items-center gap-1.5 text-xs text-muted">
           <span>в статусе</span>
           <StatusAge since={changedAt} className="text-xs" />
@@ -111,15 +125,21 @@ export function ProjectStatusBar({
               type="button"
               role="radio"
               aria-checked={isCurrent}
-              disabled={pending}
+              disabled={pending || disabled}
               onClick={() => selectStatus(item)}
               className={cn(
-                "flex items-center gap-2 rounded-md border px-2.5 py-2.5 text-left text-xs transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent disabled:opacity-70 sm:py-2",
+                "flex items-center gap-2 rounded-md border px-2.5 py-2.5 text-left text-xs transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent disabled:cursor-default disabled:opacity-70 sm:py-2",
                 isCurrent
                   ? cn("font-medium", ACTIVE_TONE[item] ?? "border-accent bg-accent/15 text-accent")
                   : isPassed
-                    ? "border-border bg-surface-2/50 text-text/80 hover:border-muted/50 hover:bg-surface-2"
-                    : "border-border/70 bg-bg/40 text-muted hover:border-border hover:bg-surface-2/60 hover:text-text",
+                    ? cn(
+                        "border-border bg-surface-2/50 text-text/80",
+                        !disabled && "hover:border-muted/50 hover:bg-surface-2",
+                      )
+                    : cn(
+                        "border-border/70 bg-bg/40 text-muted",
+                        !disabled && "hover:border-border hover:bg-surface-2/60 hover:text-text",
+                      ),
               )}
             >
               <span

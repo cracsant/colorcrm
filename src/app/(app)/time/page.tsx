@@ -11,7 +11,13 @@ import { TimeEntryDialog } from "@/components/forms/time-entry-dialog";
 import { deleteTimeEntry } from "@/lib/actions/time-entries";
 import { getTime } from "@/lib/queries/time";
 import { getProjectOptions } from "@/lib/queries/projects";
-import { currentMonthIso, formatDateSmart, formatMonthLabel, pluralHours } from "@/lib/dates";
+import {
+  currentMonthIso,
+  formatDateSmart,
+  formatHours,
+  formatMonthLabel,
+  pluralHours,
+} from "@/lib/dates";
 import { buildQuery } from "@/lib/url";
 import { cn } from "@/lib/utils";
 
@@ -54,7 +60,7 @@ export default async function TimePage({
             <CardTitle>{projectId ? "Всего по проекту" : "Всего за период"}</CardTitle>
           </CardHeader>
           <CardContent>
-            <p className="text-3xl font-semibold tabular">{totalHours}</p>
+            <p className="text-3xl font-semibold tabular">{formatHours(totalHours)}</p>
             <p className="mt-0.5 text-xs text-muted">{pluralHours(totalHours)}</p>
           </CardContent>
         </Card>
@@ -107,7 +113,9 @@ export default async function TimePage({
                               className="text-xs text-muted"
                             />
                           ) : null}
-                          <span className="tabular text-sm font-medium">{item.hours} ч</span>
+                          <span className="tabular text-sm font-medium">
+                            {formatHours(item.hours)} ч
+                          </span>
                           <Link
                             href={`/projects/${item.projectId}`}
                             className="rounded p-0.5 text-muted hover:text-accent"
@@ -254,7 +262,7 @@ export default async function TimePage({
                       )}
                     </Td>
                     <Td className="text-muted">{project?.clientName ?? "—"}</Td>
-                    <Td className="text-right tabular">{entry.hours}</Td>
+                    <Td className="text-right tabular">{formatHours(entry.hours)}</Td>
                     <Td className="text-muted">{entry.note ?? "—"}</Td>
                     <Td className="text-right">
                       <div className="flex items-center justify-end gap-0.5 opacity-80 transition-opacity sm:opacity-45 sm:group-hover:opacity-100 focus-within:opacity-100">

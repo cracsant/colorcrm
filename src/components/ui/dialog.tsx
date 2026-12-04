@@ -1,6 +1,7 @@
 "use client";
 
 import * as React from "react";
+import { createPortal } from "react-dom";
 import { X } from "lucide-react";
 import { cn } from "@/lib/utils";
 
@@ -41,6 +42,12 @@ export function Dialog({
   const dialogRef = React.useRef<HTMLDivElement>(null);
   const onOpenChangeRef = React.useRef(onOpenChange);
   onOpenChangeRef.current = onOpenChange;
+
+  const [mounted, setMounted] = React.useState(false);
+
+  React.useEffect(() => {
+    setMounted(true);
+  }, []);
 
   React.useEffect(() => {
     if (!open) return;
@@ -103,9 +110,9 @@ export function Dialog({
     };
   }, [open]);
 
-  if (!open) return null;
+  if (!open || !mounted) return null;
 
-  return (
+  return createPortal(
     <div className="fixed inset-0 z-50 flex items-start justify-center overflow-y-auto p-3 sm:items-center sm:p-4">
       <div
         className="absolute inset-0 animate-[fade-in_150ms_ease-out] bg-black/70"
@@ -144,6 +151,7 @@ export function Dialog({
         </div>
         <div className="px-4 py-3.5 sm:px-5 sm:py-4">{children}</div>
       </div>
-    </div>
+    </div>,
+    document.body,
   );
 }

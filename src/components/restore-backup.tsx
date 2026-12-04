@@ -9,6 +9,11 @@ import { Dialog } from "@/components/ui/dialog";
 import { Field } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
 import { cancelPendingRestore, restoreFromBackup } from "@/lib/actions/backup";
+import {
+  isAuthExpiredMessage,
+  redirectIfUnauthenticated,
+  redirectToLogin,
+} from "@/lib/actions/client";
 
 const CONFIRM_WORD = "восстановить";
 
@@ -52,6 +57,11 @@ export function RestoreBackupButton({ name }: { name: string }) {
       try {
         const result = await restoreFromBackup(formData);
         if (!result.ok) {
+          if (isAuthExpiredMessage(result.error)) {
+            toast.error(result.error);
+            redirectToLogin();
+            return;
+          }
           toast.error(result.error);
           return;
         }
@@ -75,6 +85,7 @@ export function RestoreBackupButton({ name }: { name: string }) {
           router.refresh();
         }
       } catch {
+        if (await redirectIfUnauthenticated()) return;
         toast.error("Не удалось заказать восстановление");
       }
     });
@@ -119,27 +130,36 @@ export function RestoreBackupButton({ name }: { name: string }) {
               базы и обновит страницу.
             </p>
 
-            <Field label={`Введите «${CONFIRM_WORD}», чтобы подтвердить`}>
-              <Input
-                value={typed}
-                onChange={(event) => setTyped(event.target.value)}
-                placeholder={CONFIRM_WORD}
-                autoComplete="off"
-              />
-            </Field>
+            <form
+              onSubmit={(event) => {
+                event.preventDefault();
+                if (ready && !pending) onRestore();
+              }}
+              className="space-y-4"
+            >
+              <Field label={`Введите «${CONFIRM_WORD}», чтобы подтвердить`}>
+                <Input
+                  value={typed}
+                  onChange={(event) => setTyped(event.target.value)}
+                  placeholder={CONFIRM_WORD}
+                  autoComplete="off"
+                />
+              </Field>
 
-            <div className="flex justify-end gap-2">
-              <Button
-                variant="secondary"
-                onClick={() => handleOpenChange(false)}
-                disabled={pending}
-              >
-                Отмена
-              </Button>
-              <Button variant="danger" onClick={onRestore} disabled={!ready || pending}>
-                {pending ? "Заказываю…" : "Восстановить"}
-              </Button>
-            </div>
+              <div className="flex justify-end gap-2">
+                <Button
+                  type="button"
+                  variant="secondary"
+                  onClick={() => handleOpenChange(false)}
+                  disabled={pending}
+                >
+                  Отмена
+                </Button>
+                <Button type="submit" variant="danger" disabled={!ready || pending}>
+                  {pending ? "Заказываю…" : "Восстановить"}
+                </Button>
+              </div>
+            </form>
           </div>
         )}
       </Dialog>
@@ -158,10 +178,14 @@ export function CancelRestoreButton() {
         if (result.ok) {
           toast.success("Восстановление отменено");
           router.refresh();
+        } else if (isAuthExpiredMessage(result.error)) {
+          toast.error(result.error);
+          redirectToLogin();
         } else {
           toast.error(result.error);
         }
       } catch {
+        if (await redirectIfUnauthenticated()) return;
         toast.error("Не удалось отменить восстановление");
       }
     });

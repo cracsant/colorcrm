@@ -9,13 +9,43 @@ import { getBackupsDir } from "@/lib/paths";
 
 export const dynamic = "force-dynamic";
 
-function fileDownloadResponse(buffer: Buffer, filename: string): NextResponse {
-  return new NextResponse(new Uint8Array(buffer), {
+function fileStreamResponse(filePath: string, filename: string, onDone?: () => void): NextResponse {
+  const stat = fs.statSync(filePath);
+  const nodeStream = fs.createReadStream(filePath);
+  let cleaned = false;
+  const finish = () => {
+    if (cleaned) return;
+    cleaned = true;
+    onDone?.();
+  };
+
+  const body = new ReadableStream<Uint8Array>({
+    start(controller) {
+      nodeStream.on("data", (chunk) => {
+        const bytes = typeof chunk === "string" ? Buffer.from(chunk) : chunk;
+        controller.enqueue(new Uint8Array(bytes.buffer, bytes.byteOffset, bytes.byteLength));
+      });
+      nodeStream.on("end", () => {
+        controller.close();
+        finish();
+      });
+      nodeStream.on("error", (err) => {
+        controller.error(err);
+        finish();
+      });
+    },
+    cancel() {
+      nodeStream.destroy();
+      finish();
+    },
+  });
+
+  return new NextResponse(body, {
     status: 200,
     headers: {
       "Content-Type": "application/x-sqlite3",
       "Content-Disposition": `attachment; filename="${filename}"`,
-      "Content-Length": String(buffer.byteLength),
+      "Content-Length": String(stat.size),
       "Cache-Control": "no-store",
     },
   });
@@ -55,8 +85,7 @@ export async function GET(request: Request) {
       );
     }
 
-    const buffer = fs.readFileSync(fullPath);
-    return fileDownloadResponse(buffer, name);
+    return fileStreamResponse(fullPath, name);
   }
 
   // Без параметра `name` снимаем свежий консистентный снимок живой базы через SQLite backup API.
@@ -69,9 +98,9 @@ export async function GET(request: Request) {
   }
 
   try {
-    const buffer = fs.readFileSync(snapshot.filePath);
-    return fileDownloadResponse(buffer, `colorcrm-${todayISO()}.db`);
-  } finally {
+    return fileStreamResponse(snapshot.filePath, `colorcrm-${todayISO()}.db`, snapshot.cleanup);
+  } catch (error) {
     snapshot.cleanup();
+    throw error;
   }
 }

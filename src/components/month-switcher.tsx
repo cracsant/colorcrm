@@ -1,15 +1,17 @@
+"use client";
+
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { ChevronLeft, ChevronRight } from "lucide-react";
-import { AutoSubmitForm } from "@/components/auto-submit-form";
 import { buttonVariants } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
-import { currentMonthIso, formatMonthLabel, shiftMonthIso } from "@/lib/dates";
+import { Select } from "@/components/ui/input";
+import { currentMonthIso, formatMonthLabel, MONTH_NAMES, shiftMonthIso } from "@/lib/dates";
 import { buildQuery } from "@/lib/url";
 import { cn } from "@/lib/utils";
 
 /**
- * Переключатель месяца в один клик (← месяц →) плюс быстрый возврат к текущему.
- * Сохраняет остальные параметры URL (валюта, фильтр проекта и т.п.).
+ * Переключатель месяца в один клик (← месяц →) и два селекта (месяц + год)
+ * вместо `<input type="month">`, который не работает в Safari и desktop Firefox.
  */
 export function MonthSwitcher({
   month,
@@ -20,14 +22,28 @@ export function MonthSwitcher({
   basePath: string;
   extraParams?: Record<string, string | undefined>;
 }) {
+  const router = useRouter();
   const current = currentMonthIso();
   const prev = shiftMonthIso(month, -1);
   const next = shiftMonthIso(month, 1);
   const isCurrent = month === current;
 
+  const [yearStr, monthStr] = month.split("-");
+  const selectedYear = Number(yearStr) || Number(current.slice(0, 4));
+  const selectedMonth = Number(monthStr) || Number(current.slice(5, 7));
+  const currentYear = Number(current.slice(0, 4));
+  const minYear = Math.min(2024, selectedYear - 1);
+  const maxYear = Math.max(currentYear + 1, selectedYear + 1);
+  const years = Array.from({ length: maxYear - minYear + 1 }, (_, i) => minYear + i);
+
   const prevHref = `${basePath}${buildQuery({ ...extraParams, month: prev })}`;
   const nextHref = `${basePath}${buildQuery({ ...extraParams, month: next })}`;
   const currentHref = `${basePath}${buildQuery({ ...extraParams, month: undefined })}`;
+
+  function navigateTo(nextYear: number, nextMonth: number) {
+    const iso = `${nextYear}-${String(nextMonth).padStart(2, "0")}`;
+    router.push(`${basePath}${buildQuery({ ...extraParams, month: iso })}`);
+  }
 
   return (
     <div className="flex flex-wrap items-center gap-1.5">
@@ -40,22 +56,31 @@ export function MonthSwitcher({
         <ChevronLeft className="h-4 w-4" />
       </Link>
 
-      <AutoSubmitForm
-        key={`${month}:${JSON.stringify(extraParams)}`}
-        action={basePath}
-        className="flex items-center"
+      <Select
+        aria-label="Выбрать месяц"
+        value={String(selectedMonth)}
+        onChange={(event) => navigateTo(selectedYear, Number(event.target.value))}
+        className="w-32"
       >
-        {Object.entries(extraParams).map(([key, value]) =>
-          value ? <input key={key} type="hidden" name={key} value={value} /> : null,
-        )}
-        <Input
-          type="month"
-          name="month"
-          defaultValue={month}
-          aria-label="Выбрать месяц"
-          className="w-40"
-        />
-      </AutoSubmitForm>
+        {MONTH_NAMES.map((name, index) => (
+          <option key={name} value={index + 1}>
+            {name}
+          </option>
+        ))}
+      </Select>
+
+      <Select
+        aria-label="Выбрать год"
+        value={String(selectedYear)}
+        onChange={(event) => navigateTo(Number(event.target.value), selectedMonth)}
+        className="w-24 tabular"
+      >
+        {years.map((item) => (
+          <option key={item} value={item}>
+            {item}
+          </option>
+        ))}
+      </Select>
 
       <Link
         href={nextHref}

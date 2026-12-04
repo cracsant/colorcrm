@@ -107,19 +107,27 @@ export async function createPayment(
     const resolved = resolvePayment(parsed.data, project.currency);
     if (!resolved.ok) return resolved;
 
-    db.insert(payments)
-      .values({
-        id: randomUUID(),
-        projectId: parsed.data.projectId,
-        amountMinor: resolved.amountMinor,
-        currency: parsed.data.currency,
-        fxRateToProject: resolved.fxRateToProject,
-        paidAt: parsed.data.paidAt,
-        method: parsed.data.method,
-        note: parsed.data.note,
-        createdAt: Date.now(),
-      })
-      .run();
+    const now = Date.now();
+    db.transaction((tx) => {
+      tx.insert(payments)
+        .values({
+          id: randomUUID(),
+          projectId: parsed.data.projectId,
+          amountMinor: resolved.amountMinor,
+          currency: parsed.data.currency,
+          fxRateToProject: resolved.fxRateToProject,
+          paidAt: parsed.data.paidAt,
+          method: parsed.data.method,
+          note: parsed.data.note ?? null,
+          createdAt: now,
+        })
+        .run();
+
+      tx.update(projects)
+        .set({ updatedAt: now })
+        .where(eq(projects.id, parsed.data.projectId))
+        .run();
+    });
 
     let suggestClose = false;
     if (project.archivedAt == null && project.status === "DELIVERY") {
@@ -180,18 +188,29 @@ export async function updatePayment(formData: FormData): Promise<ActionResult> {
     const resolved = resolvePayment(parsed.data, project.currency);
     if (!resolved.ok) return resolved;
 
-    db.update(payments)
-      .set({
-        projectId: parsed.data.projectId,
-        amountMinor: resolved.amountMinor,
-        currency: parsed.data.currency,
-        fxRateToProject: resolved.fxRateToProject,
-        paidAt: parsed.data.paidAt,
-        method: parsed.data.method,
-        note: parsed.data.note,
-      })
-      .where(eq(payments.id, id))
-      .run();
+    const now = Date.now();
+    db.transaction((tx) => {
+      tx.update(payments)
+        .set({
+          projectId: parsed.data.projectId,
+          amountMinor: resolved.amountMinor,
+          currency: parsed.data.currency,
+          fxRateToProject: resolved.fxRateToProject,
+          paidAt: parsed.data.paidAt,
+          method: parsed.data.method,
+          note: parsed.data.note ?? null,
+        })
+        .where(eq(payments.id, id))
+        .run();
+
+      tx.update(projects).set({ updatedAt: now }).where(eq(projects.id, payment.projectId)).run();
+      if (payment.projectId !== parsed.data.projectId) {
+        tx.update(projects)
+          .set({ updatedAt: now })
+          .where(eq(projects.id, parsed.data.projectId))
+          .run();
+      }
+    });
 
     revalidatePayment(payment.projectId);
     if (payment.projectId !== parsed.data.projectId) revalidatePayment(parsed.data.projectId);
@@ -215,7 +234,10 @@ export async function deletePayment(formData: FormData): Promise<ActionResult> {
       return { ok: false, error: "Платёж не найден" };
     }
 
-    db.delete(payments).where(eq(payments.id, id)).run();
+    db.transaction((tx) => {
+      tx.delete(payments).where(eq(payments.id, id)).run();
+      tx.update(projects).set({ updatedAt: Date.now() }).where(eq(projects.id, projectId)).run();
+    });
     revalidatePayment(projectId);
     return { ok: true };
   } catch (err) {

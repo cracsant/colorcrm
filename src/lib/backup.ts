@@ -1,18 +1,8 @@
 import fs from "node:fs";
 import path from "node:path";
+import { formatLocalStamp } from "./dates";
 import { getBackupsDir, getDbPath } from "./paths";
-import { isBackupName, SAFETY_PREFIX } from "./restore";
-
-const MAX_BACKUPS = 30;
-/** Копии «до восстановления» нужны редко и только на случай отката. */
-const MAX_SAFETY_BACKUPS = 5;
-
-function stamp(): string {
-  const iso = new Date().toISOString();
-  const date = iso.slice(0, 10);
-  const time = iso.slice(11, 23).replace(/[:.]/g, "-");
-  return `${date}_${time}`;
-}
+import { isBackupName, pruneBackupsInDir, SAFETY_PREFIX } from "./restore";
 
 export { isBackupName };
 
@@ -27,11 +17,16 @@ export async function backupDatabase(): Promise<string | null> {
   const dir = getBackupsDir();
   fs.mkdirSync(dir, { recursive: true });
 
-  const destination = path.join(dir, `crm-${stamp()}.db`);
+  const destination = path.join(dir, `crm-${formatLocalStamp()}.db`);
 
   const { sqlite } = await import("./db");
   await sqlite.backup(destination);
-  pruneBackups(dir);
+  try {
+    fs.chmodSync(destination, 0o600);
+  } catch {
+    // Файловая система может не поддерживать chmod.
+  }
+  pruneBackupsInDir(dir);
 
   return destination;
 }
@@ -68,29 +63,4 @@ export function listBackups(): BackupFile[] {
   }
 
   return files.sort((a, b) => b.mtime - a.mtime);
-}
-
-/** Оставляет последние `MAX_BACKUPS` обычных копий и `MAX_SAFETY_BACKUPS` страховочных. */
-function pruneBackups(dir: string): void {
-  const files = fs
-    .readdirSync(dir)
-    .filter((name) => name.startsWith("crm-") && isBackupName(name));
-
-  const regular = files.filter((name) => !name.startsWith(SAFETY_PREFIX)).sort();
-  const safety = files.filter((name) => name.startsWith(SAFETY_PREFIX)).sort();
-
-  const remove = (names: string[], keep: number) => {
-    const excess = names.length - keep;
-    if (excess <= 0) return;
-    for (const name of names.slice(0, excess)) {
-      try {
-        fs.unlinkSync(path.join(dir, name));
-      } catch {
-        // Файл занят — удалим в следующий раз.
-      }
-    }
-  };
-
-  remove(regular, MAX_BACKUPS);
-  remove(safety, MAX_SAFETY_BACKUPS);
 }

@@ -42,6 +42,7 @@ function ProjectForm({
   clientSuggestions?: string[];
   onClose: () => void;
 }) {
+  const router = useRouter();
   const datalistId = useId();
   const initialBillingType = project?.billingType ?? "FIXED";
   const [deadlineMode, setDeadlineMode] = useState(
@@ -52,17 +53,24 @@ function ProjectForm({
   );
   const [billingType, setBillingType] = useState(initialBillingType);
   const [currency, setCurrency] = useState(project?.currency ?? "RUB");
-  const [amountDraft, setAmountDraft] = useState(() =>
-    amountValue(
-      initialBillingType === "HOURLY" ? project?.hourlyRateMinor : project?.fixedAmountMinor,
-    ),
-  );
+  const [fixedDraft, setFixedDraft] = useState(() => amountValue(project?.fixedAmountMinor));
+  const [hourlyDraft, setHourlyDraft] = useState(() => amountValue(project?.hourlyRateMinor));
 
   const action = project ? updateProject : createProject;
   const { onSubmit, error, fieldErrors, pending } = useActionForm(action, {
-    onSuccess: () => {
+    onSuccess: (data) => {
       onClose();
-      toast.success(project ? "Проект обновлён" : "Проект создан");
+      const createdId = !project && typeof data === "string" ? data : null;
+      if (createdId) {
+        toast.success("Проект создан", {
+          action: {
+            label: "Открыть",
+            onClick: () => router.push(`/projects/${createdId}`),
+          },
+        });
+      } else {
+        toast.success(project ? "Проект обновлён" : "Проект создан");
+      }
     },
   });
 
@@ -156,8 +164,8 @@ function ProjectForm({
                 name="fixedAmount"
                 inputMode="decimal"
                 placeholder="0,00"
-                value={amountDraft}
-                onChange={(event) => setAmountDraft(event.target.value)}
+                value={fixedDraft}
+                onChange={(event) => setFixedDraft(event.target.value)}
               />
             </Field>
           ) : (
@@ -170,8 +178,8 @@ function ProjectForm({
                 name="hourlyRate"
                 inputMode="decimal"
                 placeholder="0,00"
-                value={amountDraft}
-                onChange={(event) => setAmountDraft(event.target.value)}
+                value={hourlyDraft}
+                onChange={(event) => setHourlyDraft(event.target.value)}
               />
             </Field>
           )}
@@ -240,7 +248,7 @@ function ProjectForm({
             as="div"
             label="Оплата до"
             error={fieldErrors.paymentDueDate}
-            hint="Если пусто — дедлайн"
+            hint="При «Неизвестно» берётся дедлайн; «Плавающий» не просрочится"
           >
             <div className="flex flex-col gap-2 sm:flex-row">
               <Select

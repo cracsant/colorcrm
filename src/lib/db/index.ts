@@ -18,6 +18,13 @@ function createConnection(): Connection {
   }
 
   const sqlite = new Database(dbPath);
+  if (dbPath !== ":memory:") {
+    try {
+      fs.chmodSync(dbPath, 0o600);
+    } catch {
+      // Файловая система может не поддерживать chmod.
+    }
+  }
   sqlite.pragma("journal_mode = WAL");
   sqlite.pragma("foreign_keys = ON");
   sqlite.pragma("busy_timeout = 5000");

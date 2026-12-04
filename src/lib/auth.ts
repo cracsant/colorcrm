@@ -24,13 +24,25 @@ function isTruthyFlag(value: string | undefined): boolean {
 
 /**
  * Определяет режим авторизации по переменным окружения:
- * - если задан `CRM_PASSWORD` → авторизация активна (с логином или без);
+ * - если задан `CRM_PASSWORD` (или читается `CRM_PASSWORD_FILE`) → авторизация активна;
  * - если `CRM_REQUIRE_AUTH=true`, но пароль пуст → мисконфигурация (отказ в доступе);
  * - иначе (локальная разработка) → авторизация отключена.
  */
+function readPasswordFromFile(filePath: string | undefined): string {
+  const trimmedPath = filePath?.trim();
+  if (!trimmedPath) return "";
+  try {
+    return fs.readFileSync(trimmedPath, "utf8").replace(/[\r\n]+$/, "");
+  } catch {
+    return "";
+  }
+}
+
 export function getAuthConfig(env: Record<string, string | undefined> = process.env): AuthConfig {
   const requireAuth = isTruthyFlag(env.CRM_REQUIRE_AUTH);
-  const rawPassword = env.CRM_PASSWORD ?? "";
+  const directPassword = env.CRM_PASSWORD ?? "";
+  const rawPassword =
+    directPassword.trim().length > 0 ? directPassword : readPasswordFromFile(env.CRM_PASSWORD_FILE);
   const hasPassword = rawPassword.trim().length > 0;
 
   if (hasPassword) {
@@ -98,6 +110,39 @@ export function getOrCreateAuthSecret(dataDir: string = getDataDir()): string {
         // ignore
       }
       return generated;
+    }
+    throw error;
+  }
+}
+
+/**
+ * Атомарно перевыпускает секрет подписи сессий, делая все старые cookie недействительными.
+ */
+export function rotateAuthSecret(dataDir: string = getDataDir()): string {
+  fs.mkdirSync(dataDir, { recursive: true });
+  const secretPath = getAuthSecretPath(dataDir);
+  const tmpPath = path.join(dataDir, `.auth-secret.tmp-${crypto.randomBytes(8).toString("hex")}`);
+  const generated = crypto.randomBytes(32).toString("hex");
+
+  try {
+    fs.writeFileSync(tmpPath, `${generated}\n`, { encoding: "utf8", mode: 0o600 });
+    try {
+      fs.chmodSync(tmpPath, 0o600);
+    } catch {
+      // ignore
+    }
+    fs.renameSync(tmpPath, secretPath);
+    try {
+      fs.chmodSync(secretPath, 0o600);
+    } catch {
+      // ignore
+    }
+    return generated;
+  } catch (error) {
+    try {
+      if (fs.existsSync(tmpPath)) fs.unlinkSync(tmpPath);
+    } catch {
+      // ignore
     }
     throw error;
   }
@@ -234,14 +279,47 @@ export function getPublicOrigin(headers: Pick<Headers, "get">, fallbackOrigin: s
 }
 
 export function extractClientIp(headers: Pick<Headers, "get">): string {
-  const forwardedFor = headers.get("x-forwarded-for");
-  if (forwardedFor) {
-    const first = forwardedFor.split(",")[0]?.trim();
-    if (first) return first;
-  }
   const realIp = headers.get("x-real-ip")?.trim();
   if (realIp) return realIp;
+
+  const forwardedFor = headers.get("x-forwarded-for");
+  if (forwardedFor) {
+    const parts = forwardedFor
+      .split(",")
+      .map((item) => item.trim())
+      .filter(Boolean);
+    const rightmost = parts.at(-1);
+    if (rightmost) return rightmost;
+  }
   return "local";
+}
+
+/**
+ * Защита от CSRF на мутирующих API-маршрутах: проверяет `Sec-Fetch-Site` и `Origin`
+ * (если браузер их прислал). Запросы без этих заголовков (curl/CLI) не блокируются.
+ */
+export function isSameOriginRequest(
+  headers: Pick<Headers, "get">,
+  fallbackOrigin: string,
+): boolean {
+  const secFetchSite = headers.get("sec-fetch-site")?.trim().toLowerCase();
+  if (secFetchSite && secFetchSite !== "same-origin" && secFetchSite !== "none") {
+    return false;
+  }
+
+  const origin = headers.get("origin")?.trim();
+  if (origin) {
+    if (origin === "null") return false;
+    try {
+      const originValue = new URL(origin).origin;
+      const expectedOrigin = getPublicOrigin(headers, fallbackOrigin);
+      return originValue === expectedOrigin;
+    } catch {
+      return false;
+    }
+  }
+
+  return true;
 }
 
 const PUBLIC_EXACT_PATHS = new Set([
@@ -280,29 +358,43 @@ type RateLimitOptions = {
   windowMs?: number;
   blockMs?: number;
   maxKeys?: number;
+  globalMaxAttempts?: number;
+  globalWindowMs?: number;
+  globalBlockMs?: number;
 };
 
 const DEFAULT_MAX_ATTEMPTS = 5;
 const DEFAULT_WINDOW_MS = 15 * 60 * 1000;
 const DEFAULT_BLOCK_MS = 5 * 60 * 1000;
 const DEFAULT_MAX_KEYS = 1000;
+const DEFAULT_GLOBAL_MAX_ATTEMPTS = 25;
+const DEFAULT_GLOBAL_WINDOW_MS = 15 * 60 * 1000;
+const DEFAULT_GLOBAL_BLOCK_MS = 5 * 60 * 1000;
 
 /**
- * Простой in-memory rate-limit по IP на неудачные попытки входа.
- * После `maxAttempts` ошибок в окне `windowMs` блокирует IP на `blockMs`.
+ * In-memory rate-limit по IP и глобально на неудачные попытки входа.
+ * После `maxAttempts` ошибок с одного IP (или `globalMaxAttempts` суммарно)
+ * временно блокирует дальнейшие попытки.
  */
 export class LoginRateLimiter {
   private readonly records = new Map<string, RateLimitRecord>();
+  private globalRecord: RateLimitRecord | null = null;
   private readonly maxAttempts: number;
   private readonly windowMs: number;
   private readonly blockMs: number;
   private readonly maxKeys: number;
+  private readonly globalMaxAttempts: number;
+  private readonly globalWindowMs: number;
+  private readonly globalBlockMs: number;
 
   constructor(options?: RateLimitOptions) {
     this.maxAttempts = options?.maxAttempts ?? DEFAULT_MAX_ATTEMPTS;
     this.windowMs = options?.windowMs ?? DEFAULT_WINDOW_MS;
     this.blockMs = options?.blockMs ?? DEFAULT_BLOCK_MS;
     this.maxKeys = options?.maxKeys ?? DEFAULT_MAX_KEYS;
+    this.globalMaxAttempts = options?.globalMaxAttempts ?? DEFAULT_GLOBAL_MAX_ATTEMPTS;
+    this.globalWindowMs = options?.globalWindowMs ?? DEFAULT_GLOBAL_WINDOW_MS;
+    this.globalBlockMs = options?.globalBlockMs ?? DEFAULT_GLOBAL_BLOCK_MS;
   }
 
   private prune(now: number): void {
@@ -311,6 +403,15 @@ export class LoginRateLimiter {
       const expiredWindow = rec.blockedUntil === 0 && now - rec.windowStart >= this.windowMs;
       if (expiredBlock || expiredWindow) {
         this.records.delete(key);
+      }
+    }
+    // Сначала вытесняем незаблокированные записи, чтобы поток фейковых IP не сбросил активную блокировку.
+    if (this.records.size >= this.maxKeys) {
+      for (const [key, rec] of this.records) {
+        if (this.records.size < this.maxKeys) break;
+        if (rec.blockedUntil <= now) {
+          this.records.delete(key);
+        }
       }
     }
     while (this.records.size >= this.maxKeys) {
@@ -324,6 +425,21 @@ export class LoginRateLimiter {
     key: string,
     now: number = Date.now(),
   ): { allowed: true } | { allowed: false; retryAfterSec: number } {
+    if (this.globalRecord) {
+      if (this.globalRecord.blockedUntil > now) {
+        return {
+          allowed: false,
+          retryAfterSec: Math.max(1, Math.ceil((this.globalRecord.blockedUntil - now) / 1000)),
+        };
+      }
+      if (
+        (this.globalRecord.blockedUntil > 0 && now >= this.globalRecord.blockedUntil) ||
+        now - this.globalRecord.windowStart >= this.globalWindowMs
+      ) {
+        this.globalRecord = null;
+      }
+    }
+
     const rec = this.records.get(key);
     if (!rec) return { allowed: true };
 
@@ -371,24 +487,48 @@ export class LoginRateLimiter {
 
     if (rec.failures >= this.maxAttempts) {
       rec.blockedUntil = now + this.blockMs;
-      this.records.set(key, rec);
+    }
+    this.records.set(key, rec);
+
+    if (
+      !this.globalRecord ||
+      now - this.globalRecord.windowStart >= this.globalWindowMs ||
+      (this.globalRecord.blockedUntil > 0 && now >= this.globalRecord.blockedUntil)
+    ) {
+      this.globalRecord = { failures: 1, windowStart: now, blockedUntil: 0 };
+    } else {
+      this.globalRecord = {
+        failures: this.globalRecord.failures + 1,
+        windowStart: this.globalRecord.windowStart,
+        blockedUntil: this.globalRecord.blockedUntil,
+      };
+    }
+
+    if (this.globalRecord.failures >= this.globalMaxAttempts) {
+      this.globalRecord.blockedUntil = now + this.globalBlockMs;
+    }
+
+    const ipBlocked = rec.blockedUntil > now;
+    const globalBlocked = this.globalRecord.blockedUntil > now;
+    if (ipBlocked || globalBlocked) {
+      const blockedUntil = Math.max(rec.blockedUntil, this.globalRecord.blockedUntil);
       return {
         blocked: true,
-        retryAfterSec: Math.max(1, Math.ceil(this.blockMs / 1000)),
+        retryAfterSec: Math.max(1, Math.ceil((blockedUntil - now) / 1000)),
         remaining: 0,
       };
     }
 
-    this.records.set(key, rec);
     return {
       blocked: false,
       retryAfterSec: 0,
-      remaining: this.maxAttempts - rec.failures,
+      remaining: Math.max(0, this.maxAttempts - rec.failures),
     };
   }
 
   reset(key: string): void {
     this.records.delete(key);
+    this.globalRecord = null;
   }
 }
 

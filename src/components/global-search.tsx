@@ -51,7 +51,7 @@ export function GlobalSearch() {
     return () => window.removeEventListener("keydown", onKey);
   }, []);
 
-  function navigateWithQuery(query: string) {
+  function navigateWithQuery(query: string, replace = false) {
     if (pathname === "/projects") {
       const params = new URLSearchParams(searchParams.toString());
       if (query) {
@@ -60,7 +60,9 @@ export function GlobalSearch() {
         params.delete("q");
       }
       const qs = params.toString();
-      router.push(qs ? `/projects?${qs}` : "/projects");
+      const target = qs ? `/projects?${qs}` : "/projects";
+      if (replace) router.replace(target);
+      else router.push(target);
       return;
     }
 
@@ -69,10 +71,23 @@ export function GlobalSearch() {
     }
   }
 
+  useEffect(() => {
+    if (pathname !== "/projects") return;
+    const currentQuery = (searchParams.get("q") ?? "").trim();
+    const nextQuery = value.trim();
+    if (nextQuery === currentQuery) return;
+
+    const timer = window.setTimeout(() => {
+      navigateWithQuery(nextQuery, true);
+    }, 250);
+    return () => window.clearTimeout(timer);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [value, pathname]);
+
   function handleClear() {
     setValue("");
     if (pathname === "/projects" && searchParams.has("q")) {
-      navigateWithQuery("");
+      navigateWithQuery("", true);
     }
     inputRef.current?.focus();
   }
@@ -90,7 +105,7 @@ export function GlobalSearch() {
         ref={inputRef}
         value={value}
         onChange={(event) => setValue(event.target.value)}
-        placeholder="Поиск проектов…"
+        placeholder="Поиск проектов, заказчиков, заметок…"
         className="pl-8 pr-7 sm:pr-8"
         aria-label="Поиск"
       />

@@ -3,14 +3,16 @@ import { PageHeader } from "@/components/page-header";
 import { buttonVariants } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { BackupButton, CopyPath } from "@/components/backup-button";
+import { BackupList } from "@/components/backup-list";
 import { ImportBackupDialog } from "@/components/import-backup-dialog";
 import { LogoutButton } from "@/components/logout-button";
-import { CancelRestoreButton, RestoreBackupButton } from "@/components/restore-backup";
+import { CancelRestoreButton } from "@/components/restore-backup";
+import { RestoreResultBanner } from "@/components/restore-result-banner";
+import { RevokeSessionsButton } from "@/components/revoke-sessions-button";
 import { getAuthConfig } from "@/lib/auth";
 import { listBackups } from "@/lib/backup";
 import { getBackupsDir, getDbPath } from "@/lib/paths";
-import { getPendingRestore } from "@/lib/restore";
-import { cn } from "@/lib/utils";
+import { getPendingRestore, getRestoreResult } from "@/lib/restore";
 import packageJson from "../../../../package.json";
 
 function formatStamp(mtime: number): string {
@@ -28,13 +30,23 @@ export default function SettingsPage() {
   const backupsDir = getBackupsDir();
   const backups = listBackups();
   const pending = getPendingRestore();
+  const restoreResult = getRestoreResult();
   const auth = getAuthConfig();
+
+  const backupItems = backups.map((backup) => ({
+    name: backup.name,
+    size: backup.size,
+    mtimeLabel: formatStamp(backup.mtime),
+    safety: backup.safety,
+  }));
 
   return (
     <div className="max-w-4xl">
       <PageHeader title="Настройки" description="Данные, резервные копии, перенос и версия" />
 
       <div className="space-y-4">
+        {restoreResult ? <RestoreResultBanner result={restoreResult} /> : null}
+
         {pending ? (
           <Card className="border-warning/40">
             <CardHeader>
@@ -99,44 +111,10 @@ export default function SettingsPage() {
             </CardTitle>
           </CardHeader>
           <CardContent>
-            {backups.length === 0 ? (
+            {backupItems.length === 0 ? (
               <p className="text-sm text-muted">Копий пока нет.</p>
             ) : (
-              <>
-                <div className="space-y-0.5 text-sm">
-                  {backups.slice(0, 10).map((backup) => (
-                    <div
-                      key={backup.name}
-                      className="flex items-center justify-between gap-3 rounded-md px-2 py-1.5 transition-colors hover:bg-surface-2/60"
-                    >
-                      <span className="min-w-0">
-                        <span className="block truncate text-text/90">{backup.name}</span>
-                        <span className="text-xs text-muted">
-                          {formatStamp(backup.mtime)} · {(backup.size / 1024).toFixed(0)} КБ
-                          {backup.safety ? " · копия перед восстановлением" : ""}
-                        </span>
-                      </span>
-                      <span className="flex shrink-0 items-center gap-0.5">
-                        <a
-                          href={`/api/backup/download?name=${encodeURIComponent(backup.name)}`}
-                          download={backup.name}
-                          aria-label={`Скачать копию ${backup.name}`}
-                          title={`Скачать копию ${backup.name}`}
-                          className={cn(buttonVariants({ variant: "ghost", size: "sm" }))}
-                        >
-                          <Download className="h-3.5 w-3.5" />
-                        </a>
-                        <RestoreBackupButton name={backup.name} />
-                      </span>
-                    </div>
-                  ))}
-                </div>
-                {backups.length > 10 ? (
-                  <p className="mt-2 text-xs text-muted">
-                    Показаны последние 10 из {backups.length} копий (хранится до 30)
-                  </p>
-                ) : null}
-              </>
+              <BackupList items={backupItems} />
             )}
             <p className="mt-3 text-xs text-muted">
               «Восстановить» перезапускает сервер и заменяет базу выбранной копией на старте. Перед
@@ -154,7 +132,7 @@ export default function SettingsPage() {
                 <ShieldCheck className="h-4 w-4 text-success" /> Доступ и сессия
               </CardTitle>
             </CardHeader>
-            <CardContent className="flex flex-wrap items-center justify-between gap-3 text-sm">
+            <CardContent className="space-y-3 text-sm">
               <p className="text-muted">
                 Вход защищён паролем
                 {auth.username ? (
@@ -167,7 +145,10 @@ export default function SettingsPage() {
                 <code className="rounded bg-surface-2 px-1 text-xs">docker-compose.yml</code>{" "}
                 автоматически разлогинит все устройства.
               </p>
-              <LogoutButton variant="button" />
+              <div className="flex flex-wrap items-center gap-2">
+                <LogoutButton variant="button" />
+                <RevokeSessionsButton />
+              </div>
             </CardContent>
           </Card>
         ) : null}

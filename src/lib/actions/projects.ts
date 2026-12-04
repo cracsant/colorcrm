@@ -15,6 +15,7 @@ import {
   closeProjectSchema,
   fieldErrors,
   formToObject,
+  MAX_TITLE_LENGTH,
   projectSchema,
   projectUnitsSchema,
   updateProjectNotesSchema,
@@ -147,6 +148,16 @@ export async function updateProject(formData: FormData): Promise<ActionResult> {
         const message = "Нельзя сменить валюту проекта, по которому уже есть платежи";
         return { ok: false, error: message, fieldErrors: { currency: message } };
       }
+
+      const existingExtra = db
+        .select({ id: projectExtras.id })
+        .from(projectExtras)
+        .where(eq(projectExtras.projectId, id))
+        .get();
+      if (existingExtra) {
+        const message = "Нельзя сменить валюту проекта, по которому уже есть доплаты";
+        return { ok: false, error: message, fieldErrors: { currency: message } };
+      }
     }
 
     const total = data.unitsTotal ?? null;
@@ -187,6 +198,9 @@ export async function updateProjectStatus(formData: FormData): Promise<ActionRes
 
     const project = db.select().from(projects).where(eq(projects.id, id)).get();
     if (!project) return { ok: false, error: "Проект не найден" };
+    if (project.archivedAt != null) {
+      return { ok: false, error: "Верните проект в работу, чтобы менять статус" };
+    }
 
     const now = Date.now();
     const statusChangedAt = project.status === status ? project.statusChangedAt : now;
@@ -235,7 +249,7 @@ export async function setProjectUnitsDone(formData: FormData): Promise<ActionRes
 
 export async function closeProject(
   id: string,
-  options?: { recordPayment?: boolean },
+  options?: { recordPayment?: boolean; method?: string; paidAt?: string },
 ): Promise<ActionResult<{ paymentRecorded: boolean; paidMinor: number }>> {
   try {
     const authError = await assertActionAuth();
@@ -244,6 +258,8 @@ export async function closeProject(
     const parsed = closeProjectSchema.safeParse({
       id,
       recordPayment: options?.recordPayment ?? false,
+      method: options?.method,
+      paidAt: options?.paidAt,
     });
     if (!parsed.success) {
       return { ok: false, error: "Проверьте поля", fieldErrors: fieldErrors(parsed.error) };
@@ -293,8 +309,8 @@ export async function closeProject(
               amountMinor: debt,
               currency: existing.currency,
               fxRateToProject: null,
-              paidAt: todayISO(),
-              method: "TRANSFER",
+              paidAt: parsed.data.paidAt ?? todayISO(),
+              method: parsed.data.method,
               note: "Финальная оплата",
               createdAt: now,
             })
@@ -337,6 +353,9 @@ export async function archiveProject(formData: FormData): Promise<ActionResult> 
 
     const project = db.select().from(projects).where(eq(projects.id, id)).get();
     if (!project) return { ok: false, error: "Проект не найден" };
+    if (project.archivedAt != null) {
+      return { ok: false, error: "Верните проект в работу, чтобы менять статус" };
+    }
 
     const now = Date.now();
     db.update(projects)
@@ -361,6 +380,9 @@ export async function unarchiveProject(formData: FormData): Promise<ActionResult
 
     const project = db.select().from(projects).where(eq(projects.id, id)).get();
     if (!project) return { ok: false, error: "Проект не найден" };
+    if (project.archivedAt != null) {
+      return { ok: false, error: "Верните проект в работу, чтобы менять статус" };
+    }
 
     db.update(projects)
       .set({ archivedAt: null, archiveReason: null, updatedAt: Date.now() })
@@ -396,6 +418,59 @@ export async function updateProjectNotes(id: string, notes: string): Promise<Act
     return { ok: true };
   } catch (err) {
     return handleActionError(err, "Не удалось сохранить заметки");
+  }
+}
+
+export async function duplicateProject(formData: FormData): Promise<ActionResult<string>> {
+  try {
+    const authError = await assertActionAuth();
+    if (authError) return authError;
+
+    const id = String(formData.get("id") ?? "");
+    if (!id) return { ok: false, error: "Проект не найден" };
+
+    const existing = db.select().from(projects).where(eq(projects.id, id)).get();
+    if (!existing) return { ok: false, error: "Проект не найден" };
+
+    const suffix = " (копия)";
+    const baseTitle = existing.title.slice(0, MAX_TITLE_LENGTH - suffix.length).trimEnd();
+    const copyTitle = `${baseTitle}${suffix}`;
+    const newId = randomUUID();
+    const now = Date.now();
+
+    db.insert(projects)
+      .values({
+        id: newId,
+        title: copyTitle,
+        clientName: existing.clientName,
+        type: existing.type,
+        status: "DISCUSSION",
+        statusChangedAt: now,
+        currency: existing.currency,
+        entityType: existing.entityType,
+        billingType: existing.billingType,
+        fixedAmountMinor: existing.fixedAmountMinor,
+        hourlyRateMinor: existing.hourlyRateMinor,
+        deadline: null,
+        deadlineMode: "UNKNOWN",
+        paymentDueDate: null,
+        paymentMode: "UNKNOWN",
+        durationMinutes: existing.durationMinutes,
+        unitsLabel: existing.unitsLabel,
+        unitsTotal: existing.unitsTotal,
+        unitsDone: 0,
+        notes: existing.notes,
+        createdAt: now,
+        updatedAt: now,
+        archivedAt: null,
+        archiveReason: null,
+      })
+      .run();
+
+    revalidateProject();
+    return { ok: true, data: newId };
+  } catch (err) {
+    return handleActionError(err, "Не удалось дублировать проект");
   }
 }
 

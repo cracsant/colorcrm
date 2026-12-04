@@ -6,29 +6,41 @@ import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 
 const STORAGE_KEY = "colorcrm:hide-money";
+const COOKIE_NAME = "crm_hide_money";
 
-export function HideMoneyToggle() {
-  const [hidden, setHidden] = useState(false);
+function writeHideMoneyState(next: boolean): void {
+  document.documentElement.dataset.hideMoney = next ? "true" : "false";
+  try {
+    localStorage.setItem(STORAGE_KEY, next ? "1" : "0");
+  } catch {
+    // Игнорируем ошибку записи в localStorage.
+  }
+  const secure = window.location.protocol === "https:" ? "; Secure" : "";
+  document.cookie = `${COOKIE_NAME}=${next ? "1" : "0"}; Path=/; Max-Age=31536000; SameSite=Lax${secure}`;
+}
+
+export function HideMoneyToggle({ initialHidden = false }: { initialHidden?: boolean }) {
+  const [hidden, setHidden] = useState(initialHidden);
 
   useEffect(() => {
     try {
-      const stored = localStorage.getItem(STORAGE_KEY) === "1";
-      setHidden(stored);
-      document.documentElement.dataset.hideMoney = stored ? "true" : "false";
+      const stored = localStorage.getItem(STORAGE_KEY);
+      if (stored === "1" || stored === "0") {
+        const flag = stored === "1";
+        setHidden(flag);
+        writeHideMoneyState(flag);
+      } else {
+        document.documentElement.dataset.hideMoney = initialHidden ? "true" : "false";
+      }
     } catch {
       // Игнорируем ошибку доступа к localStorage.
     }
-  }, []);
+  }, [initialHidden]);
 
   const toggle = useCallback(() => {
     setHidden((prev) => {
       const next = !prev;
-      document.documentElement.dataset.hideMoney = next ? "true" : "false";
-      try {
-        localStorage.setItem(STORAGE_KEY, next ? "1" : "0");
-      } catch {
-        // Игнорируем ошибку записи в localStorage.
-      }
+      writeHideMoneyState(next);
       return next;
     });
   }, []);

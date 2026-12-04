@@ -36,7 +36,7 @@ export function AppSidebar({
     <aside
       className={cn("flex w-56 shrink-0 flex-col border-r border-border bg-surface", className)}
     >
-      <div className="flex h-14 items-center justify-between gap-2 border-b border-border px-5">
+      <div className="flex min-h-14 items-center justify-between gap-2 border-b border-border px-5 pt-[env(safe-area-inset-top)]">
         <Link href="/" onClick={onNavigate} className="flex items-center gap-2">
           <ColorCrmLogo />
           <span className="text-sm font-semibold tracking-wide">ColorCRM</span>
@@ -57,7 +57,9 @@ export function AppSidebar({
         {ITEMS.map((item) => {
           const active = item.href === "/" ? pathname === "/" : pathname.startsWith(item.href);
           const Icon = item.icon;
-          const showUrgentDot = item.href === "/" && (indicators?.urgentCount ?? 0) > 0;
+          const overdueCount = item.href === "/" ? (indicators?.overdueCount ?? 0) : 0;
+          const burningCount = item.href === "/" ? (indicators?.burningCount ?? 0) : 0;
+          const showUrgentDot = item.href === "/" && (overdueCount > 0 || burningCount > 0);
           const activeProjects = item.href === "/projects" ? (indicators?.activeProjects ?? 0) : 0;
 
           return (
@@ -79,9 +81,20 @@ export function AppSidebar({
               </span>
               {showUrgentDot ? (
                 <span
-                  className="h-2 w-2 rounded-full bg-danger"
-                  title={`Просрочек: ${indicators?.urgentCount}`}
-                  aria-label={`Просрочек: ${indicators?.urgentCount}`}
+                  className={cn(
+                    "h-2 w-2 rounded-full",
+                    overdueCount > 0 ? "bg-danger" : "bg-warning",
+                  )}
+                  title={
+                    overdueCount > 0
+                      ? `Просрочек: ${overdueCount}`
+                      : `Ближайших дедлайнов: ${burningCount}`
+                  }
+                  aria-label={
+                    overdueCount > 0
+                      ? `Просрочек: ${overdueCount}`
+                      : `Ближайших дедлайнов: ${burningCount}`
+                  }
                 />
               ) : activeProjects > 0 ? (
                 <span className="text-xs tabular text-muted">{activeProjects}</span>
@@ -91,7 +104,7 @@ export function AppSidebar({
         })}
       </nav>
 
-      <div className="space-y-1 border-t border-border p-3">
+      <div className="space-y-1 border-t border-border p-3 pb-[max(0.75rem,env(safe-area-inset-bottom))]">
         <Link
           href="/settings"
           aria-current={settingsActive ? "page" : undefined}

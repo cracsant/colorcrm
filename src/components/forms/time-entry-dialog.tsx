@@ -55,6 +55,10 @@ function TimeEntryForm({
       ? Math.round(selected.hourlyRateMinor * parsedHours)
       : null;
 
+  const activeGroup = projects.filter((item) => item.group === "active");
+  const otherGroup = projects.filter((item) => item.group !== "active");
+  const hasGroups = activeGroup.length > 0 && otherGroup.length > 0;
+
   return (
     <form onSubmit={onSubmit} className="space-y-4">
       {entry ? <input type="hidden" name="id" value={entry.id} /> : null}
@@ -67,11 +71,30 @@ function TimeEntryForm({
           required
         >
           <option value="">Выберите проект</option>
-          {projects.map((project) => (
-            <option key={project.id} value={project.id}>
-              {project.title}
-            </option>
-          ))}
+          {hasGroups ? (
+            <>
+              <optgroup label="Активные">
+                {activeGroup.map((project) => (
+                  <option key={project.id} value={project.id}>
+                    {project.title}
+                  </option>
+                ))}
+              </optgroup>
+              <optgroup label="Завершённые">
+                {otherGroup.map((project) => (
+                  <option key={project.id} value={project.id}>
+                    {project.title}
+                  </option>
+                ))}
+              </optgroup>
+            </>
+          ) : (
+            projects.map((project) => (
+              <option key={project.id} value={project.id}>
+                {project.title}
+              </option>
+            ))
+          )}
         </Select>
       </Field>
 
@@ -84,10 +107,11 @@ function TimeEntryForm({
             <Input
               name="hours"
               type="number"
-              step="0.5"
-              min="0.5"
+              step="any"
+              min="0.1"
               value={hoursInput}
               onChange={(event) => setHoursInput(event.target.value)}
+              autoFocus
               required
             />
           </Field>
@@ -96,7 +120,7 @@ function TimeEntryForm({
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div className="flex flex-wrap items-center gap-1.5">
             {HOUR_PRESETS.map((preset) => {
-              const active = Number(hoursInput) === preset;
+              const active = Number.isFinite(parsedHours) && Math.abs(parsedHours - preset) < 1e-6;
               return (
                 <button
                   key={preset}

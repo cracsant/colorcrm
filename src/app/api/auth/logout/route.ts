@@ -1,9 +1,16 @@
 import { NextResponse } from "next/server";
-import { isSecureRequest, SESSION_COOKIE_NAME } from "@/lib/auth";
+import { isSameOriginRequest, isSecureRequest, SESSION_COOKIE_NAME } from "@/lib/auth";
 
 export const dynamic = "force-dynamic";
 
 export async function POST(request: Request) {
+  if (!isSameOriginRequest(request.headers, request.url)) {
+    return NextResponse.json(
+      { ok: false, error: "Запрос отклонён политикой источника" },
+      { status: 403, headers: { "Cache-Control": "no-store" } },
+    );
+  }
+
   const secure = isSecureRequest(request.headers, request.url);
   const response = NextResponse.json({ ok: true }, { headers: { "Cache-Control": "no-store" } });
   response.cookies.set(SESSION_COOKIE_NAME, "", {

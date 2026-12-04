@@ -1,6 +1,7 @@
 import { db } from "@/lib/db";
 import { timeEntries } from "@/lib/db/schema";
 import type { Project, TimeEntry } from "@/lib/db/schema";
+import { hoursTotal } from "@/lib/derived";
 import { getAllProjectsCached } from "./helpers";
 
 export type TimeRow = {
@@ -30,7 +31,10 @@ export function getTime(month?: string, projectId?: string): TimeData {
 
   const monthEntries = entryRows
     .filter((entry) => !month || entry.date.startsWith(month))
-    .sort((a, b) => b.date.localeCompare(a.date));
+    .sort((a, b) => {
+      const dateCmp = b.date.localeCompare(a.date);
+      return dateCmp !== 0 ? dateCmp : b.createdAt - a.createdAt;
+    });
 
   const byProjectMap = new Map<
     string,
@@ -78,7 +82,7 @@ export function getTime(month?: string, projectId?: string): TimeData {
 
   return {
     rows,
-    totalHours: filtered.reduce((sum, entry) => sum + entry.hours, 0),
+    totalHours: hoursTotal(filtered),
     byProject,
   };
 }

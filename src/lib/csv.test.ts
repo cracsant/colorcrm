@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { escapeCsv } from "./csv";
+import { escapeCsv, formatCsvAmount } from "./csv";
 
 describe("escapeCsv", () => {
   it("wraps plain text and empty strings in double quotes", () => {
@@ -27,5 +27,14 @@ describe("escapeCsv", () => {
 
   it("combines formula prefix neutralization with quote escaping", () => {
     expect(escapeCsv('=A1&"test"')).toBe('"\'=A1&""test"""');
+  });
+});
+
+describe("formatCsvAmount", () => {
+  it("formats integer and decimal minor amounts without spaces", () => {
+    expect(formatCsvAmount(150_000)).toBe("1500");
+    expect(formatCsvAmount(150_050)).toBe("1500,50");
+    expect(formatCsvAmount(5)).toBe("0,05");
+    expect(formatCsvAmount(-10_025)).toBe("-100,25");
   });
 });

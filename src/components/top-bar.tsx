@@ -41,11 +41,13 @@ const QUICK_ACTIONS: Array<{
 export function TopBar({
   mobileMenuOpen = false,
   onToggleMenu,
+  initialHideMoney = false,
   canAddPayment = true,
   canAddTime = true,
 }: {
   mobileMenuOpen?: boolean;
   onToggleMenu?: () => void;
+  initialHideMoney?: boolean;
   canAddPayment?: boolean;
   canAddTime?: boolean;
 }) {
@@ -80,98 +82,100 @@ export function TopBar({
   }
 
   return (
-    <header className="flex h-14 shrink-0 items-center justify-between gap-2 border-b border-border bg-surface/60 px-3 sm:gap-4 sm:px-6">
-      <div className="flex min-w-0 flex-1 items-center gap-2">
-        <Button
-          type="button"
-          variant="ghost"
-          size="icon"
-          className="shrink-0 md:hidden"
-          onClick={onToggleMenu}
-          aria-label="Открыть меню"
-          aria-expanded={mobileMenuOpen}
-        >
-          <Menu className="h-5 w-5" />
-        </Button>
-
-        <Suspense fallback={<div className="h-9 w-full max-w-xs" />}>
-          <GlobalSearch />
-        </Suspense>
-      </div>
-
-      <div className="flex shrink-0 items-center gap-1.5 sm:gap-2">
-        <HideMoneyToggle />
-        <div className="h-4 w-px bg-border" aria-hidden="true" />
-
-        {/* На мобильном — одна понятная кнопка «+» с выпадающим меню действий */}
-        <div ref={addMenuRef} className="relative sm:hidden">
+    <header className="shrink-0 border-b border-border bg-surface/60 pt-[env(safe-area-inset-top)]">
+      <div className="flex h-14 items-center justify-between gap-2 px-3 sm:gap-4 sm:px-6">
+        <div className="flex min-w-0 flex-1 items-center gap-2">
           <Button
             type="button"
-            variant="default"
-            size="sm"
-            aria-label="Добавить"
-            aria-haspopup="menu"
-            aria-expanded={addMenuOpen}
-            onClick={() => setAddMenuOpen((prev) => !prev)}
-            className="px-2.5"
+            variant="ghost"
+            size="icon"
+            className="shrink-0 md:hidden"
+            onClick={onToggleMenu}
+            aria-label="Открыть меню"
+            aria-expanded={mobileMenuOpen}
           >
-            <Plus className="h-4 w-4 shrink-0" />
+            <Menu className="h-5 w-5" />
           </Button>
 
-          {addMenuOpen ? (
-            <div
-              role="menu"
-              aria-label="Быстрое добавление"
-              className="absolute right-0 top-full z-50 mt-1.5 w-52 animate-[dialog-in_120ms_ease-out] rounded-lg border border-border bg-surface p-1 shadow-2xl"
-            >
-              {QUICK_ACTIONS.map((item) => {
-                const Icon = item.icon;
-                const disabled = isDisabled(item.kind);
-                return (
-                  <button
-                    key={item.kind}
-                    type="button"
-                    role="menuitem"
-                    disabled={disabled}
-                    onClick={() => {
-                      setAddMenuOpen(false);
-                      dispatchOpenDialog(item.kind);
-                    }}
-                    className="flex w-full items-center gap-2.5 rounded-md px-3 py-2.5 text-left text-sm text-text transition-colors hover:bg-surface-2 disabled:cursor-not-allowed disabled:opacity-45"
-                  >
-                    <Icon className="h-4 w-4 shrink-0 text-accent" />
-                    <span className="flex-1">{item.fullLabel}</span>
-                  </button>
-                );
-              })}
-            </div>
-          ) : null}
+          <Suspense fallback={<div className="h-9 w-full max-w-xs" />}>
+            <GlobalSearch />
+          </Suspense>
         </div>
 
-        {/* На десктопе — все три быстрые кнопки с подписями и хоткеями */}
-        <div className="hidden items-center gap-2 sm:flex">
-          {QUICK_ACTIONS.map((item) => {
-            const disabled = isDisabled(item.kind);
-            return (
-              <Button
-                key={item.kind}
-                type="button"
-                variant={item.kind === "project" ? "default" : "secondary"}
-                size="sm"
-                disabled={disabled}
-                title={
-                  disabled
-                    ? "Сначала добавь активный проект"
-                    : `${item.fullLabel} (${item.shortcut})`
-                }
-                aria-label={item.fullLabel}
-                onClick={() => dispatchOpenDialog(item.kind)}
+        <div className="flex shrink-0 items-center gap-1.5 sm:gap-2">
+          <HideMoneyToggle initialHidden={initialHideMoney} />
+          <div className="h-4 w-px bg-border" aria-hidden="true" />
+
+          {/* На мобильном — одна понятная кнопка «+» с выпадающим меню действий */}
+          <div ref={addMenuRef} className="relative sm:hidden">
+            <Button
+              type="button"
+              variant="default"
+              size="sm"
+              aria-label="Добавить"
+              aria-haspopup="menu"
+              aria-expanded={addMenuOpen}
+              onClick={() => setAddMenuOpen((prev) => !prev)}
+              className="px-2.5"
+            >
+              <Plus className="h-4 w-4 shrink-0" />
+            </Button>
+
+            {addMenuOpen ? (
+              <div
+                role="menu"
+                aria-label="Быстрое добавление"
+                className="absolute right-0 top-full z-50 mt-1.5 w-52 animate-[dialog-in_120ms_ease-out] rounded-lg border border-border bg-surface p-1 shadow-2xl"
               >
-                <Plus className="h-4 w-4 shrink-0" />
-                <span>{item.label}</span>
-              </Button>
-            );
-          })}
+                {QUICK_ACTIONS.map((item) => {
+                  const Icon = item.icon;
+                  const disabled = isDisabled(item.kind);
+                  return (
+                    <button
+                      key={item.kind}
+                      type="button"
+                      role="menuitem"
+                      disabled={disabled}
+                      onClick={() => {
+                        setAddMenuOpen(false);
+                        dispatchOpenDialog(item.kind);
+                      }}
+                      className="flex w-full items-center gap-2.5 rounded-md px-3 py-2.5 text-left text-sm text-text transition-colors hover:bg-surface-2 disabled:cursor-not-allowed disabled:opacity-45"
+                    >
+                      <Icon className="h-4 w-4 shrink-0 text-accent" />
+                      <span className="flex-1">{item.fullLabel}</span>
+                    </button>
+                  );
+                })}
+              </div>
+            ) : null}
+          </div>
+
+          {/* На десктопе — все три быстрые кнопки с подписями и хоткеями */}
+          <div className="hidden items-center gap-2 sm:flex">
+            {QUICK_ACTIONS.map((item) => {
+              const disabled = isDisabled(item.kind);
+              return (
+                <Button
+                  key={item.kind}
+                  type="button"
+                  variant={item.kind === "project" ? "default" : "secondary"}
+                  size="sm"
+                  disabled={disabled}
+                  title={
+                    disabled
+                      ? "Сначала добавь активный проект"
+                      : `${item.fullLabel} (${item.shortcut})`
+                  }
+                  aria-label={item.fullLabel}
+                  onClick={() => dispatchOpenDialog(item.kind)}
+                >
+                  <Plus className="h-4 w-4 shrink-0" />
+                  <span>{item.label}</span>
+                </Button>
+              );
+            })}
+          </div>
         </div>
       </div>
 

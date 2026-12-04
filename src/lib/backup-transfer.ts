@@ -136,10 +136,34 @@ async function inspectDatabaseFile(
       };
     }
 
+    const projectCols = checkDb.pragma("table_info('projects')") as Array<{ name: string }>;
+    const colNames = new Set(projectCols.map((col) => col.name));
+    if (!["id", "title", "status", "currency"].every((col) => colNames.has(col))) {
+      return {
+        ok: false,
+        error: "Структура таблицы проектов несовместима с ColorCRM",
+      };
+    }
+
+    const fkViolations = checkDb.pragma("foreign_key_check") as unknown[];
+    if (fkViolations.length > 0) {
+      return {
+        ok: false,
+        error: "В загруженной базе нарушена целостность связей (foreign_key_check)",
+      };
+    }
+
     const knownMigrationsCount = getKnownMigrationsCount();
     const migrationsCount = tables.has("__drizzle_migrations")
       ? safeCount(checkDb, "__drizzle_migrations")
       : 0;
+
+    if (migrationsCount < 1) {
+      return {
+        ok: false,
+        error: "Это не база ColorCRM: отсутствует журнал миграций схемы",
+      };
+    }
 
     if (knownMigrationsCount > 0 && migrationsCount > knownMigrationsCount) {
       return {

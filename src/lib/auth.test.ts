@@ -10,8 +10,10 @@ import {
   getOrCreateAuthSecret,
   getPublicOrigin,
   isPublicPath,
+  isSameOriginRequest,
   isSecureRequest,
   LoginRateLimiter,
+  rotateAuthSecret,
   sanitizeNextPath,
   SESSION_MAX_AGE_SECONDS,
   verifyCredentials,
@@ -50,6 +52,26 @@ describe("auth config", () => {
       username: "alex",
       password: "secret-password",
     });
+  });
+
+  it("reads password from CRM_PASSWORD_FILE when CRM_PASSWORD is unset", () => {
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), "colorcrm-pwfile-"));
+    try {
+      const pwFile = path.join(dir, "password.txt");
+      fs.writeFileSync(pwFile, "file-secret-password\n", "utf8");
+      expect(getAuthConfig({ CRM_REQUIRE_AUTH: "true", CRM_PASSWORD_FILE: pwFile })).toEqual({
+        mode: "enabled",
+        username: null,
+        password: "file-secret-password",
+      });
+      expect(
+        getAuthConfig({ CRM_REQUIRE_AUTH: "true", CRM_PASSWORD_FILE: path.join(dir, "missing") }),
+      ).toEqual({
+        mode: "misconfigured",
+      });
+    } finally {
+      fs.rmSync(dir, { recursive: true, force: true });
+    }
   });
 });
 
@@ -169,6 +191,21 @@ describe("session tokens & .auth-secret lifecycle", () => {
     expect(verifySessionToken(token, config, { dataDir: tmpDir, now: now + 4000 })).toBe(false);
     expect(verifySessionToken(newToken, config, { dataDir: tmpDir, now: now + 4000 })).toBe(true);
   });
+
+  it("rotates .auth-secret atomically with 0600 permissions and invalidates old tokens", () => {
+    const now = 1_700_000_000_000;
+    const config = { username: "alex", password: "pw1" };
+    const oldToken = createSessionToken(config, { dataDir: tmpDir, now });
+    expect(verifySessionToken(oldToken, config, { dataDir: tmpDir, now: now + 1000 })).toBe(true);
+
+    const rotated = rotateAuthSecret(tmpDir);
+    expect(rotated.length).toBeGreaterThanOrEqual(64);
+    expect(fs.statSync(getAuthSecretPath(tmpDir)).mode & 0o777).toBe(0o600);
+    expect(verifySessionToken(oldToken, config, { dataDir: tmpDir, now: now + 2000 })).toBe(false);
+
+    const newToken = createSessionToken(config, { dataDir: tmpDir, now: now + 3000 });
+    expect(verifySessionToken(newToken, config, { dataDir: tmpDir, now: now + 4000 })).toBe(true);
+  });
 });
 
 describe("LoginRateLimiter", () => {
@@ -217,6 +254,46 @@ describe("LoginRateLimiter", () => {
     expect(next.blocked).toBe(false);
     expect(next.remaining).toBe(2);
   });
+
+  it("enforces global rate limit across rotating IPs", () => {
+    const limiter = new LoginRateLimiter({
+      maxAttempts: 5,
+      globalMaxAttempts: 6,
+      windowMs: 60_000,
+      globalWindowMs: 60_000,
+      blockMs: 30_000,
+      globalBlockMs: 30_000,
+    });
+
+    for (let i = 0; i < 5; i++) {
+      const outcome = limiter.recordFailure(`198.51.100.${i}`, 1000 + i * 10);
+      expect(outcome.blocked).toBe(false);
+    }
+
+    const sixth = limiter.recordFailure("198.51.100.99", 1060);
+    expect(sixth.blocked).toBe(true);
+    expect(limiter.check("203.0.113.50", 2000).allowed).toBe(false);
+  });
+
+  it("keeps actively blocked IPs when pruning unblocked entries at maxKeys", () => {
+    const limiter = new LoginRateLimiter({
+      maxAttempts: 2,
+      globalMaxAttempts: 100,
+      maxKeys: 3,
+      windowMs: 60_000,
+      blockMs: 60_000,
+    });
+
+    limiter.recordFailure("10.0.0.1", 1000);
+    limiter.recordFailure("10.0.0.1", 1010);
+    expect(limiter.check("10.0.0.1", 1020).allowed).toBe(false);
+
+    limiter.recordFailure("10.0.0.2", 1030);
+    limiter.recordFailure("10.0.0.3", 1040);
+    limiter.recordFailure("10.0.0.4", 1050);
+
+    expect(limiter.check("10.0.0.1", 1060).allowed).toBe(false);
+  });
 });
 
 describe("helpers", () => {
@@ -258,19 +335,61 @@ describe("helpers", () => {
       ),
     ).toBe("https://crm.example.com");
 
-    expect(
-      getPublicOrigin(new Headers({ host: "127.0.0.1:3000" }), "http://0.0.0.0:3000"),
-    ).toBe("http://127.0.0.1:3000");
+    expect(getPublicOrigin(new Headers({ host: "127.0.0.1:3000" }), "http://0.0.0.0:3000")).toBe(
+      "http://127.0.0.1:3000",
+    );
 
     expect(getPublicOrigin(new Headers(), "http://localhost:3000")).toBe("http://localhost:3000");
   });
 
-  it("extracts client IP from proxy headers", () => {
-    expect(extractClientIp(new Headers({ "x-forwarded-for": "1.2.3.4, 10.0.0.1" }))).toBe(
-      "1.2.3.4",
-    );
-    expect(extractClientIp(new Headers({ "x-real-ip": "5.6.7.8" }))).toBe("5.6.7.8");
+  it("extracts client IP from proxy headers without trusting spoofed left XFF", () => {
+    expect(extractClientIp(new Headers({ "x-forwarded-for": "9.9.9.9, 1.2.3.4" }))).toBe("1.2.3.4");
+    expect(
+      extractClientIp(
+        new Headers({ "x-forwarded-for": "9.9.9.9, 1.2.3.4", "x-real-ip": "5.6.7.8" }),
+      ),
+    ).toBe("5.6.7.8");
     expect(extractClientIp(new Headers())).toBe("local");
+  });
+
+  it("validates same-origin requests via Sec-Fetch-Site and Origin", () => {
+    expect(
+      isSameOriginRequest(
+        new Headers({ host: "crm.example.com", "x-forwarded-proto": "https" }),
+        "http://0.0.0.0:3000/api/auth/login",
+      ),
+    ).toBe(true);
+    expect(
+      isSameOriginRequest(
+        new Headers({
+          host: "crm.example.com",
+          "x-forwarded-proto": "https",
+          "sec-fetch-site": "same-origin",
+          origin: "https://crm.example.com",
+        }),
+        "http://0.0.0.0:3000/api/auth/login",
+      ),
+    ).toBe(true);
+    expect(
+      isSameOriginRequest(
+        new Headers({
+          host: "crm.example.com",
+          "x-forwarded-proto": "https",
+          "sec-fetch-site": "cross-site",
+        }),
+        "http://0.0.0.0:3000/api/auth/login",
+      ),
+    ).toBe(false);
+    expect(
+      isSameOriginRequest(
+        new Headers({
+          host: "crm.example.com",
+          "x-forwarded-proto": "https",
+          origin: "https://evil.example.com",
+        }),
+        "http://0.0.0.0:3000/api/auth/login",
+      ),
+    ).toBe(false);
   });
 
   it("classifies public vs protected paths", () => {

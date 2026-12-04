@@ -1,13 +1,46 @@
 "use client";
 
-import { useEffect, useState, useTransition } from "react";
+import { Fragment, useEffect, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Textarea } from "@/components/ui/input";
+import {
+  isAuthExpiredMessage,
+  redirectIfUnauthenticated,
+  redirectToLogin,
+} from "@/lib/actions/client";
 import { updateProjectNotes } from "@/lib/actions/projects";
+import { cn } from "@/lib/utils";
 import { MAX_NOTE_LENGTH } from "@/lib/validation";
+
+const URL_RE = /(https?:\/\/[^\s<>"']+)/g;
+
+function renderNotesWithLinks(text: string): React.ReactNode[] {
+  return text.split(URL_RE).map((part, index) => {
+    if (part.startsWith("http://") || part.startsWith("https://")) {
+      const trailingMatch = /[.,;:!?)]+$/.exec(part);
+      const cleanUrl = trailingMatch ? part.slice(0, -trailingMatch[0].length) : part;
+      const trailing = trailingMatch ? trailingMatch[0] : "";
+      return (
+        <Fragment key={index}>
+          <a
+            href={cleanUrl}
+            target="_blank"
+            rel="noopener noreferrer"
+            onClick={(event) => event.stopPropagation()}
+            className="text-accent underline-offset-4 hover:underline"
+          >
+            {cleanUrl}
+          </a>
+          {trailing}
+        </Fragment>
+      );
+    }
+    return <Fragment key={index}>{part}</Fragment>;
+  });
+}
 
 export function ProjectNotesCard({
   projectId,
@@ -49,12 +82,16 @@ export function ProjectNotesCard({
           setEditing(false);
           toast.success("Заметки сохранены");
           router.refresh();
+        } else if (isAuthExpiredMessage(result.error)) {
+          toast.error(result.error);
+          redirectToLogin();
         } else {
           const message = result.fieldErrors?.notes ?? result.error;
           setError(message);
           toast.error(message);
         }
       } catch {
+        if (await redirectIfUnauthenticated()) return;
         const message = "Не удалось сохранить заметки";
         setError(message);
         toast.error(message);
@@ -94,8 +131,18 @@ export function ProjectNotesCard({
               }}
             />
             {error ? <p className="text-sm text-danger">{error}</p> : null}
-            <div className="flex items-center justify-between gap-2">
-              <span className="text-xs text-muted">Ctrl+Enter — сохранить</span>
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div className="flex items-center gap-3 text-xs text-muted">
+                <span>Ctrl+Enter — сохранить</span>
+                <span
+                  className={cn(
+                    "tabular",
+                    notes.length >= MAX_NOTE_LENGTH - 200 ? "text-warning" : "text-muted",
+                  )}
+                >
+                  {notes.length} / {MAX_NOTE_LENGTH}
+                </span>
+              </div>
               <div className="flex gap-2">
                 <Button type="button" variant="ghost" size="sm" onClick={cancel} disabled={pending}>
                   Отмена
@@ -106,18 +153,22 @@ export function ProjectNotesCard({
               </div>
             </div>
           </div>
+        ) : initialNotes ? (
+          <div
+            onDoubleClick={startEdit}
+            title="Двойной клик — редактировать"
+            className="select-text whitespace-pre-wrap break-words rounded-md px-2 py-1.5 text-sm text-text/90"
+          >
+            {renderNotesWithLinks(initialNotes)}
+          </div>
         ) : (
           <button
             type="button"
             onClick={startEdit}
-            title="Нажми, чтобы редактировать заметки"
+            title="Нажми, чтобы добавить заметки"
             className="block w-full rounded-md px-2 py-1.5 text-left transition-colors hover:bg-surface-2/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
           >
-            {initialNotes ? (
-              <p className="whitespace-pre-wrap break-words text-sm text-text/90">{initialNotes}</p>
-            ) : (
-              <p className="text-sm text-muted">Заметок нет — нажми, чтобы добавить…</p>
-            )}
+            <p className="text-sm text-muted">Заметок нет — нажми, чтобы добавить…</p>
           </button>
         )}
       </CardContent>

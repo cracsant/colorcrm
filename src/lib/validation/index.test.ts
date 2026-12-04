@@ -1,14 +1,18 @@
 import { describe, expect, it } from "vitest";
 import {
+  MAX_DURATION_MINUTES,
   MAX_NAME_LENGTH,
   MAX_NOTE_LENGTH,
+  MAX_REVISION_ROUND,
   MAX_TITLE_LENGTH,
   MAX_UNITS_LABEL_LENGTH,
+  MAX_UNITS_TOTAL,
   closeProjectSchema,
   extraSchema,
   isValidIsoDate,
   paymentSchema,
   projectSchema,
+  projectUnitsSchema,
   revisionSchema,
   timeEntrySchema,
   updateProjectNotesSchema,
@@ -85,10 +89,24 @@ describe("projectSchema", () => {
     ).toBe(false);
   });
 
+  it("enforces upper bounds on durationMinutes and unitsTotal", () => {
+    expect(
+      projectSchema.safeParse({ ...base, durationMinutes: String(MAX_DURATION_MINUTES + 1) })
+        .success,
+    ).toBe(false);
+    expect(
+      projectSchema.safeParse({ ...base, unitsTotal: String(MAX_UNITS_TOTAL + 1) }).success,
+    ).toBe(false);
+    expect(
+      projectUnitsSchema.safeParse({ projectId: "p1", unitsDone: String(MAX_UNITS_TOTAL + 1) })
+        .success,
+    ).toBe(false);
+  });
+
   it("enforces field length limits", () => {
-    expect(projectSchema.safeParse({ ...base, title: "a".repeat(MAX_TITLE_LENGTH + 1) }).success).toBe(
-      false,
-    );
+    expect(
+      projectSchema.safeParse({ ...base, title: "a".repeat(MAX_TITLE_LENGTH + 1) }).success,
+    ).toBe(false);
     expect(
       projectSchema.safeParse({ ...base, clientName: "a".repeat(MAX_NAME_LENGTH + 1) }).success,
     ).toBe(false);
@@ -96,9 +114,9 @@ describe("projectSchema", () => {
       projectSchema.safeParse({ ...base, unitsLabel: "a".repeat(MAX_UNITS_LABEL_LENGTH + 1) })
         .success,
     ).toBe(false);
-    expect(projectSchema.safeParse({ ...base, notes: "a".repeat(MAX_NOTE_LENGTH + 1) }).success).toBe(
-      false,
-    );
+    expect(
+      projectSchema.safeParse({ ...base, notes: "a".repeat(MAX_NOTE_LENGTH + 1) }).success,
+    ).toBe(false);
   });
 });
 
@@ -131,9 +149,9 @@ describe("paymentSchema", () => {
   it("rejects unsupported currency/method and overly long note", () => {
     expect(paymentSchema.safeParse({ ...base, currency: "GBP" }).success).toBe(false);
     expect(paymentSchema.safeParse({ ...base, method: "BARTER" }).success).toBe(false);
-    expect(paymentSchema.safeParse({ ...base, note: "a".repeat(MAX_NOTE_LENGTH + 1) }).success).toBe(
-      false,
-    );
+    expect(
+      paymentSchema.safeParse({ ...base, note: "a".repeat(MAX_NOTE_LENGTH + 1) }).success,
+    ).toBe(false);
   });
 });
 
@@ -156,9 +174,9 @@ describe("extraSchema", () => {
   });
 
   it("enforces title and note length limits", () => {
-    expect(extraSchema.safeParse({ ...base, title: "a".repeat(MAX_TITLE_LENGTH + 1) }).success).toBe(
-      false,
-    );
+    expect(
+      extraSchema.safeParse({ ...base, title: "a".repeat(MAX_TITLE_LENGTH + 1) }).success,
+    ).toBe(false);
     expect(extraSchema.safeParse({ ...base, note: "a".repeat(MAX_NOTE_LENGTH + 1) }).success).toBe(
       false,
     );
@@ -172,8 +190,9 @@ describe("timeEntrySchema", () => {
     hours: "2.5",
   };
 
-  it("accepts valid hours within bounds", () => {
+  it("accepts valid hours within bounds including comma decimals", () => {
     expect(timeEntrySchema.safeParse(base).success).toBe(true);
+    expect(timeEntrySchema.safeParse({ ...base, hours: "0,25" }).success).toBe(true);
     expect(timeEntrySchema.safeParse({ ...base, hours: String(MAX_HOURS_PER_ENTRY) }).success).toBe(
       true,
     );
@@ -211,6 +230,9 @@ describe("revisionSchema", () => {
     expect(revisionSchema.safeParse({ ...base, roundNumber: "0" }).success).toBe(false);
     expect(revisionSchema.safeParse({ ...base, roundNumber: "-2" }).success).toBe(false);
     expect(revisionSchema.safeParse({ ...base, roundNumber: "1.5" }).success).toBe(false);
+    expect(
+      revisionSchema.safeParse({ ...base, roundNumber: String(MAX_REVISION_ROUND + 1) }).success,
+    ).toBe(false);
     expect(revisionSchema.safeParse({ ...base, isPaid: "true" }).success).toBe(false);
   });
 
@@ -223,7 +245,17 @@ describe("revisionSchema", () => {
 
 describe("new Stage 1A schemas", () => {
   it("validates closeProjectSchema", () => {
-    expect(closeProjectSchema.safeParse({ id: "p1", recordPayment: true }).success).toBe(true);
+    expect(
+      closeProjectSchema.safeParse({
+        id: "p1",
+        recordPayment: true,
+        method: "CRYPTO",
+        paidAt: "2026-11-11",
+      }).success,
+    ).toBe(true);
+    expect(
+      closeProjectSchema.safeParse({ id: "p1", recordPayment: true, paidAt: "2026-02-31" }).success,
+    ).toBe(false);
     expect(closeProjectSchema.safeParse({ id: "" }).success).toBe(false);
   });
 

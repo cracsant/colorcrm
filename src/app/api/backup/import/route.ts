@@ -1,8 +1,11 @@
 import { NextResponse } from "next/server";
+import { isSameOriginRequest } from "@/lib/auth";
 import { getServerAuthStatus } from "@/lib/auth-server";
 import { clearImportStaging, MAX_IMPORT_BYTES, stageUploadedDatabase } from "@/lib/backup-transfer";
 
 export const dynamic = "force-dynamic";
+
+const MAX_MULTIPART_OVERHEAD = 1024 * 1024;
 
 async function checkAuth(): Promise<NextResponse | null> {
   const authStatus = await getServerAuthStatus();
@@ -22,8 +25,26 @@ async function checkAuth(): Promise<NextResponse | null> {
 }
 
 export async function POST(request: Request) {
+  if (!isSameOriginRequest(request.headers, request.url)) {
+    return NextResponse.json(
+      { ok: false, error: "Запрос отклонён политикой источника" },
+      { status: 403, headers: { "Cache-Control": "no-store" } },
+    );
+  }
+
   const authError = await checkAuth();
   if (authError) return authError;
+
+  const contentLength = Number(request.headers.get("content-length") ?? "0");
+  if (Number.isFinite(contentLength) && contentLength > MAX_IMPORT_BYTES + MAX_MULTIPART_OVERHEAD) {
+    return NextResponse.json(
+      {
+        ok: false,
+        error: `Файл превышает максимальный размер (${Math.round(MAX_IMPORT_BYTES / (1024 * 1024))} МБ)`,
+      },
+      { status: 413, headers: { "Cache-Control": "no-store" } },
+    );
+  }
 
   let formData: FormData;
   try {
@@ -68,7 +89,14 @@ export async function POST(request: Request) {
   );
 }
 
-export async function DELETE() {
+export async function DELETE(request: Request) {
+  if (!isSameOriginRequest(request.headers, request.url)) {
+    return NextResponse.json(
+      { ok: false, error: "Запрос отклонён политикой источника" },
+      { status: 403, headers: { "Cache-Control": "no-store" } },
+    );
+  }
+
   const authError = await checkAuth();
   if (authError) return authError;
 

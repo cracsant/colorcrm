@@ -16,16 +16,19 @@ export type FinanceData = {
   debtors: ProjectSummary[];
 };
 
-export function getPaymentJournal(month?: string, currency?: string): JournalRow[] {
+export function getPaymentJournal(period?: string, currency?: string): JournalRow[] {
   const paymentRows = getAllPaymentsCached();
   const projectRows = getAllProjectsCached();
 
   const projectsById = new Map(projectRows.map((project) => [project.id, project]));
 
   return paymentRows
-    .filter((payment) => !month || payment.paidAt.startsWith(month))
+    .filter((payment) => !period || payment.paidAt.startsWith(period))
     .filter((payment) => !currency || payment.currency === currency)
-    .sort((a, b) => b.paidAt.localeCompare(a.paidAt))
+    .sort((a, b) => {
+      const dateCmp = b.paidAt.localeCompare(a.paidAt);
+      return dateCmp !== 0 ? dateCmp : b.createdAt - a.createdAt;
+    })
     .map((payment) => ({
       payment,
       project: projectsById.get(payment.projectId) ?? null,

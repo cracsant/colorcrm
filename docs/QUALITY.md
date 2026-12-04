@@ -72,7 +72,7 @@ npm run audit:exports # поиск неиспользуемых экспорто
 
 ## Тестовая база
 
-- В репозитории **11 тестовых файлов (176 тестов)**: `money`, `dates`, `derived`, `sorting`, `validation`, `backup`, `backup-scheduler`, `backup-transfer`, `csv`, `restore`, `auth`.
+- В репозитории **11 тестовых файлов (193 теста)**: `money`, `dates`, `derived`, `sorting`, `validation`, `backup`, `backup-scheduler`, `backup-transfer`, `csv`, `restore`, `auth`.
 - Чистые функции в БД не ходят.
 - Тесты бэкапов, восстановления и авторизации работают только во временных каталогах и удаляют их за собой.
 - Рабочая база (`./data/crm.db` или `Documents/ColorCRM/crm.db`) в тестах не участвует никогда.

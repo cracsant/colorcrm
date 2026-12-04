@@ -42,7 +42,8 @@ ENV NODE_ENV=production \
     HOSTNAME=0.0.0.0 \
     PORT=3000 \
     CRM_DATA_DIR=/data \
-    CRM_REQUIRE_AUTH=true
+    CRM_REQUIRE_AUTH=true \
+    CRM_AUTO_RESTART=true
 
 COPY --from=builder --chown=1001:1001 /app/public ./public
 COPY --from=builder --chown=1001:1001 /app/.next/standalone ./

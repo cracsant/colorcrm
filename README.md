@@ -8,7 +8,7 @@
 Проекты, статусы готовности, оплата, дебиторка и учёт часов — на собственном сервере в Docker.  
 Доступ с ПК и телефона (PWA), без сторонних облаков, телеметрии и подписок.
 
-![Version](https://img.shields.io/badge/version-4.1.0-212126?style=flat-square)
+![Version](https://img.shields.io/badge/version-4.2.0-212126?style=flat-square)
 ![Next.js](https://img.shields.io/badge/Next.js-15-212126?style=flat-square&logo=next.js&logoColor=white)
 ![TypeScript](https://img.shields.io/badge/TypeScript-5-212126?style=flat-square&logo=typescript&logoColor=3178C6)
 ![SQLite](https://img.shields.io/badge/SQLite-WAL-212126?style=flat-square&logo=sqlite&logoColor=003B57)
@@ -53,6 +53,7 @@ services:
     image: ghcr.io/cracsant/colorcrm:latest
     container_name: colorcrm
     restart: unless-stopped
+    user: "1000:1000"
     environment:
       - TZ=Europe/Moscow
       - CRM_USERNAME=alex
@@ -63,11 +64,10 @@ services:
       - ./data:/data
 ```
 
-2. Выставьте права и запустите:
+2. Создайте папку данных и запустите (при `user: "1000:1000"` ручной `sudo chown` не нужен):
 
 ```bash
 mkdir -p ./data
-sudo chown -R 1001:1001 ./data
 chmod 600 docker-compose.yml
 docker compose up -d
 ```

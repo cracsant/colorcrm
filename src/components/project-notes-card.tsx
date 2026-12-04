@@ -114,7 +114,7 @@ export function ProjectNotesCard({
             className="block w-full rounded-md px-2 py-1.5 text-left transition-colors hover:bg-surface-2/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
           >
             {initialNotes ? (
-              <p className="whitespace-pre-wrap text-sm text-text/90">{initialNotes}</p>
+              <p className="whitespace-pre-wrap break-words text-sm text-text/90">{initialNotes}</p>
             ) : (
               <p className="text-sm text-muted">Заметок нет — нажми, чтобы добавить…</p>
             )}

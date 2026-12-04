@@ -258,75 +258,146 @@ export default async function FinancePage({
             {debtors.length === 0 ? (
               <p className="text-sm text-muted">Долгов нет.</p>
             ) : (
-              <Table constrainHeight={false}>
-                <Thead>
-                  <tr>
-                    <Th>Проект</Th>
-                    <Th>Заказчик</Th>
-                    <Th>Валюта</Th>
-                    <Th className="text-right">Долг</Th>
-                    <Th className="text-right">Просрочка</Th>
-                    <Th className="w-28" />
-                  </tr>
-                </Thead>
-                <tbody>
-                  {debtors.map((row) => (
-                    <Tr key={row.project.id}>
-                      <Td>
-                        <Link
-                          href={`/projects/${row.project.id}`}
-                          className="font-medium hover:text-accent"
-                        >
-                          {row.project.title}
-                        </Link>
-                        {row.project.archivedAt != null ? (
-                          <Badge variant="default" className="ml-2">
-                            Завершён
-                          </Badge>
-                        ) : null}
-                      </Td>
-                      <Td className="text-muted">{row.project.clientName ?? "—"}</Td>
-                      <Td className="text-muted">{row.project.currency}</Td>
-                      <Td className="text-right">
-                        <Money
-                          minor={row.debtMinor}
-                          currency={row.project.currency}
-                          className="font-medium text-danger"
-                        />
-                      </Td>
-                      <Td
-                        className={cn(
-                          "text-right",
-                          row.overdue ? "font-medium text-danger" : "text-muted",
-                        )}
+              <>
+                <div className="space-y-2 md:hidden">
+                  {debtors.map((row) => {
+                    const dialogProjects = paymentProjectIds.has(row.project.id)
+                      ? paymentProjects
+                      : [
+                          ...paymentProjects,
+                          {
+                            id: row.project.id,
+                            title: row.project.title,
+                            currency: row.project.currency,
+                            debtMinor: row.debtMinor,
+                          },
+                        ];
+                    return (
+                      <div
+                        key={row.project.id}
+                        className="rounded-lg border border-border bg-surface p-3.5"
                       >
-                        {row.overdue ? pluralDays(row.overdueDays) : "—"}
-                      </Td>
-                      <Td className="text-right">
-                        <PaymentDialog
-                          projects={
-                            paymentProjectIds.has(row.project.id)
-                              ? paymentProjects
-                              : [
-                                  ...paymentProjects,
-                                  {
-                                    id: row.project.id,
-                                    title: row.project.title,
-                                    currency: row.project.currency,
-                                    debtMinor: row.debtMinor,
-                                  },
-                                ]
-                          }
-                          defaultProjectId={row.project.id}
-                          defaultCurrency={row.project.currency}
-                          prefillAmount={row.debtMinor}
-                          triggerLabel="Оплачено"
-                        />
-                      </Td>
-                    </Tr>
-                  ))}
-                </tbody>
-              </Table>
+                        <div className="flex items-start justify-between gap-2.5">
+                          <div className="min-w-0 flex-1">
+                            <div className="flex flex-wrap items-center gap-1.5">
+                              <Link
+                                href={`/projects/${row.project.id}`}
+                                className="break-words text-sm font-medium leading-snug hover:text-accent"
+                              >
+                                {row.project.title}
+                              </Link>
+                              {row.project.archivedAt != null ? (
+                                <Badge variant="default">Завершён</Badge>
+                              ) : null}
+                            </div>
+                            <p className="mt-0.5 text-xs text-muted">
+                              {row.project.clientName ?? "Без заказчика"}
+                            </p>
+                          </div>
+
+                          <Money
+                            minor={row.debtMinor}
+                            currency={row.project.currency}
+                            className="shrink-0 whitespace-nowrap text-sm font-semibold text-danger"
+                          />
+                        </div>
+
+                        <div className="mt-2.5 flex items-center justify-between gap-2 border-t border-border/60 pt-2.5">
+                          <span
+                            className={cn(
+                              "text-xs",
+                              row.overdue ? "font-medium text-danger" : "text-muted",
+                            )}
+                          >
+                            {row.overdue
+                              ? `Просрочка: ${pluralDays(row.overdueDays)}`
+                              : "Срок не просрочен"}
+                          </span>
+                          <PaymentDialog
+                            projects={dialogProjects}
+                            defaultProjectId={row.project.id}
+                            defaultCurrency={row.project.currency}
+                            prefillAmount={row.debtMinor}
+                            triggerLabel="Оплачено"
+                          />
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+
+                <div className="hidden md:block">
+                  <Table constrainHeight={false}>
+                    <Thead>
+                      <tr>
+                        <Th>Проект</Th>
+                        <Th>Заказчик</Th>
+                        <Th>Валюта</Th>
+                        <Th className="text-right">Долг</Th>
+                        <Th className="text-right">Просрочка</Th>
+                        <Th className="w-28" />
+                      </tr>
+                    </Thead>
+                    <tbody>
+                      {debtors.map((row) => (
+                        <Tr key={row.project.id}>
+                          <Td>
+                            <Link
+                              href={`/projects/${row.project.id}`}
+                              className="font-medium hover:text-accent"
+                            >
+                              {row.project.title}
+                            </Link>
+                            {row.project.archivedAt != null ? (
+                              <Badge variant="default" className="ml-2">
+                                Завершён
+                              </Badge>
+                            ) : null}
+                          </Td>
+                          <Td className="text-muted">{row.project.clientName ?? "—"}</Td>
+                          <Td className="text-muted">{row.project.currency}</Td>
+                          <Td className="text-right">
+                            <Money
+                              minor={row.debtMinor}
+                              currency={row.project.currency}
+                              className="font-medium text-danger"
+                            />
+                          </Td>
+                          <Td
+                            className={cn(
+                              "text-right",
+                              row.overdue ? "font-medium text-danger" : "text-muted",
+                            )}
+                          >
+                            {row.overdue ? pluralDays(row.overdueDays) : "—"}
+                          </Td>
+                          <Td className="text-right">
+                            <PaymentDialog
+                              projects={
+                                paymentProjectIds.has(row.project.id)
+                                  ? paymentProjects
+                                  : [
+                                      ...paymentProjects,
+                                      {
+                                        id: row.project.id,
+                                        title: row.project.title,
+                                        currency: row.project.currency,
+                                        debtMinor: row.debtMinor,
+                                      },
+                                    ]
+                              }
+                              defaultProjectId={row.project.id}
+                              defaultCurrency={row.project.currency}
+                              prefillAmount={row.debtMinor}
+                              triggerLabel="Оплачено"
+                            />
+                          </Td>
+                        </Tr>
+                      ))}
+                    </tbody>
+                  </Table>
+                </div>
+              </>
             )}
           </section>
 
@@ -338,92 +409,189 @@ export default async function FinancePage({
             {journal.length === 0 ? (
               <p className="text-sm text-muted">За выбранный месяц платежей нет.</p>
             ) : (
-              <Table constrainHeight={false}>
-                <Thead>
-                  <tr>
-                    <Th>Дата</Th>
-                    <Th>Проект</Th>
-                    <Th>Заказчик</Th>
-                    <Th className="text-right">Сумма</Th>
-                    <Th>Способ</Th>
-                    <Th>Заметка</Th>
-                    <Th className="w-20" />
-                  </tr>
-                </Thead>
-                <tbody>
-                  {journal.map(({ payment, project }) => (
-                    <Tr key={payment.id}>
-                      <Td className="whitespace-nowrap tabular text-muted">
-                        {formatDateSmart(payment.paidAt)}
-                      </Td>
-                      <Td>
-                        {project ? (
-                          <Link href={`/projects/${project.id}`} className="hover:text-accent">
-                            {project.title}
-                          </Link>
-                        ) : (
-                          "—"
-                        )}
-                      </Td>
-                      <Td className="text-muted">{project?.clientName ?? "—"}</Td>
-                      <Td className="text-right">
-                        <Money minor={payment.amountMinor} currency={payment.currency} />
-                        {project &&
-                        payment.currency !== project.currency &&
-                        payment.fxRateToProject != null &&
-                        isCurrency(project.currency) ? (
-                          <div className="text-xs tabular text-muted">
-                            курс {payment.fxRateToProject} →{" "}
+              <>
+                <div className="space-y-2 md:hidden">
+                  {journal.map(({ payment, project }) => {
+                    const editProjects =
+                      paymentProjectIds.has(payment.projectId) ||
+                      !allProjectsById.has(payment.projectId)
+                        ? paymentProjects
+                        : [...paymentProjects, allProjectsById.get(payment.projectId)!];
+                    return (
+                      <div
+                        key={payment.id}
+                        className="rounded-lg border border-border bg-surface p-3.5"
+                      >
+                        <div className="flex items-start justify-between gap-2.5">
+                          <div className="min-w-0 flex-1">
+                            {project ? (
+                              <Link
+                                href={`/projects/${project.id}`}
+                                className="block break-words text-sm font-medium leading-snug hover:text-accent"
+                              >
+                                {project.title}
+                              </Link>
+                            ) : (
+                              <span className="text-sm font-medium text-muted">—</span>
+                            )}
+                            <p className="mt-0.5 text-xs text-muted">
+                              <span className="tabular text-text/80">
+                                {formatDateSmart(payment.paidAt)}
+                              </span>
+                              {" · "}
+                              {PAYMENT_METHOD_LABEL[payment.method] ?? payment.method}
+                              {project?.clientName ? ` · ${project.clientName}` : ""}
+                            </p>
+                          </div>
+
+                          <div className="shrink-0 text-right">
                             <Money
-                              minor={Math.round(payment.amountMinor * payment.fxRateToProject)}
-                              currency={project.currency}
+                              minor={payment.amountMinor}
+                              currency={payment.currency}
+                              className="whitespace-nowrap text-sm font-semibold text-success"
+                            />
+                            {project &&
+                            payment.currency !== project.currency &&
+                            payment.fxRateToProject != null &&
+                            isCurrency(project.currency) ? (
+                              <div className="text-[11px] tabular text-muted">
+                                курс {payment.fxRateToProject} →{" "}
+                                <Money
+                                  minor={Math.round(payment.amountMinor * payment.fxRateToProject)}
+                                  currency={project.currency}
+                                />
+                              </div>
+                            ) : null}
+                          </div>
+                        </div>
+
+                        <div className="mt-2 flex items-center justify-between gap-2">
+                          <p className="min-w-0 flex-1 break-words text-xs text-muted">
+                            {payment.note ?? ""}
+                          </p>
+                          <div className="flex shrink-0 items-center gap-0.5">
+                            <PaymentDialog projects={editProjects} payment={payment} />
+                            <ConfirmButton
+                              action={deletePayment}
+                              fields={{ id: payment.id, projectId: payment.projectId }}
+                              label="Удалить"
+                              title="Удалить платёж"
+                              ariaLabel="Удалить платёж"
+                              icon={<Trash2 className="h-3.5 w-3.5" />}
+                              iconOnly
+                              confirmTitle="Удалить платёж?"
+                              details={[
+                                {
+                                  label: `Сумма: ${formatMoney(payment.amountMinor, isCurrency(payment.currency) ? payment.currency : "RUB")}`,
+                                },
+                                ...(project
+                                  ? [{ label: `Проект: ${project.title}`, muted: true }]
+                                  : []),
+                                { label: `Дата: ${formatDateSmart(payment.paidAt)}`, muted: true },
+                              ]}
+                              destructive
+                              variant="ghost"
+                              successText="Платёж удалён"
                             />
                           </div>
-                        ) : null}
-                      </Td>
-                      <Td className="text-muted">
-                        {PAYMENT_METHOD_LABEL[payment.method] ?? payment.method}
-                      </Td>
-                      <Td className="text-muted">{payment.note ?? "—"}</Td>
-                      <Td className="text-right">
-                        <div className="flex items-center justify-end gap-0.5 opacity-80 transition-opacity sm:opacity-45 sm:group-hover:opacity-100 focus-within:opacity-100">
-                          <PaymentDialog
-                            projects={
-                              paymentProjectIds.has(payment.projectId) ||
-                              !allProjectsById.has(payment.projectId)
-                                ? paymentProjects
-                                : [...paymentProjects, allProjectsById.get(payment.projectId)!]
-                            }
-                            payment={payment}
-                          />
-                          <ConfirmButton
-                            action={deletePayment}
-                            fields={{ id: payment.id, projectId: payment.projectId }}
-                            label="Удалить"
-                            title="Удалить платёж"
-                            ariaLabel="Удалить платёж"
-                            icon={<Trash2 className="h-3.5 w-3.5" />}
-                            iconOnly
-                            confirmTitle="Удалить платёж?"
-                            details={[
-                              {
-                                label: `Сумма: ${formatMoney(payment.amountMinor, isCurrency(payment.currency) ? payment.currency : "RUB")}`,
-                              },
-                              ...(project
-                                ? [{ label: `Проект: ${project.title}`, muted: true }]
-                                : []),
-                              { label: `Дата: ${formatDateSmart(payment.paidAt)}`, muted: true },
-                            ]}
-                            destructive
-                            variant="ghost"
-                            successText="Платёж удалён"
-                          />
                         </div>
-                      </Td>
-                    </Tr>
-                  ))}
-                </tbody>
-              </Table>
+                      </div>
+                    );
+                  })}
+                </div>
+
+                <div className="hidden md:block">
+                  <Table constrainHeight={false}>
+                    <Thead>
+                      <tr>
+                        <Th>Дата</Th>
+                        <Th>Проект</Th>
+                        <Th>Заказчик</Th>
+                        <Th className="text-right">Сумма</Th>
+                        <Th>Способ</Th>
+                        <Th>Заметка</Th>
+                        <Th className="w-20" />
+                      </tr>
+                    </Thead>
+                    <tbody>
+                      {journal.map(({ payment, project }) => (
+                        <Tr key={payment.id}>
+                          <Td className="whitespace-nowrap tabular text-muted">
+                            {formatDateSmart(payment.paidAt)}
+                          </Td>
+                          <Td>
+                            {project ? (
+                              <Link href={`/projects/${project.id}`} className="hover:text-accent">
+                                {project.title}
+                              </Link>
+                            ) : (
+                              "—"
+                            )}
+                          </Td>
+                          <Td className="text-muted">{project?.clientName ?? "—"}</Td>
+                          <Td className="text-right">
+                            <Money minor={payment.amountMinor} currency={payment.currency} />
+                            {project &&
+                            payment.currency !== project.currency &&
+                            payment.fxRateToProject != null &&
+                            isCurrency(project.currency) ? (
+                              <div className="text-xs tabular text-muted">
+                                курс {payment.fxRateToProject} →{" "}
+                                <Money
+                                  minor={Math.round(payment.amountMinor * payment.fxRateToProject)}
+                                  currency={project.currency}
+                                />
+                              </div>
+                            ) : null}
+                          </Td>
+                          <Td className="text-muted">
+                            {PAYMENT_METHOD_LABEL[payment.method] ?? payment.method}
+                          </Td>
+                          <Td className="text-muted">{payment.note ?? "—"}</Td>
+                          <Td className="text-right">
+                            <div className="flex items-center justify-end gap-0.5 opacity-80 transition-opacity sm:opacity-45 sm:group-hover:opacity-100 focus-within:opacity-100">
+                              <PaymentDialog
+                                projects={
+                                  paymentProjectIds.has(payment.projectId) ||
+                                  !allProjectsById.has(payment.projectId)
+                                    ? paymentProjects
+                                    : [...paymentProjects, allProjectsById.get(payment.projectId)!]
+                                }
+                                payment={payment}
+                              />
+                              <ConfirmButton
+                                action={deletePayment}
+                                fields={{ id: payment.id, projectId: payment.projectId }}
+                                label="Удалить"
+                                title="Удалить платёж"
+                                ariaLabel="Удалить платёж"
+                                icon={<Trash2 className="h-3.5 w-3.5" />}
+                                iconOnly
+                                confirmTitle="Удалить платёж?"
+                                details={[
+                                  {
+                                    label: `Сумма: ${formatMoney(payment.amountMinor, isCurrency(payment.currency) ? payment.currency : "RUB")}`,
+                                  },
+                                  ...(project
+                                    ? [{ label: `Проект: ${project.title}`, muted: true }]
+                                    : []),
+                                  {
+                                    label: `Дата: ${formatDateSmart(payment.paidAt)}`,
+                                    muted: true,
+                                  },
+                                ]}
+                                destructive
+                                variant="ghost"
+                                successText="Платёж удалён"
+                              />
+                            </div>
+                          </Td>
+                        </Tr>
+                      ))}
+                    </tbody>
+                  </Table>
+                </div>
+              </>
             )}
           </section>
         </div>

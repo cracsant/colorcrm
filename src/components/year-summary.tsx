@@ -48,7 +48,7 @@ export function YearSummary({
 
           return (
             <div key={row.currency}>
-              <div className="mb-2 flex items-baseline justify-between gap-3">
+              <div className="mb-2 flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
                 <span className="text-xs font-medium uppercase tracking-wide text-muted">
                   {row.currency}
                 </span>
@@ -69,19 +69,19 @@ export function YearSummary({
               </div>
 
               <div className="overflow-x-auto">
-                <table className="w-full border-collapse text-sm">
+                <table className="w-full border-collapse text-xs sm:text-sm">
                   <thead>
                     <tr className="border-b border-border text-xs text-muted">
-                      <th className="w-32 whitespace-nowrap py-1.5 pr-3 text-left font-medium">
+                      <th className="whitespace-nowrap py-1.5 pr-2 text-left font-medium sm:w-32 sm:pr-3">
                         Месяц
                       </th>
                       <th className="hidden py-1.5 pr-4 text-left font-medium sm:table-cell">
                         Динамика
                       </th>
-                      <th className="w-36 whitespace-nowrap py-1.5 text-right font-medium">
+                      <th className="whitespace-nowrap py-1.5 text-right font-medium sm:w-36">
                         Пришло
                       </th>
-                      <th className="w-28 whitespace-nowrap py-1.5 pl-3 text-right font-medium">
+                      <th className="whitespace-nowrap py-1.5 pl-2 text-right font-medium sm:w-28 sm:pl-3">
                         Налог
                       </th>
                     </tr>
@@ -111,7 +111,7 @@ export function YearSummary({
                                 : undefined,
                           )}
                         >
-                          <td className="whitespace-nowrap py-1.5 pr-3">
+                          <td className="whitespace-nowrap py-1.5 pr-2 sm:pr-3">
                             <Link
                               href={monthHref}
                               className="hover:text-accent"
@@ -133,7 +133,7 @@ export function YearSummary({
                           <td className="whitespace-nowrap py-1.5 text-right">
                             <Money minor={month.receivedMinor} currency={row.currency} />
                           </td>
-                          <td className="w-28 whitespace-nowrap py-1.5 pl-3 text-right">
+                          <td className="whitespace-nowrap py-1.5 pl-2 text-right sm:w-28 sm:pl-3">
                             <Money minor={month.taxMinor} currency={row.currency} />
                           </td>
                         </tr>
@@ -142,12 +142,12 @@ export function YearSummary({
                   </tbody>
                   <tfoot>
                     <tr className="border-t border-border font-medium">
-                      <td className="py-2 pr-3">Всего</td>
+                      <td className="py-2 pr-2 sm:pr-3">Всего</td>
                       <td className="hidden py-2 pr-4 sm:table-cell" />
                       <td className="whitespace-nowrap py-2 text-right">
                         <Money minor={row.receivedMinor} currency={row.currency} />
                       </td>
-                      <td className="whitespace-nowrap py-2 pl-3 text-right">
+                      <td className="whitespace-nowrap py-2 pl-2 text-right sm:pl-3">
                         <Money minor={row.taxMinor} currency={row.currency} />
                       </td>
                     </tr>

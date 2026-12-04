@@ -164,70 +164,135 @@ export default async function TimePage({
           }
         />
       ) : (
-        <Table>
-          <Thead>
-            <tr>
-              <Th>Дата</Th>
-              <Th>Проект</Th>
-              <Th>Заказчик</Th>
-              <Th className="text-right">Часов</Th>
-              <Th>Заметка</Th>
-              <Th className="w-20" />
-            </tr>
-          </Thead>
-          <tbody>
-            {rows.map(({ entry, project }) => (
-              <Tr key={entry.id}>
-                <Td className="whitespace-nowrap tabular text-muted">
-                  {formatDateSmart(entry.date)}
-                </Td>
-                <Td>
-                  {project ? (
-                    <Link href={`/projects/${project.id}`} className="hover:text-accent">
-                      {project.title}
-                    </Link>
-                  ) : (
-                    "—"
-                  )}
-                </Td>
-                <Td className="text-muted">{project?.clientName ?? "—"}</Td>
-                <Td className="text-right tabular">{entry.hours}</Td>
-                <Td className="text-muted">{entry.note ?? "—"}</Td>
-                <Td className="text-right">
-                  <div className="flex items-center justify-end gap-0.5 opacity-80 transition-opacity sm:opacity-45 sm:group-hover:opacity-100 focus-within:opacity-100">
-                    <TimeEntryDialog
-                      projects={
-                        activeProjectIds.has(entry.projectId) ||
-                        !allProjectsById.has(entry.projectId)
-                          ? activeProjects
-                          : [...activeProjects, allProjectsById.get(entry.projectId)!]
-                      }
-                      entry={entry}
-                    />
-                    <ConfirmButton
-                      action={deleteTimeEntry}
-                      fields={{ id: entry.id, projectId: entry.projectId }}
-                      label="Удалить"
-                      title="Удалить запись часов"
-                      ariaLabel="Удалить запись часов"
-                      icon={<Trash2 className="h-3.5 w-3.5" />}
-                      iconOnly
-                      confirmTitle="Удалить запись часов?"
-                      details={[
-                        ...(project ? [{ label: `Проект: ${project.title}` }] : []),
-                        { label: `Дата: ${formatDateSmart(entry.date)}`, muted: true },
-                        { label: pluralHours(entry.hours), muted: true },
-                      ]}
-                      destructive
-                      variant="ghost"
-                      successText="Запись удалена"
-                    />
+        <>
+          <div className="space-y-2 md:hidden">
+            {rows.map(({ entry, project }) => {
+              const editProjects =
+                activeProjectIds.has(entry.projectId) || !allProjectsById.has(entry.projectId)
+                  ? activeProjects
+                  : [...activeProjects, allProjectsById.get(entry.projectId)!];
+              return (
+                <div key={entry.id} className="rounded-lg border border-border bg-surface p-3.5">
+                  <div className="flex items-start justify-between gap-2.5">
+                    <div className="min-w-0 flex-1">
+                      {project ? (
+                        <Link
+                          href={`/projects/${project.id}`}
+                          className="block break-words text-sm font-medium leading-snug hover:text-accent"
+                        >
+                          {project.title}
+                        </Link>
+                      ) : (
+                        <span className="text-sm font-medium text-muted">—</span>
+                      )}
+                      <p className="mt-0.5 text-xs text-muted">
+                        <span className="tabular text-text/80">{formatDateSmart(entry.date)}</span>
+                        {project?.clientName ? ` · ${project.clientName}` : ""}
+                      </p>
+                    </div>
+                    <span className="shrink-0 whitespace-nowrap text-sm font-semibold tabular">
+                      {pluralHours(entry.hours)}
+                    </span>
                   </div>
-                </Td>
-              </Tr>
-            ))}
-          </tbody>
-        </Table>
+
+                  <div className="mt-2 flex items-center justify-between gap-2">
+                    <p className="min-w-0 flex-1 break-words text-xs text-muted">
+                      {entry.note ?? ""}
+                    </p>
+                    <div className="flex shrink-0 items-center gap-0.5">
+                      <TimeEntryDialog projects={editProjects} entry={entry} />
+                      <ConfirmButton
+                        action={deleteTimeEntry}
+                        fields={{ id: entry.id, projectId: entry.projectId }}
+                        label="Удалить"
+                        title="Удалить запись часов"
+                        ariaLabel="Удалить запись часов"
+                        icon={<Trash2 className="h-3.5 w-3.5" />}
+                        iconOnly
+                        confirmTitle="Удалить запись часов?"
+                        details={[
+                          ...(project ? [{ label: `Проект: ${project.title}` }] : []),
+                          { label: `Дата: ${formatDateSmart(entry.date)}`, muted: true },
+                          { label: pluralHours(entry.hours), muted: true },
+                        ]}
+                        destructive
+                        variant="ghost"
+                        successText="Запись удалена"
+                      />
+                    </div>
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+
+          <div className="hidden md:block">
+            <Table>
+              <Thead>
+                <tr>
+                  <Th>Дата</Th>
+                  <Th>Проект</Th>
+                  <Th>Заказчик</Th>
+                  <Th className="text-right">Часов</Th>
+                  <Th>Заметка</Th>
+                  <Th className="w-20" />
+                </tr>
+              </Thead>
+              <tbody>
+                {rows.map(({ entry, project }) => (
+                  <Tr key={entry.id}>
+                    <Td className="whitespace-nowrap tabular text-muted">
+                      {formatDateSmart(entry.date)}
+                    </Td>
+                    <Td>
+                      {project ? (
+                        <Link href={`/projects/${project.id}`} className="hover:text-accent">
+                          {project.title}
+                        </Link>
+                      ) : (
+                        "—"
+                      )}
+                    </Td>
+                    <Td className="text-muted">{project?.clientName ?? "—"}</Td>
+                    <Td className="text-right tabular">{entry.hours}</Td>
+                    <Td className="text-muted">{entry.note ?? "—"}</Td>
+                    <Td className="text-right">
+                      <div className="flex items-center justify-end gap-0.5 opacity-80 transition-opacity sm:opacity-45 sm:group-hover:opacity-100 focus-within:opacity-100">
+                        <TimeEntryDialog
+                          projects={
+                            activeProjectIds.has(entry.projectId) ||
+                            !allProjectsById.has(entry.projectId)
+                              ? activeProjects
+                              : [...activeProjects, allProjectsById.get(entry.projectId)!]
+                          }
+                          entry={entry}
+                        />
+                        <ConfirmButton
+                          action={deleteTimeEntry}
+                          fields={{ id: entry.id, projectId: entry.projectId }}
+                          label="Удалить"
+                          title="Удалить запись часов"
+                          ariaLabel="Удалить запись часов"
+                          icon={<Trash2 className="h-3.5 w-3.5" />}
+                          iconOnly
+                          confirmTitle="Удалить запись часов?"
+                          details={[
+                            ...(project ? [{ label: `Проект: ${project.title}` }] : []),
+                            { label: `Дата: ${formatDateSmart(entry.date)}`, muted: true },
+                            { label: pluralHours(entry.hours), muted: true },
+                          ]}
+                          destructive
+                          variant="ghost"
+                          successText="Запись удалена"
+                        />
+                      </div>
+                    </Td>
+                  </Tr>
+                ))}
+              </tbody>
+            </Table>
+          </div>
+        </>
       )}
     </div>
   );

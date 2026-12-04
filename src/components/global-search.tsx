@@ -79,7 +79,7 @@ export function GlobalSearch() {
 
   return (
     <form
-      className="relative w-full max-w-xs"
+      className="relative min-w-0 w-full max-w-xs"
       onSubmit={(event) => {
         event.preventDefault();
         navigateWithQuery(value.trim());
@@ -91,7 +91,7 @@ export function GlobalSearch() {
         value={value}
         onChange={(event) => setValue(event.target.value)}
         placeholder="Поиск проектов…"
-        className="pl-8 pr-8"
+        className="pl-8 pr-7 sm:pr-8"
         aria-label="Поиск"
       />
       {value.length > 0 ? (

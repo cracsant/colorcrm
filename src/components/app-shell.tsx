@@ -44,7 +44,7 @@ export function AppShell({
   }, [mobileMenuOpen]);
 
   return (
-    <div className="flex min-h-screen">
+    <div className="flex min-h-screen overflow-x-clip">
       {mobileMenuOpen ? (
         <div
           className="fixed inset-0 z-40 bg-black/60 md:hidden"
@@ -70,7 +70,7 @@ export function AppShell({
           canAddPayment={paymentProjects.length > 0}
           canAddTime={timeProjects.length > 0}
         />
-        <main className="flex-1 px-4 py-5 sm:px-6 sm:py-6">{children}</main>
+        <main className="min-w-0 flex-1 px-4 py-5 sm:px-6 sm:py-6">{children}</main>
       </div>
 
       <GlobalActionDialogs

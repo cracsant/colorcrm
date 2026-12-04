@@ -317,175 +317,316 @@ export default async function ProjectsPage({
           }
         />
       ) : view === "table" ? (
-        <Table>
-          <Thead>
-            <tr>
-              <SortableTh
-                sortKey="title"
-                label="Проект"
-                activeKey={sortKey}
-                activeDir={sortDir}
-                baseHref={sortBase}
-              />
-              <SortableTh
-                sortKey="client"
-                label="Заказчик"
-                activeKey={sortKey}
-                activeDir={sortDir}
-                baseHref={sortBase}
-              />
-              <SortableTh
-                sortKey="status"
-                label="Статус"
-                activeKey={sortKey}
-                activeDir={sortDir}
-                baseHref={sortBase}
-              />
-              {tab === "active" ? (
-                <SortableTh
-                  sortKey="deadline"
-                  label="Дедлайн"
-                  activeKey={sortKey}
-                  activeDir={sortDir}
-                  baseHref={sortBase}
-                />
-              ) : (
-                <Th>{tab === "completed" ? "Закрыт" : "В архиве"}</Th>
-              )}
-              <SortableTh
-                sortKey="units"
-                label="Объём"
-                align="right"
-                activeKey={sortKey}
-                activeDir={sortDir}
-                baseHref={sortBase}
-              />
-              <SortableTh
-                sortKey="earned"
-                label="Стоимость"
-                align="right"
-                activeKey={sortKey}
-                activeDir={sortDir}
-                baseHref={sortBase}
-              />
-              <SortableTh
-                sortKey="paid"
-                label="Оплачено"
-                align="right"
-                activeKey={sortKey}
-                activeDir={sortDir}
-                baseHref={sortBase}
-              />
-              <SortableTh
-                sortKey="debt"
-                label="Долг"
-                align="right"
-                activeKey={sortKey}
-                activeDir={sortDir}
-                baseHref={sortBase}
-              />
-              <Th className="w-10" />
-            </tr>
-          </Thead>
-          <tbody>
-            {rows.map((row) => (
-              <Tr key={row.project.id}>
-                <Td>
-                  <Link
-                    href={`/projects/${row.project.id}`}
-                    className="font-medium hover:text-accent"
-                  >
-                    {row.project.title}
-                  </Link>
-                  {tab !== "active" && row.debtMinor > 0 ? (
-                    <Badge variant="danger" className="ml-2">
-                      Долг
-                    </Badge>
-                  ) : null}
-                </Td>
-                <Td className="text-muted">
-                  {row.project.clientName ? (
-                    <Link
-                      href={`/projects${buildQuery({ tab: tabParam, view: view === defaultView ? undefined : view, q: row.project.clientName })}`}
-                      className="hover:text-text"
-                      title={`Все проекты заказчика «${row.project.clientName}»`}
-                    >
-                      {row.project.clientName}
-                    </Link>
-                  ) : (
-                    "—"
-                  )}
-                </Td>
-                <Td>
-                  <StatusBadge status={row.project.status} />
-                  {tab === "active" ? (
-                    <StatusAge since={row.project.statusChangedAt} className="ml-2" />
-                  ) : null}
-                </Td>
-                <Td className="text-muted">
-                  {tab === "active" ? (
-                    <DueDate iso={row.project.deadline} mode={row.project.deadlineMode} />
-                  ) : (
-                    formatArchivedDate(row.project.archivedAt)
-                  )}
-                </Td>
-                <Td className="text-right tabular text-muted">
-                  {row.project.unitsTotal
-                    ? `${row.project.unitsDone}/${row.project.unitsTotal}`
-                    : "—"}
-                </Td>
-                <Td className="text-right">
-                  <Money minor={row.earnedMinor} currency={row.project.currency} />
-                </Td>
-                <Td className="text-right">
-                  <Money minor={row.paidMinor} currency={row.project.currency} />
-                </Td>
-                <Td className="text-right">
-                  {row.debtMinor > 0 ? (
-                    <Money
-                      minor={row.debtMinor}
-                      currency={row.project.currency}
-                      className="font-medium text-danger"
-                    />
-                  ) : (
-                    <span className="text-muted">—</span>
-                  )}
-                </Td>
-                <Td>
-                  <div className="opacity-80 transition-opacity sm:opacity-45 sm:group-hover:opacity-100 focus-within:opacity-100">
-                    <ConfirmButton
-                      action={deleteProject}
-                      fields={{ id: row.project.id }}
-                      label="Удалить"
-                      title={`Удалить «${row.project.title}»`}
-                      icon={<Trash2 className="h-3.5 w-3.5" />}
-                      iconOnly
-                      confirmTitle={`Удалить «${row.project.title}»?`}
-                      confirmText="Исчезнет всё: доплаты, платежи, часы и правки. Отменить это будет нельзя."
-                      details={[
-                        {
-                          label: `Стоимость: ${formatMoney(row.earnedMinor, isCurrency(row.project.currency) ? row.project.currency : "RUB")}`,
-                        },
-                        row.debtMinor > 0
-                          ? {
-                              label: `Долг: ${formatMoney(row.debtMinor, isCurrency(row.project.currency) ? row.project.currency : "RUB")}`,
-                            }
-                          : { label: "Долга нет", muted: true },
-                        row.hours > 0
-                          ? { label: pluralHours(row.hours), muted: true }
-                          : { label: "Часов нет", muted: true },
-                      ]}
-                      destructive
-                      variant="ghost"
-                      size="sm"
-                      successText="Проект удалён"
-                    />
+        <>
+          {/* Мобильный список карточек — вся информация без обрезки колонок */}
+          <div className="space-y-2.5 md:hidden">
+            {rows.map((row) => {
+              const currencyCode = isCurrency(row.project.currency) ? row.project.currency : "RUB";
+              return (
+                <div
+                  key={row.project.id}
+                  className="rounded-lg border border-border bg-surface p-3.5"
+                >
+                  <div className="flex items-start justify-between gap-2.5">
+                    <div className="min-w-0 flex-1">
+                      <Link
+                        href={`/projects/${row.project.id}`}
+                        className="block break-words text-sm font-medium leading-snug text-text hover:text-accent"
+                      >
+                        {row.project.title}
+                      </Link>
+                      <div className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-xs text-muted">
+                        {row.project.clientName ? (
+                          <Link
+                            href={`/projects${buildQuery({ tab: tabParam, view: view === defaultView ? undefined : view, q: row.project.clientName })}`}
+                            className="hover:text-text"
+                          >
+                            {row.project.clientName}
+                          </Link>
+                        ) : (
+                          <span>Без заказчика</span>
+                        )}
+                        {tab === "active" ? (
+                          <>
+                            <span>·</span>
+                            <DueDate
+                              iso={row.project.deadline}
+                              mode={row.project.deadlineMode}
+                              className="text-xs"
+                            />
+                          </>
+                        ) : (
+                          <>
+                            <span>·</span>
+                            <span>
+                              {tab === "completed" ? "Закрыт" : "В архиве"}{" "}
+                              {formatArchivedDate(row.project.archivedAt)}
+                            </span>
+                          </>
+                        )}
+                        {row.project.unitsTotal ? (
+                          <>
+                            <span>·</span>
+                            <span className="tabular">
+                              {row.project.unitsDone}/{row.project.unitsTotal}
+                            </span>
+                          </>
+                        ) : null}
+                      </div>
+                    </div>
+
+                    <div className="flex shrink-0 flex-col items-end gap-1">
+                      <StatusBadge status={row.project.status} />
+                      {tab === "active" ? (
+                        <StatusAge since={row.project.statusChangedAt} />
+                      ) : row.debtMinor > 0 ? (
+                        <Badge variant="danger">Долг</Badge>
+                      ) : null}
+                    </div>
                   </div>
-                </Td>
-              </Tr>
-            ))}
-          </tbody>
-        </Table>
+
+                  <div className="mt-3 flex items-center justify-between gap-2 border-t border-border/60 pt-2.5 text-xs">
+                    <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
+                      <div>
+                        <span className="text-muted">Стоимость: </span>
+                        <Money
+                          minor={row.earnedMinor}
+                          currency={row.project.currency}
+                          className="font-medium text-text"
+                        />
+                      </div>
+                      {row.paidMinor > 0 && row.debtMinor > 0 ? (
+                        <div>
+                          <span className="text-muted">Опл.: </span>
+                          <Money
+                            minor={row.paidMinor}
+                            currency={row.project.currency}
+                            className="text-text/90"
+                          />
+                        </div>
+                      ) : null}
+                      {row.debtMinor > 0 ? (
+                        <div>
+                          <span className="text-muted">Долг: </span>
+                          <Money
+                            minor={row.debtMinor}
+                            currency={row.project.currency}
+                            className="font-medium text-danger"
+                          />
+                        </div>
+                      ) : row.earnedMinor > 0 ? (
+                        <span className="font-medium text-success">Оплачен</span>
+                      ) : null}
+                    </div>
+
+                    <div className="shrink-0">
+                      <ConfirmButton
+                        action={deleteProject}
+                        fields={{ id: row.project.id }}
+                        label="Удалить"
+                        title={`Удалить «${row.project.title}»`}
+                        icon={<Trash2 className="h-3.5 w-3.5" />}
+                        iconOnly
+                        confirmTitle={`Удалить «${row.project.title}»?`}
+                        confirmText="Исчезнет всё: доплаты, платежи, часы и правки. Отменить это будет нельзя."
+                        details={[
+                          {
+                            label: `Стоимость: ${formatMoney(row.earnedMinor, currencyCode)}`,
+                          },
+                          row.debtMinor > 0
+                            ? {
+                                label: `Долг: ${formatMoney(row.debtMinor, currencyCode)}`,
+                              }
+                            : { label: "Долга нет", muted: true },
+                          row.hours > 0
+                            ? { label: pluralHours(row.hours), muted: true }
+                            : { label: "Часов нет", muted: true },
+                        ]}
+                        destructive
+                        variant="ghost"
+                        size="sm"
+                        successText="Проект удалён"
+                      />
+                    </div>
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+
+          {/* Десктопная таблица */}
+          <div className="hidden md:block">
+            <Table>
+              <Thead>
+                <tr>
+                  <SortableTh
+                    sortKey="title"
+                    label="Проект"
+                    activeKey={sortKey}
+                    activeDir={sortDir}
+                    baseHref={sortBase}
+                  />
+                  <SortableTh
+                    sortKey="client"
+                    label="Заказчик"
+                    activeKey={sortKey}
+                    activeDir={sortDir}
+                    baseHref={sortBase}
+                  />
+                  <SortableTh
+                    sortKey="status"
+                    label="Статус"
+                    activeKey={sortKey}
+                    activeDir={sortDir}
+                    baseHref={sortBase}
+                  />
+                  {tab === "active" ? (
+                    <SortableTh
+                      sortKey="deadline"
+                      label="Дедлайн"
+                      activeKey={sortKey}
+                      activeDir={sortDir}
+                      baseHref={sortBase}
+                    />
+                  ) : (
+                    <Th>{tab === "completed" ? "Закрыт" : "В архиве"}</Th>
+                  )}
+                  <SortableTh
+                    sortKey="units"
+                    label="Объём"
+                    align="right"
+                    activeKey={sortKey}
+                    activeDir={sortDir}
+                    baseHref={sortBase}
+                  />
+                  <SortableTh
+                    sortKey="earned"
+                    label="Стоимость"
+                    align="right"
+                    activeKey={sortKey}
+                    activeDir={sortDir}
+                    baseHref={sortBase}
+                  />
+                  <SortableTh
+                    sortKey="paid"
+                    label="Оплачено"
+                    align="right"
+                    activeKey={sortKey}
+                    activeDir={sortDir}
+                    baseHref={sortBase}
+                  />
+                  <SortableTh
+                    sortKey="debt"
+                    label="Долг"
+                    align="right"
+                    activeKey={sortKey}
+                    activeDir={sortDir}
+                    baseHref={sortBase}
+                  />
+                  <Th className="w-10" />
+                </tr>
+              </Thead>
+              <tbody>
+                {rows.map((row) => (
+                  <Tr key={row.project.id}>
+                    <Td>
+                      <Link
+                        href={`/projects/${row.project.id}`}
+                        className="font-medium hover:text-accent"
+                      >
+                        {row.project.title}
+                      </Link>
+                      {tab !== "active" && row.debtMinor > 0 ? (
+                        <Badge variant="danger" className="ml-2">
+                          Долг
+                        </Badge>
+                      ) : null}
+                    </Td>
+                    <Td className="text-muted">
+                      {row.project.clientName ? (
+                        <Link
+                          href={`/projects${buildQuery({ tab: tabParam, view: view === defaultView ? undefined : view, q: row.project.clientName })}`}
+                          className="hover:text-text"
+                          title={`Все проекты заказчика «${row.project.clientName}»`}
+                        >
+                          {row.project.clientName}
+                        </Link>
+                      ) : (
+                        "—"
+                      )}
+                    </Td>
+                    <Td>
+                      <StatusBadge status={row.project.status} />
+                      {tab === "active" ? (
+                        <StatusAge since={row.project.statusChangedAt} className="ml-2" />
+                      ) : null}
+                    </Td>
+                    <Td className="text-muted">
+                      {tab === "active" ? (
+                        <DueDate iso={row.project.deadline} mode={row.project.deadlineMode} />
+                      ) : (
+                        formatArchivedDate(row.project.archivedAt)
+                      )}
+                    </Td>
+                    <Td className="text-right tabular text-muted">
+                      {row.project.unitsTotal
+                        ? `${row.project.unitsDone}/${row.project.unitsTotal}`
+                        : "—"}
+                    </Td>
+                    <Td className="text-right">
+                      <Money minor={row.earnedMinor} currency={row.project.currency} />
+                    </Td>
+                    <Td className="text-right">
+                      <Money minor={row.paidMinor} currency={row.project.currency} />
+                    </Td>
+                    <Td className="text-right">
+                      {row.debtMinor > 0 ? (
+                        <Money
+                          minor={row.debtMinor}
+                          currency={row.project.currency}
+                          className="font-medium text-danger"
+                        />
+                      ) : (
+                        <span className="text-muted">—</span>
+                      )}
+                    </Td>
+                    <Td>
+                      <div className="opacity-80 transition-opacity sm:opacity-45 sm:group-hover:opacity-100 focus-within:opacity-100">
+                        <ConfirmButton
+                          action={deleteProject}
+                          fields={{ id: row.project.id }}
+                          label="Удалить"
+                          title={`Удалить «${row.project.title}»`}
+                          icon={<Trash2 className="h-3.5 w-3.5" />}
+                          iconOnly
+                          confirmTitle={`Удалить «${row.project.title}»?`}
+                          confirmText="Исчезнет всё: доплаты, платежи, часы и правки. Отменить это будет нельзя."
+                          details={[
+                            {
+                              label: `Стоимость: ${formatMoney(row.earnedMinor, isCurrency(row.project.currency) ? row.project.currency : "RUB")}`,
+                            },
+                            row.debtMinor > 0
+                              ? {
+                                  label: `Долг: ${formatMoney(row.debtMinor, isCurrency(row.project.currency) ? row.project.currency : "RUB")}`,
+                                }
+                              : { label: "Долга нет", muted: true },
+                            row.hours > 0
+                              ? { label: pluralHours(row.hours), muted: true }
+                              : { label: "Часов нет", muted: true },
+                          ]}
+                          destructive
+                          variant="ghost"
+                          size="sm"
+                          successText="Проект удалён"
+                        />
+                      </div>
+                    </Td>
+                  </Tr>
+                ))}
+              </tbody>
+            </Table>
+          </div>
+        </>
       ) : (
         <ProjectsKanban
           rows={rows}

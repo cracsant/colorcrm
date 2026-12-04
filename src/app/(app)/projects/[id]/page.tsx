@@ -124,7 +124,7 @@ export default async function ProjectDetailPage({ params }: { params: Promise<{ 
     );
 
   return (
-    <div className="max-w-6xl space-y-4">
+    <div className="max-w-6xl min-w-0 space-y-4">
       <Link
         href={backHref}
         className="inline-flex items-center gap-1 text-sm text-muted transition-colors hover:text-text"
@@ -230,13 +230,13 @@ export default async function ProjectDetailPage({ params }: { params: Promise<{ 
       ) : null}
 
       {/* Двухколоночная рабочая сетка: слева Деньги (7/12), справа Производство (5/12) */}
-      <div className="grid items-start gap-4 lg:grid-cols-12">
-        <Card className="border-l-2 border-l-accent lg:col-span-7">
+      <div className="grid min-w-0 items-start gap-4 lg:grid-cols-12">
+        <Card className="min-w-0 border-l-2 border-l-accent lg:col-span-7">
           <CardHeader className="flex flex-wrap items-center justify-between gap-2">
             <CardTitle className="flex items-center gap-2">
               Деньги <PaymentStateBadge state={paymentState} />
             </CardTitle>
-            <div className="flex gap-2">
+            <div className="flex flex-wrap gap-2">
               <ExtraDialog projectId={project.id} />
               <PaymentDialog
                 projects={projectOptions}
@@ -277,7 +277,7 @@ export default async function ProjectDetailPage({ params }: { params: Promise<{ 
               </div>
             </div>
 
-            <div className="rounded-md border border-border px-3 py-2 text-sm">
+            <div className="break-words rounded-md border border-border px-3 py-2 text-sm">
               <span className="text-muted">
                 {BILLING_TYPE_LABEL[project.billingType] ?? project.billingType}:{" "}
               </span>
@@ -292,18 +292,50 @@ export default async function ProjectDetailPage({ params }: { params: Promise<{ 
                   {extras.map((extra) => (
                     <div
                       key={extra.id}
-                      className="group flex items-center justify-between gap-3 px-3 py-2 transition-colors hover:bg-surface-2/60"
+                      className="group px-3 py-2.5 transition-colors hover:bg-surface-2/60"
                     >
-                      <div className="min-w-0">
-                        <p className="truncate text-sm">{extra.title}</p>
-                        <p className="text-xs text-muted">
+                      <div className="flex items-start justify-between gap-2 sm:items-center">
+                        <div className="min-w-0 flex-1">
+                          <p className="break-words text-sm">{extra.title}</p>
+                          <p className="mt-0.5 hidden break-words text-xs text-muted sm:block">
+                            {formatDateSmart(extra.date)}
+                            {extra.note ? ` · ${extra.note}` : ""}
+                          </p>
+                        </div>
+                        <div className="flex shrink-0 items-center gap-1.5">
+                          <Money
+                            minor={extra.amountMinor}
+                            currency={project.currency}
+                            className="whitespace-nowrap text-sm font-medium sm:font-normal"
+                          />
+                          <div className="hidden items-center gap-0.5 opacity-55 transition-opacity group-hover:opacity-100 focus-within:opacity-100 sm:flex">
+                            <ExtraDialog projectId={project.id} extra={extra} />
+                            <ConfirmButton
+                              action={deleteExtra}
+                              fields={{ id: extra.id, projectId: project.id }}
+                              label="Удалить"
+                              title="Удалить доплату"
+                              ariaLabel={`Удалить доплату «${extra.title}»`}
+                              icon={<Trash2 className="h-3.5 w-3.5" />}
+                              iconOnly
+                              confirmTitle={`Удалить доплату «${extra.title}»?`}
+                              details={[
+                                { label: `Сумма: ${formatMoney(extra.amountMinor, currency)}` },
+                                { label: `Дата: ${formatDateSmart(extra.date)}`, muted: true },
+                              ]}
+                              destructive
+                              variant="ghost"
+                            />
+                          </div>
+                        </div>
+                      </div>
+
+                      <div className="mt-1 flex items-center justify-between gap-2 sm:hidden">
+                        <p className="min-w-0 flex-1 break-words text-xs text-muted">
                           {formatDateSmart(extra.date)}
                           {extra.note ? ` · ${extra.note}` : ""}
                         </p>
-                      </div>
-                      <div className="flex shrink-0 items-center gap-1.5">
-                        <Money minor={extra.amountMinor} currency={project.currency} />
-                        <div className="flex items-center gap-0.5 opacity-85 transition-opacity sm:opacity-55 sm:group-hover:opacity-100 focus-within:opacity-100">
+                        <div className="flex shrink-0 items-center gap-0.5">
                           <ExtraDialog projectId={project.id} extra={extra} />
                           <ConfirmButton
                             action={deleteExtra}
@@ -335,35 +367,79 @@ export default async function ProjectDetailPage({ params }: { params: Promise<{ 
             <div className="space-y-1.5">
               <p className="text-xs font-medium uppercase tracking-wide text-muted">Платежи</p>
               {payments.length > 0 ? (
-                <div className="space-y-0.5">
+                <div className="divide-y divide-border/60 rounded-md border border-border/60 sm:divide-y-0 sm:border-0">
                   {payments.map((payment) => (
                     <div
                       key={payment.id}
-                      className="group flex items-center justify-between gap-2 rounded-md px-2 py-1.5 text-sm transition-colors hover:bg-surface-2/60"
+                      className="group px-2.5 py-2 text-sm transition-colors hover:bg-surface-2/60 sm:rounded-md sm:px-2 sm:py-1.5"
                     >
-                      <span className="min-w-0 truncate text-muted">
-                        <span className="tabular text-text/90">
-                          {formatDateSmart(payment.paidAt)}
-                        </span>
-                        {" · "}
-                        {PAYMENT_METHOD_LABEL[payment.method] ?? payment.method}
-                        {payment.note ? ` · ${payment.note}` : ""}
-                      </span>
-                      <span className="flex shrink-0 items-center gap-1.5">
-                        <span className="flex flex-col items-end">
-                          <Money minor={payment.amountMinor} currency={payment.currency} />
-                          {payment.currency !== project.currency &&
-                          payment.fxRateToProject != null ? (
-                            <span className="text-xs tabular text-muted">
-                              курс {payment.fxRateToProject} →{" "}
-                              <Money
-                                minor={Math.round(payment.amountMinor * payment.fxRateToProject)}
-                                currency={currency}
-                              />
+                      <div className="flex items-start justify-between gap-2 sm:items-center">
+                        <div className="min-w-0 flex-1">
+                          <p className="text-muted">
+                            <span className="tabular text-text/90">
+                              {formatDateSmart(payment.paidAt)}
                             </span>
+                            {" · "}
+                            <span>{PAYMENT_METHOD_LABEL[payment.method] ?? payment.method}</span>
+                          </p>
+                          {payment.note ? (
+                            <p className="mt-0.5 hidden break-words text-xs text-muted sm:block">
+                              {payment.note}
+                            </p>
                           ) : null}
-                        </span>
-                        <span className="flex items-center gap-0.5 opacity-85 transition-opacity sm:opacity-55 sm:group-hover:opacity-100 focus-within:opacity-100">
+                        </div>
+                        <div className="flex shrink-0 items-center gap-1.5">
+                          <div className="flex flex-col items-end">
+                            <Money
+                              minor={payment.amountMinor}
+                              currency={payment.currency}
+                              className="whitespace-nowrap font-medium"
+                            />
+                            {payment.currency !== project.currency &&
+                            payment.fxRateToProject != null ? (
+                              <span className="whitespace-nowrap text-xs tabular text-muted">
+                                курс {payment.fxRateToProject} →{" "}
+                                <Money
+                                  minor={Math.round(payment.amountMinor * payment.fxRateToProject)}
+                                  currency={currency}
+                                />
+                              </span>
+                            ) : null}
+                          </div>
+                          <div className="hidden items-center gap-0.5 opacity-55 transition-opacity group-hover:opacity-100 focus-within:opacity-100 sm:flex">
+                            <PaymentDialog
+                              projects={projectOptions}
+                              projectId={project.id}
+                              payment={payment}
+                            />
+                            <ConfirmButton
+                              action={deletePayment}
+                              fields={{ id: payment.id, projectId: project.id }}
+                              label="Удалить"
+                              title="Удалить платёж"
+                              ariaLabel="Удалить платёж"
+                              icon={<Trash2 className="h-3.5 w-3.5" />}
+                              iconOnly
+                              confirmTitle="Удалить платёж?"
+                              details={[
+                                {
+                                  label: `Сумма: ${formatMoney(payment.amountMinor, isCurrency(payment.currency) ? payment.currency : "RUB")}`,
+                                },
+                                { label: `Дата: ${formatDateSmart(payment.paidAt)}`, muted: true },
+                                { label: "Долг проекта вырастет на эту сумму", muted: true },
+                              ]}
+                              destructive
+                              variant="ghost"
+                            />
+                          </div>
+                        </div>
+                      </div>
+
+                      <div className="mt-1 flex items-center justify-between gap-2 sm:hidden">
+                        <p className="min-w-0 flex-1 break-words text-xs text-muted">
+                          {payment.note ?? ""}
+                        </p>
+                        <div className="flex shrink-0 items-center gap-0.5">
                           <PaymentDialog
                             projects={projectOptions}
                             projectId={project.id}
@@ -388,8 +464,8 @@ export default async function ProjectDetailPage({ params }: { params: Promise<{ 
                             destructive
                             variant="ghost"
                           />
-                        </span>
-                      </span>
+                        </div>
+                      </div>
                     </div>
                   ))}
                 </div>
@@ -401,7 +477,7 @@ export default async function ProjectDetailPage({ params }: { params: Promise<{ 
         </Card>
 
         {/* Правая колонка: Сроки, Объём, Часы, Правки, Заметки */}
-        <div className="space-y-4 lg:col-span-5">
+        <div className="min-w-0 space-y-4 lg:col-span-5">
           <Card>
             <CardHeader>
               <CardTitle>Сроки и объём</CardTitle>
@@ -464,14 +540,20 @@ export default async function ProjectDetailPage({ params }: { params: Promise<{ 
                   {timeEntries.map((entry) => (
                     <div
                       key={entry.id}
-                      className="group flex items-center justify-between gap-2 rounded-md px-2 py-1.5 text-sm transition-colors hover:bg-surface-2/60"
+                      className="group flex items-start justify-between gap-2 rounded-md px-2 py-1.5 text-sm transition-colors hover:bg-surface-2/60 sm:items-center"
                     >
-                      <span className="min-w-0 truncate text-muted">
-                        <span className="tabular text-text/90">{formatDateSmart(entry.date)}</span>
-                        {" · "}
-                        <span className="tabular">{entry.hours} ч</span>
-                        {entry.note ? ` · ${entry.note}` : ""}
-                      </span>
+                      <div className="min-w-0 flex-1">
+                        <p className="text-muted">
+                          <span className="tabular text-text/90">
+                            {formatDateSmart(entry.date)}
+                          </span>
+                          {" · "}
+                          <span className="tabular font-medium text-text/90">{entry.hours} ч</span>
+                        </p>
+                        {entry.note ? (
+                          <p className="mt-0.5 break-words text-xs text-muted">{entry.note}</p>
+                        ) : null}
+                      </div>
                       <span className="flex shrink-0 items-center gap-0.5 opacity-85 transition-opacity sm:opacity-55 sm:group-hover:opacity-100 focus-within:opacity-100">
                         <TimeEntryDialog
                           projects={projectOptions}
@@ -515,18 +597,22 @@ export default async function ProjectDetailPage({ params }: { params: Promise<{ 
                   {revisions.map((revision) => (
                     <div
                       key={revision.id}
-                      className="group flex items-center justify-between gap-2 rounded-md px-2 py-1.5 text-sm transition-colors hover:bg-surface-2/60"
+                      className="group flex items-start justify-between gap-2 rounded-md px-2 py-1.5 text-sm transition-colors hover:bg-surface-2/60 sm:items-center"
                     >
-                      <span className="min-w-0 truncate text-muted">
-                        <span className="text-text/90">Круг {revision.roundNumber}</span>
-                        {" · "}
-                        {revision.isPaid ? (
-                          <span className="text-warning">платно</span>
-                        ) : (
-                          "бесплатно"
-                        )}
-                        {revision.note ? ` · ${revision.note}` : ""}
-                      </span>
+                      <div className="min-w-0 flex-1">
+                        <p className="text-muted">
+                          <span className="text-text/90">Круг {revision.roundNumber}</span>
+                          {" · "}
+                          {revision.isPaid ? (
+                            <span className="text-warning">платно</span>
+                          ) : (
+                            "бесплатно"
+                          )}
+                        </p>
+                        {revision.note ? (
+                          <p className="mt-0.5 break-words text-xs text-muted">{revision.note}</p>
+                        ) : null}
+                      </div>
                       <span className="flex shrink-0 items-center gap-0.5 opacity-85 transition-opacity sm:opacity-55 sm:group-hover:opacity-100 focus-within:opacity-100">
                         <RevisionDialog projectId={project.id} revision={revision} />
                         <ConfirmButton

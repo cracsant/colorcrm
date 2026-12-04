@@ -127,7 +127,7 @@ export function ProjectsKanban({
   const singleColumn = statuses.length === 1;
 
   return (
-    <div className="flex gap-3 overflow-x-auto pb-2">
+    <div className="flex snap-x snap-mandatory gap-3 overflow-x-auto pb-2 sm:snap-none">
       {statuses.map((statusKey) => {
         const columnItems = items.filter((row) => row.project.status === statusKey);
         const isDragOver = enableDrag && dragOverStatus === statusKey;
@@ -140,8 +140,10 @@ export function ProjectsKanban({
             onDragLeave={(event) => handleDragLeave(event, statusKey)}
             onDrop={(event) => handleDrop(event, statusKey)}
             className={cn(
-              "flex flex-col rounded-lg border border-border transition-colors",
-              singleColumn ? "w-80 shrink-0" : "min-w-[215px] flex-1",
+              "flex snap-start flex-col rounded-lg border border-border transition-colors",
+              singleColumn
+                ? "w-full sm:w-80 sm:shrink-0"
+                : "w-[82vw] max-w-[300px] shrink-0 sm:w-auto sm:max-w-none sm:min-w-[215px] sm:flex-1",
               isClientHold ? "bg-surface/40" : "bg-surface/80",
               isDragOver && "bg-accent/5 ring-1 ring-accent",
             )}

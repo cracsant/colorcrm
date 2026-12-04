@@ -42,14 +42,16 @@ function ProjectRow({
   actions?: React.ReactNode;
 }) {
   return (
-    <li className="flex flex-wrap items-center justify-between gap-2 rounded-md px-2 py-2 transition-colors hover:bg-surface-2 sm:flex-nowrap">
+    <li className="flex min-w-0 flex-wrap items-center justify-between gap-2 rounded-md px-2 py-2 transition-colors hover:bg-surface-2 sm:flex-nowrap">
       <Link
         href={`/projects/${row.project.id}`}
-        className="flex min-w-0 flex-1 items-center justify-between gap-3"
+        className="flex min-w-0 flex-1 flex-wrap items-start justify-between gap-x-3 gap-y-1.5 sm:flex-nowrap sm:items-center"
       >
-        <div className="min-w-0">
-          <div className="flex items-center gap-2">
-            <p className="truncate text-sm font-medium">{row.project.title}</p>
+        <div className="min-w-0 flex-1">
+          <div className="flex flex-wrap items-center gap-1.5">
+            <p className="break-words text-sm font-medium leading-snug sm:truncate">
+              {row.project.title}
+            </p>
             {badge}
           </div>
           <p className="mt-0.5 truncate text-xs text-muted">
@@ -57,7 +59,7 @@ function ProjectRow({
             {row.project.unitsTotal ? ` · ${row.project.unitsDone}/${row.project.unitsTotal}` : ""}
           </p>
         </div>
-        {trailing}
+        {trailing ? <div className="shrink-0">{trailing}</div> : null}
       </Link>
       {actions ? (
         <div className="flex w-full shrink-0 items-center justify-end gap-1.5 sm:w-auto">
@@ -110,7 +112,7 @@ export default function DashboardPage() {
   }
 
   return (
-    <div className="max-w-6xl">
+    <div className="max-w-6xl min-w-0">
       <PageHeader title="Сегодня" description="Что требует внимания, кто ждёт и кто должен" />
 
       {isEmpty ? (
@@ -124,15 +126,15 @@ export default function DashboardPage() {
         />
       ) : (
         <div className="space-y-5">
-          {/* KPI-полоса: вся картина за пару секунд */}
-          <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-            <div className="rounded-lg border border-border bg-surface px-4 py-3">
+          {/* KPI-полоса: вся картина за пару секунд (2×2 на телефоне, 4 в ряд на десктопе) */}
+          <div className="grid grid-cols-2 gap-2.5 sm:gap-3 lg:grid-cols-4">
+            <div className="min-w-0 rounded-lg border border-border bg-surface px-3.5 py-2.5 sm:px-4 sm:py-3">
               <p className="text-xs text-muted">Ждут меня</p>
               <p className="mt-1 text-2xl font-semibold tabular">{awaitingMe.length}</p>
               <p className="mt-0.5 text-xs text-muted">в работе, правках, сдаче</p>
             </div>
 
-            <div className="rounded-lg border border-border bg-surface px-4 py-3">
+            <div className="min-w-0 rounded-lg border border-border bg-surface px-3.5 py-2.5 sm:px-4 sm:py-3">
               <p className="text-xs text-muted">Ждут заказчика</p>
               <p className="mt-1 text-2xl font-semibold tabular">{awaitingClient.length}</p>
               <p className="mt-0.5 text-xs text-muted">материал и проверка</p>
@@ -140,7 +142,7 @@ export default function DashboardPage() {
 
             <div
               className={cn(
-                "rounded-lg border border-border bg-surface px-4 py-3",
+                "min-w-0 rounded-lg border border-border bg-surface px-3.5 py-2.5 sm:px-4 sm:py-3",
                 hasOverdue
                   ? "border-l-2 border-l-danger"
                   : urgentUniqueCount > 0
@@ -166,13 +168,13 @@ export default function DashboardPage() {
               </p>
             </div>
 
-            <div className="rounded-lg border border-border bg-surface px-4 py-3">
-              <div className="flex items-center justify-between gap-2">
+            <div className="min-w-0 rounded-lg border border-border bg-surface px-3.5 py-2.5 sm:px-4 sm:py-3">
+              <div className="flex flex-wrap items-center justify-between gap-1">
                 <p className="text-xs text-muted">Должны мне</p>
                 {totalDebtorsCount > 0 ? (
                   <Link
                     href="/finance#debtors"
-                    className="text-[11px] text-muted hover:text-accent"
+                    className="whitespace-nowrap text-[11px] text-muted hover:text-accent"
                   >
                     {pluralProjects(totalDebtorsCount)} →
                   </Link>
@@ -186,11 +188,14 @@ export default function DashboardPage() {
               ) : (
                 <div className="mt-1 space-y-0.5">
                   {debtEntries.map(([currency, total]) => (
-                    <div key={currency} className="flex items-baseline justify-between gap-2">
+                    <div
+                      key={currency}
+                      className="flex flex-wrap items-baseline justify-between gap-x-2 gap-y-0.5"
+                    >
                       <Money
                         minor={total.total}
                         currency={currency}
-                        className="text-lg font-semibold leading-tight"
+                        className="text-base font-semibold leading-tight sm:text-lg"
                       />
                       {total.overdue > 0 ? (
                         <span className="text-[11px] text-danger">
@@ -299,8 +304,8 @@ export default function DashboardPage() {
           ) : null}
 
           {/* Основная двухколоночная сетка 60/40 */}
-          <div className="grid gap-4 lg:grid-cols-12">
-            <Card className="lg:col-span-7">
+          <div className="grid min-w-0 gap-4 lg:grid-cols-12">
+            <Card className="min-w-0 lg:col-span-7">
               <CardHeader>
                 <CardTitle className="flex items-center gap-2">
                   <Inbox className="h-4 w-4 text-accent" /> Ждут меня ({awaitingMe.length})
@@ -366,7 +371,7 @@ export default function DashboardPage() {
               </CardContent>
             </Card>
 
-            <div className="space-y-4 lg:col-span-5">
+            <div className="min-w-0 space-y-4 lg:col-span-5">
               <Card>
                 <CardHeader>
                   <CardTitle className="flex items-center gap-2">

@@ -48,6 +48,8 @@ COPY --from=builder --chown=1001:1001 /app/public ./public
 COPY --from=builder --chown=1001:1001 /app/.next/standalone ./
 COPY --from=builder --chown=1001:1001 /app/.next/static ./.next/static
 COPY --from=builder --chown=1001:1001 /app/drizzle ./drizzle
+# Гарантируем права на чтение /app для любого UID (например, user: "1000:1000" в docker-compose.yml).
+RUN chmod -R a+rX /app
 
 USER 1001:1001
 

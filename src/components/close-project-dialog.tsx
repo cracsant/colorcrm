@@ -10,14 +10,15 @@ import { Dialog } from "@/components/ui/dialog";
 import { Field } from "@/components/ui/field";
 import { Input, Select } from "@/components/ui/input";
 import {
-  isAuthExpiredMessage,
+  isAuthExpiredResult,
   redirectIfUnauthenticated,
   redirectToLogin,
 } from "@/lib/actions/client";
 import { closeProject } from "@/lib/actions/projects";
-import { PAYMENT_METHODS, PAYMENT_METHOD_LABEL } from "@/lib/constants";
+import { getPaymentMethodLabel, PAYMENT_METHODS } from "@/lib/constants";
 import { todayISO } from "@/lib/dates";
-import { isCurrency } from "@/lib/money";
+import { useI18n } from "@/lib/i18n/client";
+import { formatMoney, isCurrency } from "@/lib/money";
 
 const LAST_METHOD_STORAGE_KEY = "colorcrm:last-payment-method";
 
@@ -38,7 +39,7 @@ export function CloseProjectDialog({
   currency,
   debtMinor,
   variant = "secondary",
-  label = "Закрыть проект",
+  label,
   compact = false,
   className,
 }: {
@@ -52,6 +53,8 @@ export function CloseProjectDialog({
   className?: string;
 }) {
   const router = useRouter();
+  const { locale, dict } = useI18n();
+  const d = dict.dialogs.closeProject;
   const [open, setOpen] = useState(false);
   const [method, setMethod] = useState<string>(readInitialMethod);
   const [paidAt, setPaidAt] = useState<string>(todayISO);
@@ -59,6 +62,7 @@ export function CloseProjectDialog({
 
   const safeCurrency = isCurrency(currency) ? currency : "RUB";
   const hasDebt = debtMinor > 0;
+  const formattedDebt = formatMoney(debtMinor, safeCurrency, locale);
 
   function handleOpenChange(nextOpen: boolean) {
     setOpen(nextOpen);
@@ -84,22 +88,22 @@ export function CloseProjectDialog({
             }
           }
           setOpen(false);
-          toast.success(
-            result.data?.paymentRecorded ? "Проект закрыт, оплата записана" : "Проект закрыт",
-          );
+          toast.success(result.data?.paymentRecorded ? d.closedWithPaymentToast : d.closedToast);
           router.refresh();
-        } else if (isAuthExpiredMessage(result.error)) {
+        } else if (isAuthExpiredResult(result)) {
           toast.error(result.error);
           redirectToLogin();
         } else {
           toast.error(result.error);
         }
       } catch {
-        if (await redirectIfUnauthenticated()) return;
-        toast.error("Не удалось закрыть проект");
+        if (await redirectIfUnauthenticated(locale)) return;
+        toast.error(d.closeError);
       }
     });
   }
+
+  const buttonLabel = compact ? dict.dashboard.closeButton : (label ?? d.confirmButton);
 
   return (
     <>
@@ -112,39 +116,40 @@ export function CloseProjectDialog({
         disabled={pending}
       >
         {!compact ? <CheckCircle2 className="h-3.5 w-3.5" /> : null}
-        {compact ? "Закрыть" : label}
+        {buttonLabel}
       </Button>
 
       <Dialog
         open={open}
         onOpenChange={handleOpenChange}
-        title={`Закрыть «${projectTitle}»`}
-        description="Проект перейдёт в статус «Сдача» и переедет во вкладку «Завершённые»."
+        title={d.title(projectTitle)}
+        description={d.description}
       >
         <div className="space-y-4 text-sm">
           {hasDebt ? (
             <>
-              <div className="rounded-md bg-surface-2 px-3 py-2.5">
-                <p className="text-xs text-muted">Остаток долга</p>
+              <div className="rounded-xl border border-border bg-surface-2/80 px-3.5 py-3">
+                <p className="text-xs text-muted">{d.debtInfoPrefix}</p>
                 <p className="mt-0.5 text-base font-semibold tabular">
                   <Money minor={debtMinor} currency={safeCurrency} />
                 </p>
                 <p className="mt-1 text-xs text-muted">
-                  Если закрыть с долгом, проект останется в разделе «Дебиторка» до оплаты.
+                  {d.debtInfoPrefix} <Money minor={debtMinor} currency={safeCurrency} />
+                  {d.debtInfoSuffix}
                 </p>
               </div>
 
               <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-                <Field label="Способ оплаты (если записать)">
+                <Field label={d.methodLabel}>
                   <Select value={method} onChange={(event) => setMethod(event.target.value)}>
                     {PAYMENT_METHODS.map((item) => (
                       <option key={item} value={item}>
-                        {PAYMENT_METHOD_LABEL[item]}
+                        {getPaymentMethodLabel(item, locale)}
                       </option>
                     ))}
                   </Select>
                 </Field>
-                <Field label="Дата платежа">
+                <Field label={d.paidAtLabel}>
                   <Input
                     type="date"
                     value={paidAt}
@@ -154,7 +159,7 @@ export function CloseProjectDialog({
               </div>
             </>
           ) : (
-            <p className="text-muted">Долга по проекту нет. Можно завершать.</p>
+            <p className="text-muted">{d.noDebtInfo}</p>
           )}
 
           <div className="flex flex-wrap justify-end gap-2 pt-1">
@@ -164,7 +169,7 @@ export function CloseProjectDialog({
               onClick={() => handleOpenChange(false)}
               disabled={pending}
             >
-              Отмена
+              {dict.common.cancel}
             </Button>
             {hasDebt ? (
               <>
@@ -174,7 +179,7 @@ export function CloseProjectDialog({
                   onClick={() => submit(false)}
                   disabled={pending}
                 >
-                  Закрыть с долгом
+                  {d.confirmButton}
                 </Button>
                 <Button
                   type="button"
@@ -182,14 +187,7 @@ export function CloseProjectDialog({
                   onClick={() => submit(true)}
                   disabled={pending}
                 >
-                  {pending ? (
-                    "Закрываю…"
-                  ) : (
-                    <>
-                      Закрыть и записать оплату (
-                      <Money minor={debtMinor} currency={safeCurrency} />)
-                    </>
-                  )}
+                  {pending ? d.closingButton : d.recordPaymentToggle(formattedDebt)}
                 </Button>
               </>
             ) : (
@@ -199,7 +197,7 @@ export function CloseProjectDialog({
                 onClick={() => submit(false)}
                 disabled={pending}
               >
-                {pending ? "Закрываю…" : "Закрыть проект"}
+                {pending ? d.closingButton : d.noDebtConfirmButton}
               </Button>
             )}
           </div>

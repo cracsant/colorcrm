@@ -19,7 +19,7 @@ export function Field({
   const Tag = as;
   return (
     <Tag className={cn("block space-y-1.5", className)}>
-      <span className="block text-sm font-medium text-text">{label}</span>
+      <span className="block text-xs font-medium text-muted">{label}</span>
       {children}
       {error ? (
         <p className="text-xs text-danger">{error}</p>

@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { LogOut } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { useI18n } from "@/lib/i18n/client";
 import { cn } from "@/lib/utils";
 
 export function LogoutButton({
@@ -12,6 +13,7 @@ export function LogoutButton({
   variant?: "sidebar" | "button";
   onBeforeLogout?: () => void;
 }) {
+  const { dict } = useI18n();
   const [pending, setPending] = useState(false);
 
   async function onLogout() {
@@ -29,7 +31,7 @@ export function LogoutButton({
     return (
       <Button type="button" variant="secondary" size="sm" onClick={onLogout} disabled={pending}>
         <LogOut className="h-4 w-4" />
-        {pending ? "Выхожу…" : "Выйти"}
+        {pending ? dict.nav.loggingOut : dict.nav.logout}
       </Button>
     );
   }
@@ -40,11 +42,11 @@ export function LogoutButton({
       onClick={onLogout}
       disabled={pending}
       className={cn(
-        "flex w-full items-center gap-3 rounded-md px-3 py-2 text-sm text-muted transition-colors hover:bg-surface-2/70 hover:text-text disabled:opacity-60",
+        "flex w-full items-center gap-2.5 rounded-lg px-3 py-2 text-sm text-muted transition-colors hover:bg-surface/80 hover:text-text disabled:opacity-60",
       )}
     >
       <LogOut className="h-4 w-4" />
-      {pending ? "Выхожу…" : "Выйти"}
+      {pending ? dict.nav.loggingOut : dict.nav.logout}
     </button>
   );
 }

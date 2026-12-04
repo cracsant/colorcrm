@@ -6,8 +6,10 @@ import { and, eq, ne } from "drizzle-orm";
 import { assertActionAuth } from "@/lib/auth-server";
 import { db } from "@/lib/db";
 import { projects, timeEntries } from "@/lib/db/schema";
+import { getDictionary } from "@/lib/i18n";
+import { getServerLocale } from "@/lib/i18n/server";
 import { MAX_PROJECT_HOURS } from "@/lib/money";
-import { fieldErrors, formToObject, timeEntrySchema } from "@/lib/validation";
+import { fieldErrors, formToObject, getValidationSchemas } from "@/lib/validation";
 import { handleActionError } from "./errors";
 import type { ActionResult } from "./types";
 
@@ -20,13 +22,16 @@ function revalidateTime(projectId: string) {
 }
 
 export async function createTimeEntry(formData: FormData): Promise<ActionResult> {
+  const locale = await getServerLocale();
+  const { errors } = getDictionary(locale);
   try {
-    const authError = await assertActionAuth();
+    const authError = await assertActionAuth(locale);
     if (authError) return authError;
 
+    const { timeEntrySchema } = getValidationSchemas(locale);
     const parsed = timeEntrySchema.safeParse(formToObject(formData));
     if (!parsed.success) {
-      return { ok: false, error: "Проверьте поля", fieldErrors: fieldErrors(parsed.error) };
+      return { ok: false, error: errors.checkFields, fieldErrors: fieldErrors(parsed.error) };
     }
 
     const existing = db
@@ -36,7 +41,7 @@ export async function createTimeEntry(formData: FormData): Promise<ActionResult>
       .all();
     const existingHours = existing.reduce((sum, entry) => sum + entry.hours, 0);
     if (existingHours + parsed.data.hours > MAX_PROJECT_HOURS) {
-      const msg = `Суммарно по проекту не больше ${MAX_PROJECT_HOURS} часов`;
+      const msg = errors.maxProjectHours(MAX_PROJECT_HOURS);
       return { ok: false, error: msg, fieldErrors: { hours: msg } };
     }
 
@@ -62,25 +67,28 @@ export async function createTimeEntry(formData: FormData): Promise<ActionResult>
     revalidateTime(parsed.data.projectId);
     return { ok: true };
   } catch (err) {
-    return handleActionError(err, "Не удалось добавить часы");
+    return handleActionError(err, errors.timeCreateFailed, locale);
   }
 }
 
 export async function updateTimeEntry(formData: FormData): Promise<ActionResult> {
+  const locale = await getServerLocale();
+  const { errors } = getDictionary(locale);
   try {
-    const authError = await assertActionAuth();
+    const authError = await assertActionAuth(locale);
     if (authError) return authError;
 
     const id = String(formData.get("id") ?? "");
-    if (!id) return { ok: false, error: "Запись не найдена" };
+    if (!id) return { ok: false, error: errors.timeEntryNotFound };
 
+    const { timeEntrySchema } = getValidationSchemas(locale);
     const parsed = timeEntrySchema.safeParse(formToObject(formData));
     if (!parsed.success) {
-      return { ok: false, error: "Проверьте поля", fieldErrors: fieldErrors(parsed.error) };
+      return { ok: false, error: errors.checkFields, fieldErrors: fieldErrors(parsed.error) };
     }
 
     const entry = db.select().from(timeEntries).where(eq(timeEntries.id, id)).get();
-    if (!entry) return { ok: false, error: "Запись не найдена" };
+    if (!entry) return { ok: false, error: errors.timeEntryNotFound };
 
     const existing = db
       .select({ hours: timeEntries.hours })
@@ -89,7 +97,7 @@ export async function updateTimeEntry(formData: FormData): Promise<ActionResult>
       .all();
     const existingHours = existing.reduce((sum, item) => sum + item.hours, 0);
     if (existingHours + parsed.data.hours > MAX_PROJECT_HOURS) {
-      const msg = `Суммарно по проекту не больше ${MAX_PROJECT_HOURS} часов`;
+      const msg = errors.maxProjectHours(MAX_PROJECT_HOURS);
       return { ok: false, error: msg, fieldErrors: { hours: msg } };
     }
 
@@ -118,22 +126,24 @@ export async function updateTimeEntry(formData: FormData): Promise<ActionResult>
     if (entry.projectId !== parsed.data.projectId) revalidateTime(parsed.data.projectId);
     return { ok: true };
   } catch (err) {
-    return handleActionError(err, "Не удалось обновить часы");
+    return handleActionError(err, errors.timeUpdateFailed, locale);
   }
 }
 
 export async function deleteTimeEntry(formData: FormData): Promise<ActionResult> {
+  const locale = await getServerLocale();
+  const { errors } = getDictionary(locale);
   try {
-    const authError = await assertActionAuth();
+    const authError = await assertActionAuth(locale);
     if (authError) return authError;
 
     const id = String(formData.get("id") ?? "");
     const projectId = String(formData.get("projectId") ?? "");
-    if (!id || !projectId) return { ok: false, error: "Запись не найдена" };
+    if (!id || !projectId) return { ok: false, error: errors.timeEntryNotFound };
 
     const entry = db.select().from(timeEntries).where(eq(timeEntries.id, id)).get();
     if (!entry || entry.projectId !== projectId) {
-      return { ok: false, error: "Запись не найдена" };
+      return { ok: false, error: errors.timeEntryNotFound };
     }
 
     db.transaction((tx) => {
@@ -143,6 +153,6 @@ export async function deleteTimeEntry(formData: FormData): Promise<ActionResult>
     revalidateTime(projectId);
     return { ok: true };
   } catch (err) {
-    return handleActionError(err, "Не удалось удалить часы");
+    return handleActionError(err, errors.timeDeleteFailed, locale);
   }
 }

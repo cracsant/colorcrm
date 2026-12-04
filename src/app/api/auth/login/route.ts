@@ -11,6 +11,7 @@ import {
   verifyCredentials,
 } from "@/lib/auth";
 import { logMisconfiguredAuthOnce } from "@/lib/auth-server";
+import { getDictionary, getLocaleFromRequest, type Dictionary } from "@/lib/i18n";
 
 export const dynamic = "force-dynamic";
 
@@ -18,13 +19,14 @@ const MAX_LOGIN_BODY_BYTES = 4096;
 const MAX_USERNAME_LEN = 256;
 const MAX_PASSWORD_LEN = 512;
 
-function formatRetryMessage(retryAfterSec: number): string {
+function formatRetryMessage(retryAfterSec: number, dict: Dictionary): string {
   const minutes = Math.max(1, Math.ceil(retryAfterSec / 60));
-  return `Слишком много неудачных попыток. Попробуйте через ${minutes} мин.`;
+  return dict.errors.rateLimitWait(minutes);
 }
 
 async function parseCredentials(
   request: Request,
+  dict: Dictionary,
 ): Promise<{ ok: true; username: string; password: string } | { ok: false; error: string }> {
   const contentType = request.headers.get("content-type") ?? "";
   try {
@@ -43,22 +45,24 @@ async function parseCredentials(
       username = String(form.get("username") ?? "");
       password = String(form.get("password") ?? "");
     } else {
-      return { ok: false, error: "Неверный формат запроса" };
+      return { ok: false, error: dict.errors.invalidRequestFormat };
     }
 
     if (username.length > MAX_USERNAME_LEN || password.length > MAX_PASSWORD_LEN) {
-      return { ok: false, error: "Слишком длинные учётные данные" };
+      return { ok: false, error: dict.errors.credentialsTooLong };
     }
     return { ok: true, username, password };
   } catch {
-    return { ok: false, error: "Неверный формат запроса" };
+    return { ok: false, error: dict.errors.invalidRequestFormat };
   }
 }
 
 export async function POST(request: Request) {
+  const dict = getDictionary(getLocaleFromRequest(request));
+
   if (!isSameOriginRequest(request.headers, request.url)) {
     return NextResponse.json(
-      { ok: false, error: "Запрос отклонён политикой источника" },
+      { ok: false, error: dict.errors.crossOriginRejected },
       { status: 403, headers: { "Cache-Control": "no-store" } },
     );
   }
@@ -66,7 +70,7 @@ export async function POST(request: Request) {
   const contentLength = Number(request.headers.get("content-length") ?? "0");
   if (Number.isFinite(contentLength) && contentLength > MAX_LOGIN_BODY_BYTES) {
     return NextResponse.json(
-      { ok: false, error: "Запрос слишком большой" },
+      { ok: false, error: dict.errors.bodyTooLarge },
       { status: 413, headers: { "Cache-Control": "no-store" } },
     );
   }
@@ -80,7 +84,7 @@ export async function POST(request: Request) {
   if (auth.mode === "misconfigured") {
     logMisconfiguredAuthOnce();
     return NextResponse.json(
-      { ok: false, error: "Сервер не настроен: не задан CRM_PASSWORD" },
+      { ok: false, error: dict.errors.serverMisconfigured },
       { status: 503, headers: { "Cache-Control": "no-store" } },
     );
   }
@@ -90,7 +94,7 @@ export async function POST(request: Request) {
   const limitCheck = limiter.check(ip);
   if (!limitCheck.allowed) {
     return NextResponse.json(
-      { ok: false, error: formatRetryMessage(limitCheck.retryAfterSec) },
+      { ok: false, error: formatRetryMessage(limitCheck.retryAfterSec, dict) },
       {
         status: 429,
         headers: {
@@ -101,7 +105,7 @@ export async function POST(request: Request) {
     );
   }
 
-  const parsed = await parseCredentials(request);
+  const parsed = await parseCredentials(request, dict);
   if (!parsed.ok) {
     return NextResponse.json(
       { ok: false, error: parsed.error },
@@ -114,7 +118,7 @@ export async function POST(request: Request) {
     const outcome = limiter.recordFailure(ip);
     if (outcome.blocked) {
       return NextResponse.json(
-        { ok: false, error: formatRetryMessage(outcome.retryAfterSec) },
+        { ok: false, error: formatRetryMessage(outcome.retryAfterSec, dict) },
         {
           status: 429,
           headers: {
@@ -125,7 +129,7 @@ export async function POST(request: Request) {
       );
     }
     return NextResponse.json(
-      { ok: false, error: "Неверный логин или пароль" },
+      { ok: false, error: dict.errors.invalidCredentials },
       { status: 401, headers: { "Cache-Control": "no-store" } },
     );
   }

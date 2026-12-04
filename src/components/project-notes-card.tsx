@@ -7,11 +7,12 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Textarea } from "@/components/ui/input";
 import {
-  isAuthExpiredMessage,
+  isAuthExpiredResult,
   redirectIfUnauthenticated,
   redirectToLogin,
 } from "@/lib/actions/client";
 import { updateProjectNotes } from "@/lib/actions/projects";
+import { useI18n } from "@/lib/i18n/client";
 import { cn } from "@/lib/utils";
 import { MAX_NOTE_LENGTH } from "@/lib/validation";
 
@@ -50,6 +51,8 @@ export function ProjectNotesCard({
   initialNotes: string | null;
 }) {
   const router = useRouter();
+  const { locale, dict } = useI18n();
+  const p = dict.projectDetail;
   const [editing, setEditing] = useState(false);
   const [notes, setNotes] = useState(initialNotes ?? "");
   const [error, setError] = useState<string | null>(null);
@@ -80,9 +83,9 @@ export function ProjectNotesCard({
         const result = await updateProjectNotes(projectId, notes);
         if (result.ok) {
           setEditing(false);
-          toast.success("Заметки сохранены");
+          toast.success(p.notesSaved);
           router.refresh();
-        } else if (isAuthExpiredMessage(result.error)) {
+        } else if (isAuthExpiredResult(result)) {
           toast.error(result.error);
           redirectToLogin();
         } else {
@@ -91,10 +94,9 @@ export function ProjectNotesCard({
           toast.error(message);
         }
       } catch {
-        if (await redirectIfUnauthenticated()) return;
-        const message = "Не удалось сохранить заметки";
-        setError(message);
-        toast.error(message);
+        if (await redirectIfUnauthenticated(locale)) return;
+        setError(p.notesError);
+        toast.error(p.notesError);
       }
     });
   }
@@ -102,10 +104,10 @@ export function ProjectNotesCard({
   return (
     <Card>
       <CardHeader className="flex items-center justify-between">
-        <CardTitle>Заметки</CardTitle>
+        <CardTitle>{p.notesTitle}</CardTitle>
         {!editing ? (
           <Button type="button" variant="ghost" size="sm" onClick={startEdit}>
-            {initialNotes ? "Изменить" : "Добавить"}
+            {initialNotes ? p.notesEditButton : dict.common.add}
           </Button>
         ) : null}
       </CardHeader>
@@ -117,7 +119,7 @@ export function ProjectNotesCard({
               onChange={(event) => setNotes(event.target.value)}
               rows={4}
               maxLength={MAX_NOTE_LENGTH}
-              placeholder="Любые детали по проекту, ссылки, комментарии…"
+              placeholder={p.notesPlaceholder}
               autoFocus
               disabled={pending}
               onKeyDown={(event) => {
@@ -133,7 +135,7 @@ export function ProjectNotesCard({
             {error ? <p className="text-sm text-danger">{error}</p> : null}
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div className="flex items-center gap-3 text-xs text-muted">
-                <span>Ctrl+Enter — сохранить</span>
+                <span>{p.notesCtrlEnterHint}</span>
                 <span
                   className={cn(
                     "tabular",
@@ -145,10 +147,10 @@ export function ProjectNotesCard({
               </div>
               <div className="flex gap-2">
                 <Button type="button" variant="ghost" size="sm" onClick={cancel} disabled={pending}>
-                  Отмена
+                  {dict.common.cancel}
                 </Button>
                 <Button type="button" size="sm" onClick={save} disabled={pending}>
-                  {pending ? "Сохраняю…" : "Сохранить"}
+                  {pending ? dict.common.saving : dict.common.save}
                 </Button>
               </div>
             </div>
@@ -156,8 +158,8 @@ export function ProjectNotesCard({
         ) : initialNotes ? (
           <div
             onDoubleClick={startEdit}
-            title="Двойной клик — редактировать"
-            className="select-text whitespace-pre-wrap break-words rounded-md px-2 py-1.5 text-sm text-text/90"
+            title={p.notesDoubleClickHint}
+            className="select-text whitespace-pre-wrap break-words rounded-lg px-2 py-1.5 text-sm text-text/90"
           >
             {renderNotesWithLinks(initialNotes)}
           </div>
@@ -165,10 +167,9 @@ export function ProjectNotesCard({
           <button
             type="button"
             onClick={startEdit}
-            title="Нажми, чтобы добавить заметки"
-            className="block w-full rounded-md px-2 py-1.5 text-left transition-colors hover:bg-surface-2/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
+            className="block w-full rounded-lg px-2 py-1.5 text-left transition-colors hover:bg-surface-2/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
           >
-            <p className="text-sm text-muted">Заметок нет — нажми, чтобы добавить…</p>
+            <p className="text-sm text-muted">{p.notesEmpty}</p>
           </button>
         )}
       </CardContent>

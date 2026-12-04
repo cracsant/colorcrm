@@ -11,24 +11,29 @@ import { Field } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
 import { confirmDatabaseImport } from "@/lib/actions/backup";
 import {
-  isAuthExpiredMessage,
+  isAuthExpiredResult,
   redirectIfUnauthenticated,
   redirectToLogin,
 } from "@/lib/actions/client";
 import type { ImportPreview } from "@/lib/backup-transfer";
+import type { Locale } from "@/lib/i18n";
+import { useI18n } from "@/lib/i18n/client";
 import { cn } from "@/lib/utils";
 
-const CONFIRM_WORD = "импортировать";
-
-function formatFileSize(bytes: number): string {
+function formatFileSize(bytes: number, locale: Locale): string {
+  const mbUnit = locale === "en" ? "MB" : "МБ";
+  const kbUnit = locale === "en" ? "KB" : "КБ";
   if (bytes >= 1024 * 1024) {
-    return `${(bytes / (1024 * 1024)).toFixed(2)} МБ`;
+    return `${(bytes / (1024 * 1024)).toFixed(2)} ${mbUnit}`;
   }
-  return `${Math.max(1, Math.round(bytes / 1024))} КБ`;
+  return `${Math.max(1, Math.round(bytes / 1024))} ${kbUnit}`;
 }
 
 export function ImportBackupDialog() {
   const router = useRouter();
+  const { locale, dict } = useI18n();
+  const d = dict.dialogs.importBackup;
+  const r = dict.dialogs.restoreBackup;
   const inputRef = useRef<HTMLInputElement>(null);
   const [open, setOpen] = useState(false);
   const [selectedFile, setSelectedFile] = useState<File | null>(null);
@@ -40,7 +45,7 @@ export function ImportBackupDialog() {
   const [restarting, setRestarting] = useState(false);
   const [pending, startTransition] = useTransition();
 
-  const readyToConfirm = typed.trim().toLowerCase() === CONFIRM_WORD;
+  const readyToConfirm = typed.trim().toLowerCase() === d.confirmWord;
 
   function cleanupStagingOnServer() {
     fetch("/api/backup/import", { method: "DELETE" }).catch(() => {
@@ -90,10 +95,10 @@ export function ImportBackupDialog() {
         setPreview(data.preview);
         setTyped("");
       } else {
-        setUploadError((data && !data.ok && data.error) || "Не удалось проверить файл базы данных");
+        setUploadError((data && !data.ok && data.error) || d.uploadError);
       }
     } catch {
-      setUploadError("Не удалось загрузить файл на сервер");
+      setUploadError(d.networkError);
     } finally {
       setUploading(false);
     }
@@ -107,7 +112,7 @@ export function ImportBackupDialog() {
       try {
         const result = await confirmDatabaseImport(token);
         if (!result.ok) {
-          if (isAuthExpiredMessage(result.error)) {
+          if (isAuthExpiredResult(result)) {
             toast.error(result.error);
             redirectToLogin();
             return;
@@ -118,7 +123,7 @@ export function ImportBackupDialog() {
 
         if (result.data?.autoRestart) {
           setRestarting(true);
-          toast.message("Перезапускаю сервер для применения базы…");
+          toast.message(d.restartQueuedToast);
           const backUp = await waitForServerRestart();
           if (backUp) {
             window.location.reload();
@@ -126,52 +131,49 @@ export function ImportBackupDialog() {
             setRestarting(false);
             setOpen(false);
             resetState(false);
-            toast.warning("Сервер ещё перезапускается — обновите страницу через пару секунд.");
+            toast.warning(r.restartingTimeoutWarning);
           }
         } else {
           setOpen(false);
           resetState(false);
-          toast.success("Импорт заказан", {
-            description: "Перезапустите сервер, чтобы импортированная база применилась при старте.",
-          });
+          toast.success(d.manualQueuedToast);
           router.refresh();
         }
       } catch {
-        if (await redirectIfUnauthenticated()) return;
-        toast.error("Не удалось применить импортированную базу");
+        if (await redirectIfUnauthenticated(locale)) return;
+        toast.error(d.applyError);
       }
     });
   }
 
   return (
     <>
-      <Button variant="secondary" size="sm" onClick={() => handleOpenChange(true)}>
-        <Upload className="h-4 w-4" /> Импортировать .db
+      <Button
+        variant="secondary"
+        size="sm"
+        onClick={() => handleOpenChange(true)}
+        title={d.triggerTitle}
+      >
+        <Upload className="h-4 w-4" /> {d.triggerButton}
       </Button>
 
       <Dialog
         open={open}
         onOpenChange={handleOpenChange}
-        title="Импорт базы данных"
-        description="Перенос со старой версии или восстановление из локальной копии (.db)"
+        title={d.dialogTitle}
+        description={d.dialogDescription}
       >
         {restarting ? (
           <div className="flex flex-col items-center gap-3 py-6 text-center text-sm">
             <Loader2 className="h-6 w-6 animate-spin text-accent" />
-            <p className="font-medium">Перезапускаю сервер для применения базы…</p>
-            <p className="text-xs text-muted">
-              Обычно это занимает 2–3 секунды. Страница обновится автоматически.
-            </p>
+            <p className="font-medium">{r.restartingOverlayTitle}</p>
+            <p className="text-xs text-muted">{r.restartingOverlaySubtitle}</p>
           </div>
         ) : !preview ? (
           <div className="space-y-4 text-sm">
-            <div className="rounded-md border border-border bg-surface-2 p-3 text-xs text-muted">
-              <p className="font-medium text-text">Переносите данные из старой Windows-версии?</p>
-              <p className="mt-1">
-                Откройте старую CRM → «Настройки» → «Сделать копию» и выберите свежий файл из папки{" "}
-                <code className="rounded bg-surface px-1 text-text/90">data\backups\</code> — в нём
-                гарантированно собраны все данные в одном файле.
-              </p>
+            <div className="rounded-xl border border-border bg-surface-2/60 p-3 text-xs text-muted">
+              <p className="font-medium text-text">{d.windowsHintTitle}</p>
+              <p className="mt-1">{d.windowsHintBody}</p>
             </div>
 
             <div className="space-y-2">
@@ -196,10 +198,10 @@ export function ImportBackupDialog() {
                   }
                 }}
                 className={cn(
-                  "flex cursor-pointer flex-col items-center justify-center gap-2 rounded-lg border border-dashed px-4 py-6 text-center transition-colors",
+                  "flex cursor-pointer flex-col items-center justify-center gap-2 rounded-xl border border-dashed px-4 py-6 text-center transition-colors",
                   draggingOver
                     ? "border-accent bg-accent/10"
-                    : "border-border bg-surface-2/50 hover:border-accent/60 hover:bg-surface-2",
+                    : "border-border bg-surface-2/40 hover:border-accent/60 hover:bg-surface-2/80",
                 )}
               >
                 <FileUp className="h-5 w-5 text-muted" />
@@ -209,13 +211,13 @@ export function ImportBackupDialog() {
                       {selectedFile.name}
                     </span>
                     <span className="text-xs text-muted">
-                      {formatFileSize(selectedFile.size)} · нажмите, чтобы выбрать другой файл
+                      {formatFileSize(selectedFile.size, locale)} · {d.dropzoneTapChange}
                     </span>
                   </>
                 ) : (
                   <>
-                    <span className="text-sm font-medium text-text">Выберите файл .db</span>
-                    <span className="text-xs text-muted">SQLite база ColorCRM, до 50 МБ</span>
+                    <span className="text-sm font-medium text-text">{d.dropzoneSelectTitle}</span>
+                    <span className="text-xs text-muted">{d.dropzoneHint}</span>
                   </>
                 )}
               </label>
@@ -236,7 +238,7 @@ export function ImportBackupDialog() {
             {uploadError ? (
               <div
                 role="alert"
-                className="rounded-md border border-danger/40 bg-danger/10 p-3 text-xs text-danger"
+                className="rounded-lg border border-danger/35 bg-danger/10 p-3 text-xs text-danger"
               >
                 {uploadError}
               </div>
@@ -248,74 +250,67 @@ export function ImportBackupDialog() {
                 onClick={() => handleOpenChange(false)}
                 disabled={uploading}
               >
-                Отмена
+                {d.cancelUpload}
               </Button>
               <Button onClick={onInspectFile} disabled={!selectedFile || uploading}>
                 {uploading ? (
                   <>
-                    <Loader2 className="h-4 w-4 animate-spin" /> Проверяю…
+                    <Loader2 className="h-4 w-4 animate-spin" /> {d.uploading}
                   </>
                 ) : (
-                  "Проверить файл"
+                  d.inspectButton
                 )}
               </Button>
             </div>
           </div>
         ) : (
           <div className="space-y-4 text-sm">
-            <div className="rounded-md border border-border bg-surface-2 p-3">
+            <div className="rounded-xl border border-border bg-surface-2/60 p-3.5">
               <div className="flex items-center gap-2 text-xs font-medium text-success">
                 <CheckCircle2 className="h-4 w-4 shrink-0" />
                 <span className="truncate">
-                  Файл проверен: {preview.filename} ({formatFileSize(preview.sizeBytes)})
+                  {d.verifiedHeader} {preview.filename} ({formatFileSize(preview.sizeBytes, locale)}
+                  )
                 </span>
               </div>
 
               <div className="mt-3 grid grid-cols-3 gap-2 text-center">
-                <div className="rounded bg-surface px-2 py-2">
+                <div className="rounded-lg bg-surface px-2 py-2">
                   <p className="text-lg font-semibold tabular">{preview.projectsCount}</p>
-                  <p className="text-[11px] text-muted">проектов</p>
+                  <p className="text-[11px] text-muted">{d.statsProjects}</p>
                 </div>
-                <div className="rounded bg-surface px-2 py-2">
+                <div className="rounded-lg bg-surface px-2 py-2">
                   <p className="text-lg font-semibold tabular">{preview.paymentsCount}</p>
-                  <p className="text-[11px] text-muted">платежей</p>
+                  <p className="text-[11px] text-muted">{d.statsPayments}</p>
                 </div>
-                <div className="rounded bg-surface px-2 py-2">
+                <div className="rounded-lg bg-surface px-2 py-2">
                   <p className="text-lg font-semibold tabular">{preview.timeEntriesCount}</p>
-                  <p className="text-[11px] text-muted">записей часов</p>
+                  <p className="text-[11px] text-muted">{d.statsHours}</p>
                 </div>
               </div>
 
               {preview.extrasCount > 0 || preview.revisionsCount > 0 ? (
                 <p className="mt-2 text-center text-xs text-muted">
-                  Доплат: {preview.extrasCount} · Кругов правок: {preview.revisionsCount}
+                  {d.statsExtrasRevisions} {preview.extrasCount} / {preview.revisionsCount}
                 </p>
               ) : null}
 
               {preview.needsMigration ? (
-                <p className="mt-2.5 rounded border border-border bg-surface px-2.5 py-1.5 text-xs text-muted">
-                  Обнаружена база более старой версии — миграции схемы применятся автоматически
-                  после перезапуска.
+                <p className="mt-2.5 rounded-lg border border-border bg-surface px-2.5 py-1.5 text-xs text-muted">
+                  {d.needsMigrationNote}
                 </p>
               ) : null}
             </div>
 
             {preview.projectsCount === 0 ? (
-              <div className="flex items-start gap-2 rounded-md border border-warning/40 bg-warning/10 p-3 text-xs text-warning">
+              <div className="flex items-start gap-2 rounded-xl border border-warning/35 bg-warning/10 p-3 text-xs text-warning">
                 <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" />
-                <span>
-                  В этом файле 0 проектов. Если вы переносите базу с Windows, убедитесь, что выбрали
-                  копию из <code className="font-medium">data\backups\</code>, а не пустой{" "}
-                  <code className="font-medium">crm.db</code> без файла{" "}
-                  <code className="font-medium">-wal</code>.
-                </span>
+                <span>{d.emptyProjectsWarning}</span>
               </div>
             ) : null}
 
-            <div className="rounded-md border border-warning/40 bg-warning/10 p-3 text-xs text-warning">
-              Текущая база будет заменена этим файлом. Копия текущей базы сохранится автоматически —
-              файл <span className="font-medium">crm-before-restore-*.db</span> в папке бэкапов.
-              Текущая сессия входа сохранится.
+            <div className="rounded-xl border border-warning/35 bg-warning/10 p-3 text-xs text-warning">
+              {d.safetyBackupWarning}
             </div>
 
             <form
@@ -325,11 +320,11 @@ export function ImportBackupDialog() {
               }}
               className="space-y-4"
             >
-              <Field label={`Введите «${CONFIRM_WORD}», чтобы подтвердить`}>
+              <Field label={d.confirmFieldLabel(d.confirmWord)}>
                 <Input
                   value={typed}
                   onChange={(event) => setTyped(event.target.value)}
-                  placeholder={CONFIRM_WORD}
+                  placeholder={d.confirmWord}
                   autoComplete="off"
                 />
               </Field>
@@ -341,10 +336,10 @@ export function ImportBackupDialog() {
                   onClick={() => resetState(true)}
                   disabled={pending}
                 >
-                  Назад
+                  {dict.common.back}
                 </Button>
                 <Button type="submit" variant="danger" disabled={!readyToConfirm || pending}>
-                  {pending ? "Применяю…" : "Импортировать"}
+                  {pending ? d.confirming : d.confirmButton}
                 </Button>
               </div>
             </form>

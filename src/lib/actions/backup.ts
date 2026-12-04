@@ -5,6 +5,8 @@ import { assertActionAuth } from "@/lib/auth-server";
 import { backupDatabase } from "@/lib/backup";
 import { commitStagedImport } from "@/lib/backup-transfer";
 import { closeDatabaseSafely } from "@/lib/db";
+import { getDictionary } from "@/lib/i18n";
+import { getServerLocale } from "@/lib/i18n/server";
 import { cancelRestore, clearRestoreResult, requestRestore } from "@/lib/restore";
 import { handleActionError } from "./errors";
 import type { ActionResult } from "./types";
@@ -28,85 +30,85 @@ function scheduleProductionRestart(): boolean {
 }
 
 export async function createBackup(): Promise<ActionResult<string>> {
+  const locale = await getServerLocale();
+  const { errors } = getDictionary(locale);
   try {
-    const authError = await assertActionAuth();
+    const authError = await assertActionAuth(locale);
     if (authError) return authError;
 
     const destination = await backupDatabase();
     revalidatePath("/settings");
     return { ok: true, data: destination ?? "" };
   } catch (err) {
-    return handleActionError(err, "Не удалось создать резервную копию");
+    return handleActionError(err, errors.backupCreateFailed, locale);
   }
 }
 
-/**
- * Заказывает восстановление из копии. В production/Docker инициирует мягкий
- * выход процесса через 500 мс (после отправки ответа клиенту) — Docker с
- * `restart: unless-stopped` автоматически поднимет контейнер за 2–3 секунды,
- * и `applyPendingRestore()` применит копию на старте.
- */
 export async function restoreFromBackup(
   formData: FormData,
 ): Promise<ActionResult<{ autoRestart: boolean }>> {
+  const locale = await getServerLocale();
+  const { errors } = getDictionary(locale);
   try {
-    const authError = await assertActionAuth();
+    const authError = await assertActionAuth(locale);
     if (authError) return authError;
 
     const name = String(formData.get("name") ?? "");
-    const result = requestRestore(name);
+    const result = requestRestore(name, locale);
     if (!result.ok) return result;
 
     revalidatePath("/settings");
     return { ok: true, data: { autoRestart: scheduleProductionRestart() } };
   } catch (err) {
-    return handleActionError(err, "Не удалось заказать восстановление");
+    return handleActionError(err, errors.backupRestoreRequestFailed, locale);
   }
 }
 
-/**
- * Подтверждает импорт ранее проверенного файла `.db` (шаг 2 после предпросмотра).
- * Использует тот же механизм отложенной подмены и автоперезапуска контейнера.
- */
 export async function confirmDatabaseImport(
   token: string,
 ): Promise<ActionResult<{ autoRestart: boolean }>> {
+  const locale = await getServerLocale();
+  const { errors } = getDictionary(locale);
   try {
-    const authError = await assertActionAuth();
+    const authError = await assertActionAuth(locale);
     if (authError) return authError;
 
-    const result = commitStagedImport(token);
+    const result = commitStagedImport(token, Date.now(), locale);
     if (!result.ok) return result;
 
     revalidatePath("/settings");
     return { ok: true, data: { autoRestart: scheduleProductionRestart() } };
   } catch (err) {
-    return handleActionError(err, "Не удалось применить импортированную базу");
+    return handleActionError(err, errors.backupImportCommitFailed, locale);
   }
 }
 
 export async function cancelPendingRestore(): Promise<ActionResult> {
+  const locale = await getServerLocale();
+  const { errors } = getDictionary(locale);
   try {
-    const authError = await assertActionAuth();
+    const authError = await assertActionAuth(locale);
     if (authError) return authError;
 
     cancelRestore();
     revalidatePath("/settings");
     return { ok: true };
   } catch (err) {
-    return handleActionError(err, "Не удалось отменить восстановление");
+    return handleActionError(err, errors.backupCancelRestoreFailed, locale);
   }
 }
 
 export async function dismissRestoreResult(): Promise<ActionResult> {
+  const locale = await getServerLocale();
+  const { errors } = getDictionary(locale);
   try {
-    const authError = await assertActionAuth();
+    const authError = await assertActionAuth(locale);
     if (authError) return authError;
 
     clearRestoreResult();
     revalidatePath("/settings");
     return { ok: true };
   } catch (err) {
-    return handleActionError(err, "Не удалось скрыть уведомление");
+    return handleActionError(err, errors.backupDismissResultFailed, locale);
   }
 }

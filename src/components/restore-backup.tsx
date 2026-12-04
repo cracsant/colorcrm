@@ -10,15 +10,13 @@ import { Field } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
 import { cancelPendingRestore, restoreFromBackup } from "@/lib/actions/backup";
 import {
-  isAuthExpiredMessage,
+  isAuthExpiredResult,
   redirectIfUnauthenticated,
   redirectToLogin,
 } from "@/lib/actions/client";
-
-const CONFIRM_WORD = "восстановить";
+import { useI18n } from "@/lib/i18n/client";
 
 export async function waitForServerRestart(): Promise<boolean> {
-  // Даём процессу время завершить старый сервер до начала опроса.
   await new Promise((resolve) => setTimeout(resolve, 1500));
 
   const deadline = Date.now() + 30_000;
@@ -34,14 +32,15 @@ export async function waitForServerRestart(): Promise<boolean> {
   return false;
 }
 
-/** Восстановление разрушительное, поэтому просим ввести слово, а не нажать «Да». */
 export function RestoreBackupButton({ name }: { name: string }) {
   const router = useRouter();
+  const { locale, dict } = useI18n();
+  const d = dict.dialogs.restoreBackup;
   const [open, setOpen] = useState(false);
   const [typed, setTyped] = useState("");
   const [restarting, setRestarting] = useState(false);
   const [pending, startTransition] = useTransition();
-  const ready = typed.trim().toLowerCase() === CONFIRM_WORD;
+  const ready = typed.trim().toLowerCase() === d.confirmWord;
 
   function handleOpenChange(nextOpen: boolean) {
     if (restarting) return;
@@ -57,7 +56,7 @@ export function RestoreBackupButton({ name }: { name: string }) {
       try {
         const result = await restoreFromBackup(formData);
         if (!result.ok) {
-          if (isAuthExpiredMessage(result.error)) {
+          if (isAuthExpiredResult(result)) {
             toast.error(result.error);
             redirectToLogin();
             return;
@@ -68,25 +67,23 @@ export function RestoreBackupButton({ name }: { name: string }) {
 
         if (result.data?.autoRestart) {
           setRestarting(true);
-          toast.message("Перезапускаю сервер для применения копии…");
+          toast.message(d.restartQueuedToast);
           const backUp = await waitForServerRestart();
           if (backUp) {
             window.location.reload();
           } else {
             setRestarting(false);
             handleOpenChange(false);
-            toast.warning("Сервер ещё перезапускается — обновите страницу через пару секунд.");
+            toast.warning(d.restartingTimeoutWarning);
           }
         } else {
           handleOpenChange(false);
-          toast.success("Восстановление заказано", {
-            description: "Перезапустите сервер, чтобы база заменилась при старте.",
-          });
+          toast.success(d.manualQueuedToast);
           router.refresh();
         }
       } catch {
-        if (await redirectIfUnauthenticated()) return;
-        toast.error("Не удалось заказать восстановление");
+        if (await redirectIfUnauthenticated(locale)) return;
+        toast.error(d.restoreError);
       }
     });
   }
@@ -97,38 +94,26 @@ export function RestoreBackupButton({ name }: { name: string }) {
         variant="ghost"
         size="sm"
         onClick={() => handleOpenChange(true)}
-        aria-label={`Восстановить из копии ${name}`}
-        title={`Восстановить из копии ${name}`}
+        aria-label={dict.settings.backupsRestoreTitle(name)}
+        title={dict.settings.backupsRestoreTitle(name)}
       >
         <RotateCcw className="h-3.5 w-3.5" />
       </Button>
 
-      <Dialog
-        open={open}
-        onOpenChange={handleOpenChange}
-        title="Восстановить базу из копии"
-        description={name}
-      >
+      <Dialog open={open} onOpenChange={handleOpenChange} title={d.dialogTitle} description={name}>
         {restarting ? (
           <div className="flex flex-col items-center gap-3 py-6 text-center text-sm">
             <Loader2 className="h-6 w-6 animate-spin text-accent" />
-            <p className="font-medium">Перезапускаю сервер для применения копии…</p>
-            <p className="text-xs text-muted">
-              Обычно это занимает 2–3 секунды. Страница обновится автоматически.
-            </p>
+            <p className="font-medium">{d.restartingOverlayTitle}</p>
+            <p className="text-xs text-muted">{d.restartingOverlaySubtitle}</p>
           </div>
         ) : (
           <div className="space-y-4 text-sm">
-            <div className="rounded-md border border-warning/40 bg-warning/10 p-3 text-xs text-warning">
-              Текущая база будет заменена этой копией. Все проекты, платежи и часы, добавленные
-              после неё, исчезнут. Копия текущей базы сохранится автоматически — файл
-              <span className="font-medium"> crm-before-restore-*.db</span> в папке бэкапов.
+            <div className="rounded-xl border border-warning/35 bg-warning/10 p-3 text-xs text-warning">
+              {d.warningBanner}
             </div>
 
-            <p className="text-xs text-muted">
-              После подтверждения сервер автоматически перезапустится (2–3 секунды), подменит файл
-              базы и обновит страницу.
-            </p>
+            <p className="text-xs text-muted">{d.autoRestartParagraph}</p>
 
             <form
               onSubmit={(event) => {
@@ -137,11 +122,11 @@ export function RestoreBackupButton({ name }: { name: string }) {
               }}
               className="space-y-4"
             >
-              <Field label={`Введите «${CONFIRM_WORD}», чтобы подтвердить`}>
+              <Field label={d.confirmInstruction(d.confirmWord)}>
                 <Input
                   value={typed}
                   onChange={(event) => setTyped(event.target.value)}
-                  placeholder={CONFIRM_WORD}
+                  placeholder={d.confirmWord}
                   autoComplete="off"
                 />
               </Field>
@@ -153,10 +138,10 @@ export function RestoreBackupButton({ name }: { name: string }) {
                   onClick={() => handleOpenChange(false)}
                   disabled={pending}
                 >
-                  Отмена
+                  {dict.common.cancel}
                 </Button>
                 <Button type="submit" variant="danger" disabled={!ready || pending}>
-                  {pending ? "Заказываю…" : "Восстановить"}
+                  {pending ? d.confirming : d.confirmButton}
                 </Button>
               </div>
             </form>
@@ -169,6 +154,8 @@ export function RestoreBackupButton({ name }: { name: string }) {
 
 export function CancelRestoreButton() {
   const router = useRouter();
+  const { locale, dict } = useI18n();
+  const d = dict.dialogs.restoreBackup;
   const [pending, startTransition] = useTransition();
 
   function onClick() {
@@ -176,24 +163,24 @@ export function CancelRestoreButton() {
       try {
         const result = await cancelPendingRestore();
         if (result.ok) {
-          toast.success("Восстановление отменено");
+          toast.success(d.cancelledToast);
           router.refresh();
-        } else if (isAuthExpiredMessage(result.error)) {
+        } else if (isAuthExpiredResult(result)) {
           toast.error(result.error);
           redirectToLogin();
         } else {
           toast.error(result.error);
         }
       } catch {
-        if (await redirectIfUnauthenticated()) return;
-        toast.error("Не удалось отменить восстановление");
+        if (await redirectIfUnauthenticated(locale)) return;
+        toast.error(d.cancelError);
       }
     });
   }
 
   return (
     <Button variant="secondary" size="sm" onClick={onClick} disabled={pending}>
-      {pending ? "Отменяю…" : "Отменить"}
+      {pending ? d.cancelling : d.cancelButton}
     </Button>
   );
 }

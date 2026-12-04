@@ -5,15 +5,23 @@ import { useRouter } from "next/navigation";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import {
-  isAuthExpiredMessage,
+  isAuthExpiredResult,
   redirectIfUnauthenticated,
   redirectToLogin,
 } from "@/lib/actions/client";
 import { createTimeEntry } from "@/lib/actions/time-entries";
 import { todayISO } from "@/lib/dates";
+import { useI18n } from "@/lib/i18n/client";
 
-export function QuickAddHourButton({ projectId }: { projectId: string }) {
+export function QuickAddHourButton({
+  projectId,
+  projectTitle,
+}: {
+  projectId: string;
+  projectTitle?: string;
+}) {
   const router = useRouter();
+  const { locale, dict } = useI18n();
   const [pending, startTransition] = useTransition();
 
   function addHour() {
@@ -26,17 +34,21 @@ export function QuickAddHourButton({ projectId }: { projectId: string }) {
       try {
         const result = await createTimeEntry(formData);
         if (result.ok) {
-          toast.success("+1 ч добавлено");
+          toast.success(
+            projectTitle
+              ? dict.dialogs.timeEntry.quickAddedToast(projectTitle)
+              : dict.dialogs.timeEntry.createdToast,
+          );
           router.refresh();
-        } else if (isAuthExpiredMessage(result.error)) {
+        } else if (isAuthExpiredResult(result)) {
           toast.error(result.error);
           redirectToLogin();
         } else {
           toast.error(result.error);
         }
       } catch {
-        if (await redirectIfUnauthenticated()) return;
-        toast.error("Не удалось добавить час");
+        if (await redirectIfUnauthenticated(locale)) return;
+        toast.error(dict.dialogs.timeEntry.quickAddError);
       }
     });
   }
@@ -49,9 +61,9 @@ export function QuickAddHourButton({ projectId }: { projectId: string }) {
       onClick={addHour}
       disabled={pending}
       className="h-6 px-2 text-[11px] tabular"
-      title="Добавить 1 час за сегодня"
+      title={dict.dialogs.timeEntry.quickButtonTitle}
     >
-      {pending ? "…" : "+1 ч"}
+      {pending ? "…" : dict.dialogs.timeEntry.quickButtonLabel}
     </Button>
   );
 }

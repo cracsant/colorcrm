@@ -4,6 +4,7 @@ import { useState, type FormEvent } from "react";
 import { Eye, EyeOff, Lock } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { useI18n } from "@/lib/i18n/client";
 
 export function LoginForm({
   requireUsername,
@@ -12,6 +13,7 @@ export function LoginForm({
   requireUsername: boolean;
   nextPath: string;
 }) {
+  const { dict } = useI18n();
   const [username, setUsername] = useState("");
   const [password, setPassword] = useState("");
   const [showPassword, setShowPassword] = useState(false);
@@ -42,10 +44,10 @@ export function LoginForm({
         return;
       }
 
-      setError(data?.error ?? "Неверный логин или пароль");
+      setError(data?.error ?? dict.login.invalidCredentials);
       setPending(false);
     } catch {
-      setError("Нет связи с сервером. Попробуйте ещё раз.");
+      setError(dict.login.networkError);
       setPending(false);
     }
   }
@@ -55,7 +57,7 @@ export function LoginForm({
       {requireUsername ? (
         <div className="space-y-1.5">
           <label htmlFor="username" className="block text-xs font-medium text-muted">
-            Логин
+            {dict.login.usernameLabel}
           </label>
           <Input
             id="username"
@@ -77,7 +79,7 @@ export function LoginForm({
 
       <div className="space-y-1.5">
         <label htmlFor="password" className="block text-xs font-medium text-muted">
-          Пароль
+          {dict.login.passwordLabel}
         </label>
         <div className="relative">
           <Input
@@ -95,7 +97,7 @@ export function LoginForm({
           <button
             type="button"
             onClick={() => setShowPassword((prev) => !prev)}
-            aria-label={showPassword ? "Скрыть пароль" : "Показать пароль"}
+            aria-label={showPassword ? dict.login.hidePassword : dict.login.showPassword}
             tabIndex={-1}
             className="absolute inset-y-0 right-0 flex w-10 items-center justify-center text-muted transition-colors hover:text-text"
           >
@@ -107,7 +109,7 @@ export function LoginForm({
       {error ? (
         <div
           role="alert"
-          className="rounded-md border border-danger/40 bg-danger/10 px-3 py-2 text-xs text-danger"
+          className="rounded-lg border border-danger/35 bg-danger/10 px-3 py-2 text-xs text-danger"
         >
           {error}
         </div>
@@ -115,7 +117,7 @@ export function LoginForm({
 
       <Button type="submit" disabled={pending} className="h-10 w-full">
         <Lock className="h-4 w-4" />
-        {pending ? "Вхожу…" : "Войти"}
+        {pending ? dict.login.submitting : dict.login.submit}
       </Button>
     </form>
   );

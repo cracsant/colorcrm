@@ -1,3 +1,5 @@
+import { getDictionary, type Locale } from "@/lib/i18n";
+
 export const PROJECT_TYPES = ["AD", "MUSIC_VIDEO", "FILM", "SERIES", "YOUTUBE", "OTHER"] as const;
 
 export const PROJECT_TYPE_LABEL: Record<string, string> = {
@@ -70,3 +72,27 @@ export const ENTITY_TYPE_LABEL: Record<string, string> = {
 };
 
 export type ProjectTab = "active" | "completed" | "archive";
+
+export function getProjectTypeLabel(value: string, locale: Locale = "ru"): string {
+  return getDictionary(locale).domain.projectTypes[value] ?? value;
+}
+
+export function getProjectStatusLabel(value: string, locale: Locale = "ru"): string {
+  return getDictionary(locale).domain.projectStatuses[value] ?? value;
+}
+
+export function getBillingTypeLabel(value: string, locale: Locale = "ru"): string {
+  return getDictionary(locale).domain.billingTypes[value] ?? value;
+}
+
+export function getPaymentMethodLabel(value: string, locale: Locale = "ru"): string {
+  return getDictionary(locale).domain.paymentMethods[value] ?? value;
+}
+
+export function getDateModeLabel(value: string, locale: Locale = "ru"): string {
+  return getDictionary(locale).domain.dateModes[value] ?? value;
+}
+
+export function getEntityTypeLabel(value: string, locale: Locale = "ru"): string {
+  return getDictionary(locale).domain.entityTypes[value] ?? value;
+}

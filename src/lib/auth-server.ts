@@ -1,5 +1,7 @@
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
+import { getDictionary, type Locale } from "@/lib/i18n";
+import { getServerLocale } from "@/lib/i18n/server";
 import { getAuthConfig, SESSION_COOKIE_NAME, verifySessionToken } from "./auth";
 import type { ActionResult } from "./actions/types";
 
@@ -52,11 +54,13 @@ export async function requirePageAuth(): Promise<boolean> {
 }
 
 /** Защита для Server Actions: возвращает ошибку или `null`, если доступ разрешён. */
-export async function assertActionAuth(): Promise<ActionResult<never> | null> {
+export async function assertActionAuth(locale?: Locale): Promise<ActionResult<never> | null> {
   const status = await getServerAuthStatus();
   if (status === "disabled" || status === "authenticated") return null;
+  const resolvedLocale = locale ?? (await getServerLocale());
+  const { errors } = getDictionary(resolvedLocale);
   if (status === "misconfigured") {
-    return { ok: false, error: "Сервер не настроен: не задан CRM_PASSWORD" };
+    return { ok: false, error: errors.serverMisconfigured };
   }
-  return { ok: false, error: "Сессия истекла — войдите снова" };
+  return { ok: false, code: "AUTH_EXPIRED", error: errors.sessionExpired };
 }

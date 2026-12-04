@@ -4,11 +4,11 @@ export default function manifest(): MetadataRoute.Manifest {
   return {
     name: "ColorCRM",
     short_name: "ColorCRM",
-    description: "Личная CRM для колориста",
+    description: "Personal CRM for a colorist",
     start_url: "/",
     display: "standalone",
-    background_color: "#0e0e10",
-    theme_color: "#0e0e10",
+    background_color: "#09090b",
+    theme_color: "#09090b",
     icons: [
       {
         src: "/icon-192.png",

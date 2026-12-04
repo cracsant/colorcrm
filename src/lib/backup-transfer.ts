@@ -2,6 +2,7 @@ import crypto from "node:crypto";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
+import { getDictionary, type Locale } from "@/lib/i18n";
 import { getDataDir, getDbPath } from "./paths";
 import { requestRestoreFromFile } from "./restore";
 
@@ -112,7 +113,9 @@ function safeCount(
 async function inspectDatabaseFile(
   filePath: string,
   meta: { token: string; filename: string; sizeBytes: number },
+  locale: Locale = "ru",
 ): Promise<{ ok: true; preview: ImportPreview } | { ok: false; error: string }> {
+  const { errors } = getDictionary(locale);
   const { default: Database } = await import("better-sqlite3");
   let checkDb: InstanceType<typeof Database> | null = null;
 
@@ -121,7 +124,7 @@ async function inspectDatabaseFile(
 
     const quickCheck = checkDb.pragma("quick_check") as Array<{ quick_check: string }>;
     if (quickCheck.length !== 1 || quickCheck[0]?.quick_check !== "ok") {
-      return { ok: false, error: "Файл базы повреждён (проверка целостности SQLite не пройдена)" };
+      return { ok: false, error: errors.importCorrupt };
     }
 
     const tableRows = checkDb
@@ -132,7 +135,7 @@ async function inspectDatabaseFile(
     if (!tables.has("projects")) {
       return {
         ok: false,
-        error: "Это не база ColorCRM: в файле отсутствует таблица проектов",
+        error: errors.importMissingProjects,
       };
     }
 
@@ -141,7 +144,7 @@ async function inspectDatabaseFile(
     if (!["id", "title", "status", "currency"].every((col) => colNames.has(col))) {
       return {
         ok: false,
-        error: "Структура таблицы проектов несовместима с ColorCRM",
+        error: errors.importIncompatibleSchema,
       };
     }
 
@@ -149,7 +152,7 @@ async function inspectDatabaseFile(
     if (fkViolations.length > 0) {
       return {
         ok: false,
-        error: "В загруженной базе нарушена целостность связей (foreign_key_check)",
+        error: errors.importFkViolation,
       };
     }
 
@@ -161,15 +164,14 @@ async function inspectDatabaseFile(
     if (migrationsCount < 1) {
       return {
         ok: false,
-        error: "Это не база ColorCRM: отсутствует журнал миграций схемы",
+        error: errors.importMissingMigrations,
       };
     }
 
     if (knownMigrationsCount > 0 && migrationsCount > knownMigrationsCount) {
       return {
         ok: false,
-        error:
-          "Эта база создана более новой версией ColorCRM. Сначала обновите Docker-образ, затем повторите импорт.",
+        error: errors.importNewerVersion,
       };
     }
 
@@ -191,7 +193,7 @@ async function inspectDatabaseFile(
   } catch {
     return {
       ok: false,
-      error: "Не удалось прочитать файл как базу SQLite. Выберите корректный файл .db.",
+      error: errors.importOpenFailed,
     };
   } finally {
     checkDb?.close();
@@ -208,26 +210,29 @@ async function inspectDatabaseFile(
 export async function stageUploadedDatabase(
   buffer: Buffer,
   originalFilename: string,
+  locale: Locale = "ru",
 ): Promise<{ ok: true; preview: ImportPreview } | { ok: false; error: string }> {
+  const { errors } = getDictionary(locale);
+
   if (!originalFilename || !originalFilename.trim().toLowerCase().endsWith(".db")) {
-    return { ok: false, error: "Нужен файл базы SQLite с расширением .db" };
+    return { ok: false, error: errors.importNeedDbExt };
   }
 
   if (buffer.length < MIN_IMPORT_BYTES) {
-    return { ok: false, error: "Файл слишком мал и не похож на базу ColorCRM" };
+    return { ok: false, error: errors.importTooSmall };
   }
 
   if (buffer.length > MAX_IMPORT_BYTES) {
     return {
       ok: false,
-      error: `Файл превышает максимальный размер (${Math.round(MAX_IMPORT_BYTES / (1024 * 1024))} МБ)`,
+      error: errors.importExceedsMax(Math.round(MAX_IMPORT_BYTES / (1024 * 1024))),
     };
   }
 
   if (!hasSqliteHeader(buffer)) {
     return {
       ok: false,
-      error: "Неверный формат файла: это не база данных SQLite",
+      error: errors.importNotSqlite,
     };
   }
 
@@ -246,11 +251,15 @@ export async function stageUploadedDatabase(
     // ignore
   }
 
-  const inspection = await inspectDatabaseFile(dbFile, {
-    token,
-    filename,
-    sizeBytes: buffer.length,
-  });
+  const inspection = await inspectDatabaseFile(
+    dbFile,
+    {
+      token,
+      filename,
+      sizeBytes: buffer.length,
+    },
+    locale,
+  );
 
   if (!inspection.ok) {
     clearImportStaging();
@@ -278,36 +287,38 @@ export async function stageUploadedDatabase(
 export function commitStagedImport(
   token: string,
   now: number = Date.now(),
+  locale: Locale = "ru",
 ): { ok: true; source: string } | { ok: false; error: string } {
-  if (!token) return { ok: false, error: "Загрузите файл базы заново" };
+  const { errors } = getDictionary(locale);
+  if (!token) return { ok: false, error: errors.importReupload };
 
   let meta: StagingMeta;
   try {
     meta = JSON.parse(fs.readFileSync(stagingMetaPath(), "utf8")) as StagingMeta;
   } catch {
     clearImportStaging();
-    return { ok: false, error: "Загруженный файл не найден — выберите его заново" };
+    return { ok: false, error: errors.importStagingMissing };
   }
 
   const dbFile = stagingDbPath();
   if (!meta?.token || !fs.existsSync(dbFile)) {
     clearImportStaging();
-    return { ok: false, error: "Загруженный файл не найден — выберите его заново" };
+    return { ok: false, error: errors.importStagingMissing };
   }
 
   if (now - meta.createdAt > STAGING_TTL_MS) {
     clearImportStaging();
-    return { ok: false, error: "Время ожидания подтверждения истекло — загрузите файл заново" };
+    return { ok: false, error: errors.importStagingExpired };
   }
 
   const a = Buffer.from(token, "utf8");
   const b = Buffer.from(meta.token, "utf8");
   if (a.length !== b.length || !crypto.timingSafeEqual(a, b)) {
-    return { ok: false, error: "Файл устарел — загрузите его заново" };
+    return { ok: false, error: errors.importStagingOutdated };
   }
 
-  const displayName = `импорт: ${meta.filename}`;
-  const result = requestRestoreFromFile(dbFile, displayName);
+  const displayName = `${errors.importLabelPrefix}${meta.filename}`;
+  const result = requestRestoreFromFile(dbFile, displayName, locale);
   clearImportStaging();
 
   if (!result.ok) return result;

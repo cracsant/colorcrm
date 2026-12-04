@@ -1,35 +1,34 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { ArrowLeft, CheckCircle2, Trash2 } from "lucide-react";
-import { Badge } from "@/components/ui/badge";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { CloseProjectDialog } from "@/components/close-project-dialog";
-import { Money } from "@/components/money";
+import { ConfirmButton } from "@/components/confirm-button";
 import { DueDate } from "@/components/due-date";
-import { ProjectStatusBar } from "@/components/project-status-bar";
-import { ProjectMoreMenu } from "@/components/project-more-menu";
-import { ProjectUnits } from "@/components/project-units";
-import { ProjectNotesCard } from "@/components/project-notes-card";
-import { PaymentStateBadge } from "@/components/payment-state-badge";
-import { ProjectDialog } from "@/components/forms/project-dialog";
 import { ExtraDialog } from "@/components/forms/extra-dialog";
 import { PaymentDialog } from "@/components/forms/payment-dialog";
-import { TimeEntryDialog } from "@/components/forms/time-entry-dialog";
+import { ProjectDialog } from "@/components/forms/project-dialog";
 import { RevisionDialog } from "@/components/forms/revision-dialog";
-import { ConfirmButton } from "@/components/confirm-button";
-import { getClientSuggestions, getProjectDetail } from "@/lib/queries/projects";
-import { unarchiveProject } from "@/lib/actions/projects";
+import { TimeEntryDialog } from "@/components/forms/time-entry-dialog";
+import { Money } from "@/components/money";
+import { PaymentStateBadge } from "@/components/payment-state-badge";
+import { ProjectMoreMenu } from "@/components/project-more-menu";
+import { ProjectNotesCard } from "@/components/project-notes-card";
+import { ProjectStatusBar } from "@/components/project-status-bar";
+import { ProjectUnits } from "@/components/project-units";
+import { Badge } from "@/components/ui/badge";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { deleteExtra } from "@/lib/actions/extras";
 import { deletePayment } from "@/lib/actions/payments";
-import { deleteTimeEntry } from "@/lib/actions/time-entries";
+import { unarchiveProject } from "@/lib/actions/projects";
 import { deleteRevision } from "@/lib/actions/revisions";
+import { deleteTimeEntry } from "@/lib/actions/time-entries";
 import {
-  BILLING_TYPE_LABEL,
-  ENTITY_TYPE_LABEL,
-  PAYMENT_METHOD_LABEL,
-  PROJECT_TYPE_LABEL,
+  getBillingTypeLabel,
+  getDateModeLabel,
+  getEntityTypeLabel,
+  getPaymentMethodLabel,
+  getProjectTypeLabel,
 } from "@/lib/constants";
-import { effectiveHourlyRateMinor, taxRatePercent } from "@/lib/derived";
 import {
   formatDateSmart,
   formatHours,
@@ -40,7 +39,11 @@ import {
   pluralPayments,
   pluralRevisions,
 } from "@/lib/dates";
+import type { Payment, ProjectExtra } from "@/lib/db/schema";
+import { effectiveHourlyRateMinor, taxRatePercent } from "@/lib/derived";
+import { getServerDictionary } from "@/lib/i18n/server";
 import { isCurrency } from "@/lib/money";
+import { getClientSuggestions, getProjectDetail } from "@/lib/queries/projects";
 import { buildQuery } from "@/lib/url";
 import { cn } from "@/lib/utils";
 
@@ -48,6 +51,10 @@ export default async function ProjectDetailPage({ params }: { params: Promise<{ 
   const { id } = await params;
   const detail = getProjectDetail(id);
   if (!detail) notFound();
+
+  const { locale, dict } = await getServerDictionary();
+  const t = dict.projectDetail;
+  const p = dict.projects;
 
   const {
     project,
@@ -90,7 +97,11 @@ export default async function ProjectDetailPage({ params }: { params: Promise<{ 
     : isCompleted
       ? "/projects?tab=completed"
       : "/projects?tab=archive";
-  const backLabel = !archived ? "Проекты" : isCompleted ? "Завершённые" : "Архив";
+  const backLabel = !archived
+    ? t.backToProjects
+    : isCompleted
+      ? t.backToCompleted
+      : t.backToArchive;
 
   const effectiveRate =
     project.billingType === "FIXED" ? effectiveHourlyRateMinor(earnedMinor, hours) : null;
@@ -101,7 +112,7 @@ export default async function ProjectDetailPage({ params }: { params: Promise<{ 
       key: "earned",
       label: (
         <>
-          Стоимость: <Money minor={earnedMinor} currency={currency} />
+          {p.labelCost} <Money minor={earnedMinor} currency={currency} />
         </>
       ),
     },
@@ -110,41 +121,120 @@ export default async function ProjectDetailPage({ params }: { params: Promise<{ 
           key: "debt",
           label: (
             <>
-              Долг: <Money minor={debtMinor} currency={currency} />
+              {p.labelDebt} <Money minor={debtMinor} currency={currency} />
             </>
           ),
         }
-      : { key: "debt", label: "Долга нет", muted: true },
+      : { key: "debt", label: p.noDebt, muted: true },
     payments.length > 0
-      ? { key: "payments", label: `Платежи: ${pluralPayments(payments.length)}` }
-      : { key: "payments", label: "Платежей нет", muted: true },
+      ? { key: "payments", label: `${p.labelPayments} ${pluralPayments(payments.length, locale)}` }
+      : { key: "payments", label: p.noPayments, muted: true },
     extras.length > 0
-      ? { key: "extras", label: `Доплаты: ${pluralExtras(extras.length)}` }
-      : { key: "extras", label: "Доплат нет", muted: true },
+      ? { key: "extras", label: `${p.labelExtras} ${pluralExtras(extras.length, locale)}` }
+      : { key: "extras", label: p.noExtras, muted: true },
     timeEntries.length > 0
       ? {
           key: "hours",
-          label: `Часы: ${pluralEntries(timeEntries.length)} · ${pluralHours(hours)}`,
+          label: `${p.labelTime} ${pluralEntries(timeEntries.length, locale)} · ${pluralHours(hours, locale)}`,
         }
-      : { key: "hours", label: "Часов нет", muted: true },
+      : { key: "hours", label: p.noTimeEntries, muted: true },
     revisions.length > 0
-      ? { key: "revisions", label: `Правки: ${pluralRevisions(revisions.length)}` }
-      : { key: "revisions", label: "Правок нет", muted: true },
+      ? {
+          key: "revisions",
+          label: `${p.labelRevisions} ${pluralRevisions(revisions.length, locale)}`,
+        }
+      : { key: "revisions", label: p.noRevisions, muted: true },
   ];
 
   const billingLine =
     project.billingType === "HOURLY" ? (
       <>
         <Money minor={project.hourlyRateMinor ?? 0} currency={currency} />
-        /ч × {formatHours(hours)} ч ={" "}
+        {`${t.effectiveRateUnit} × ${formatHours(hours, locale)} ${t.hourLabel} = `}
         <Money minor={baseMinor} currency={currency} className="font-medium" />
       </>
     ) : (
+      <Money minor={project.fixedAmountMinor ?? 0} currency={currency} className="font-medium" />
+    );
+
+  function renderExtraActions(extra: ProjectExtra) {
+    return (
       <>
-        Фикс{" "}
-        <Money minor={project.fixedAmountMinor ?? 0} currency={currency} className="font-medium" />
+        <ExtraDialog projectId={project.id} extra={extra} />
+        <ConfirmButton
+          action={deleteExtra}
+          fields={{ id: extra.id, projectId: project.id }}
+          label={dict.common.delete}
+          title={t.extraDeleteTitle(extra.title)}
+          ariaLabel={t.extraDeleteTitle(extra.title)}
+          icon={<Trash2 className="h-3.5 w-3.5" />}
+          iconOnly
+          confirmTitle={t.extraDeleteTitle(extra.title)}
+          details={[
+            {
+              key: "amount",
+              label: (
+                <>
+                  {t.amountLabel} <Money minor={extra.amountMinor} currency={currency} />
+                </>
+              ),
+            },
+            {
+              key: "date",
+              label: `${t.dateLabel} ${formatDateSmart(extra.date, undefined, locale)}`,
+              muted: true,
+            },
+          ]}
+          destructive
+          variant="ghost"
+        />
       </>
     );
+  }
+
+  function renderPaymentActions(payment: Payment) {
+    return (
+      <>
+        <PaymentDialog projects={projectOptions} projectId={project.id} payment={payment} />
+        <ConfirmButton
+          action={deletePayment}
+          fields={{ id: payment.id, projectId: project.id }}
+          label={dict.common.delete}
+          title={t.paymentDeleteTitle}
+          ariaLabel={t.paymentDeleteTitle}
+          icon={<Trash2 className="h-3.5 w-3.5" />}
+          iconOnly
+          confirmTitle={t.paymentDeleteTitle}
+          details={[
+            {
+              key: "amount",
+              label: (
+                <>
+                  {t.amountLabel}{" "}
+                  <Money
+                    minor={payment.amountMinor}
+                    currency={isCurrency(payment.currency) ? payment.currency : "RUB"}
+                  />
+                </>
+              ),
+            },
+            {
+              key: "date",
+              label: `${t.dateLabel} ${formatDateSmart(payment.paidAt, undefined, locale)}`,
+              muted: true,
+            },
+            {
+              key: "debt",
+              label: t.paymentDeleteDebtHint,
+              muted: true,
+            },
+          ]}
+          destructive
+          variant="ghost"
+        />
+      </>
+    );
+  }
 
   return (
     <div className="max-w-6xl min-w-0 space-y-4">
@@ -162,9 +252,9 @@ export default async function ProjectDetailPage({ params }: { params: Promise<{ 
             <span>{project.title}</span>
             {archived ? (
               isCompleted ? (
-                <Badge variant="success">Завершён</Badge>
+                <Badge variant="success">{t.badgeCompleted}</Badge>
               ) : (
-                <Badge variant="default">В архиве</Badge>
+                <Badge variant="default">{t.badgeArchived}</Badge>
               )
             ) : null}
           </h1>
@@ -173,25 +263,25 @@ export default async function ProjectDetailPage({ params }: { params: Promise<{ 
               <Link
                 href={`/projects${buildQuery({ q: project.clientName })}`}
                 className="text-text/90 underline-offset-4 hover:text-accent hover:underline"
-                title={`Все проекты заказчика «${project.clientName}»`}
+                title={p.allClientProjectsHint(project.clientName)}
               >
                 {project.clientName}
               </Link>
             ) : (
-              <span>Без заказчика</span>
+              <span>{dict.common.noClient}</span>
             )}
             <span>·</span>
-            <span>{PROJECT_TYPE_LABEL[project.type] ?? project.type}</span>
+            <span>{getProjectTypeLabel(project.type, locale)}</span>
             <span>·</span>
             <span>{project.currency}</span>
             <span>·</span>
             <span>
-              {ENTITY_TYPE_LABEL[project.entityType] ?? project.entityType} ({taxRate}%)
+              {getEntityTypeLabel(project.entityType, locale)} ({taxRate}%)
             </span>
             {project.durationMinutes ? (
               <>
                 <span>·</span>
-                <span>{project.durationMinutes} мин</span>
+                <span>{t.durationMinutes(project.durationMinutes)}</span>
               </>
             ) : null}
           </p>
@@ -203,11 +293,11 @@ export default async function ProjectDetailPage({ params }: { params: Promise<{ 
             <ConfirmButton
               action={unarchiveProject}
               fields={{ id: project.id }}
-              label="Вернуть в работу"
+              label={t.unarchiveButton}
               variant="secondary"
-              confirmTitle="Вернуть проект в работу?"
-              confirmText="Проект снова появится в списке активных."
-              successText="Проект возвращён в работу"
+              confirmTitle={t.unarchiveConfirmTitle}
+              confirmText={t.unarchiveConfirmText}
+              successText={t.returnedToast}
             />
           ) : (
             <CloseProjectDialog
@@ -238,10 +328,10 @@ export default async function ProjectDetailPage({ params }: { params: Promise<{ 
 
       {/* Контекстная подсказка: проект на сдаче и оплачен */}
       {readyToClose ? (
-        <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-border border-l-2 border-l-success bg-surface px-4 py-3 text-sm">
+        <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-border border-l-2 border-l-success bg-surface px-4 py-3 text-sm">
           <div className="flex items-center gap-2">
             <CheckCircle2 className="h-4 w-4 shrink-0 text-success" />
-            <span>Проект на этапе «Сдача» и полностью оплачен — можно закрыть.</span>
+            <span>{t.readyToCloseBanner}</span>
           </div>
           <CloseProjectDialog
             projectId={project.id}
@@ -258,7 +348,7 @@ export default async function ProjectDetailPage({ params }: { params: Promise<{ 
         <Card className="min-w-0 border-l-2 border-l-accent lg:col-span-7">
           <CardHeader className="flex flex-wrap items-center justify-between gap-2">
             <CardTitle className="flex items-center gap-2">
-              Деньги <PaymentStateBadge state={paymentState} />
+              {t.moneyTitle} <PaymentStateBadge state={paymentState} />
             </CardTitle>
             <div className="flex flex-wrap gap-2">
               <ExtraDialog projectId={project.id} />
@@ -266,21 +356,23 @@ export default async function ProjectDetailPage({ params }: { params: Promise<{ 
                 projects={projectOptions}
                 projectId={project.id}
                 prefillAmount={debtMinor > 0 ? debtMinor : undefined}
-                triggerLabel={debtMinor > 0 ? "Оплачено" : "+ Платёж"}
+                triggerLabel={debtMinor > 0 ? t.paidButton : dict.dialogs.payment.addButton}
                 triggerVariant={debtMinor > 0 ? "default" : "secondary"}
               />
             </div>
           </CardHeader>
           <CardContent className="space-y-4">
             {/* Главные финансовые цифры сверху */}
-            <div className="grid grid-cols-2 gap-3 rounded-md bg-surface-2 p-3 text-sm sm:grid-cols-4">
+            <div className="grid grid-cols-2 gap-3 rounded-lg border border-border/60 bg-surface-2 p-3 text-sm sm:grid-cols-4">
               <div>
-                <p className="text-xs text-muted">Стоимость</p>
+                <p className="text-xs text-muted">{t.costTile}</p>
                 <Money minor={earnedMinor} currency={project.currency} className="font-semibold" />
-                {extrasMinor > 0 ? <p className="text-[11px] text-muted">база + доплаты</p> : null}
+                {extrasMinor > 0 ? (
+                  <p className="text-[11px] text-muted">{t.basePlusExtras}</p>
+                ) : null}
               </div>
               <div>
-                <p className="text-xs text-muted">Оплачено</p>
+                <p className="text-xs text-muted">{t.paidTile}</p>
                 <Money
                   minor={paidMinor}
                   currency={project.currency}
@@ -291,11 +383,11 @@ export default async function ProjectDetailPage({ params }: { params: Promise<{ 
                 <p className="text-xs text-muted">
                   {debtMinor < 0
                     ? earnedMinor === 0
-                      ? "Аванс"
-                      : "Переплата"
+                      ? t.advanceTile
+                      : t.overpayTile
                     : debtMinor > 0 && !billable
-                      ? "Остаток"
-                      : "Долг"}
+                      ? t.remainingLabel
+                      : t.debtTile}
                 </p>
                 <Money
                   minor={debtMinor < 0 ? Math.abs(debtMinor) : debtMinor}
@@ -311,7 +403,7 @@ export default async function ProjectDetailPage({ params }: { params: Promise<{ 
                 />
               </div>
               <div>
-                <p className="text-xs text-muted">Налог {taxRate}%</p>
+                <p className="text-xs text-muted">{t.taxTile(taxRate)}</p>
                 {taxByCurrency.length <= 1 ? (
                   <Money
                     minor={taxByCurrency[0]?.taxMinor ?? taxMinor}
@@ -333,18 +425,20 @@ export default async function ProjectDetailPage({ params }: { params: Promise<{ 
               </div>
             </div>
 
-            <div className="break-words rounded-md border border-border px-3 py-2 text-sm">
+            <div className="break-words rounded-lg border border-border px-3 py-2 text-sm">
               <span className="text-muted">
-                {BILLING_TYPE_LABEL[project.billingType] ?? project.billingType}:{" "}
+                {getBillingTypeLabel(project.billingType, locale)}:{" "}
               </span>
               {billingLine}
             </div>
 
             {/* Доплаты */}
             <div className="space-y-1.5">
-              <p className="text-xs font-medium uppercase tracking-wide text-muted">Доплаты</p>
+              <p className="text-xs font-medium tracking-wide text-muted uppercase">
+                {t.extrasHeading}
+              </p>
               {extras.length > 0 ? (
-                <div className="divide-y divide-border rounded-md border border-border">
+                <div className="divide-y divide-border rounded-lg border border-border">
                   {extras.map((extra) => (
                     <div
                       key={extra.id}
@@ -354,7 +448,7 @@ export default async function ProjectDetailPage({ params }: { params: Promise<{ 
                         <div className="min-w-0 flex-1">
                           <p className="break-words text-sm">{extra.title}</p>
                           <p className="mt-0.5 hidden break-words text-xs text-muted sm:block">
-                            {formatDateSmart(extra.date)}
+                            {formatDateSmart(extra.date, undefined, locale)}
                             {extra.note ? ` · ${extra.note}` : ""}
                           </p>
                         </div>
@@ -365,87 +459,35 @@ export default async function ProjectDetailPage({ params }: { params: Promise<{ 
                             className="whitespace-nowrap text-sm font-medium sm:font-normal"
                           />
                           <div className="hidden items-center gap-0.5 opacity-55 transition-opacity group-hover:opacity-100 focus-within:opacity-100 sm:flex">
-                            <ExtraDialog projectId={project.id} extra={extra} />
-                            <ConfirmButton
-                              action={deleteExtra}
-                              fields={{ id: extra.id, projectId: project.id }}
-                              label="Удалить"
-                              title="Удалить доплату"
-                              ariaLabel={`Удалить доплату «${extra.title}»`}
-                              icon={<Trash2 className="h-3.5 w-3.5" />}
-                              iconOnly
-                              confirmTitle={`Удалить доплату «${extra.title}»?`}
-                              details={[
-                                {
-                                  key: "amount",
-                                  label: (
-                                    <>
-                                      Сумма: <Money minor={extra.amountMinor} currency={currency} />
-                                    </>
-                                  ),
-                                },
-                                {
-                                  key: "date",
-                                  label: `Дата: ${formatDateSmart(extra.date)}`,
-                                  muted: true,
-                                },
-                              ]}
-                              destructive
-                              variant="ghost"
-                            />
+                            {renderExtraActions(extra)}
                           </div>
                         </div>
                       </div>
 
                       <div className="mt-1 flex items-center justify-between gap-2 sm:hidden">
                         <p className="min-w-0 flex-1 break-words text-xs text-muted">
-                          {formatDateSmart(extra.date)}
+                          {formatDateSmart(extra.date, undefined, locale)}
                           {extra.note ? ` · ${extra.note}` : ""}
                         </p>
                         <div className="flex shrink-0 items-center gap-0.5">
-                          <ExtraDialog projectId={project.id} extra={extra} />
-                          <ConfirmButton
-                            action={deleteExtra}
-                            fields={{ id: extra.id, projectId: project.id }}
-                            label="Удалить"
-                            title="Удалить доплату"
-                            ariaLabel={`Удалить доплату «${extra.title}»`}
-                            icon={<Trash2 className="h-3.5 w-3.5" />}
-                            iconOnly
-                            confirmTitle={`Удалить доплату «${extra.title}»?`}
-                            details={[
-                              {
-                                key: "amount",
-                                label: (
-                                  <>
-                                    Сумма: <Money minor={extra.amountMinor} currency={currency} />
-                                  </>
-                                ),
-                              },
-                              {
-                                key: "date",
-                                label: `Дата: ${formatDateSmart(extra.date)}`,
-                                muted: true,
-                              },
-                            ]}
-                            destructive
-                            variant="ghost"
-                          />
+                          {renderExtraActions(extra)}
                         </div>
                       </div>
                     </div>
                   ))}
                 </div>
               ) : (
-                <p className="text-sm text-muted">Доплат нет.</p>
+                <p className="text-sm text-muted">{t.extrasEmpty}.</p>
               )}
             </div>
 
             {/* Платежи */}
             <div className="space-y-1.5">
-              <p className="text-xs font-medium uppercase tracking-wide text-muted">Платежи</p>
+              <p className="text-xs font-medium tracking-wide text-muted uppercase">
+                {t.paymentsHeading}
+              </p>
               {payments.length > 0 ? (
-                <div className="divide-y divide-border/60 rounded-md border border-border/60 sm:divide-y-0 sm:border-0">
+                <div className="divide-y divide-border/60 rounded-lg border border-border/60 sm:divide-y-0 sm:border-0">
                   {payments.map((payment) => (
                     <div
                       key={payment.id}
@@ -455,10 +497,10 @@ export default async function ProjectDetailPage({ params }: { params: Promise<{ 
                         <div className="min-w-0 flex-1">
                           <p className="text-muted">
                             <span className="tabular text-text/90">
-                              {formatDateSmart(payment.paidAt)}
+                              {formatDateSmart(payment.paidAt, undefined, locale)}
                             </span>
                             {" · "}
-                            <span>{PAYMENT_METHOD_LABEL[payment.method] ?? payment.method}</span>
+                            <span>{getPaymentMethodLabel(payment.method, locale)}</span>
                           </p>
                           {payment.note ? (
                             <p className="mt-0.5 hidden break-words text-xs text-muted sm:block">
@@ -476,7 +518,7 @@ export default async function ProjectDetailPage({ params }: { params: Promise<{ 
                             {payment.currency !== project.currency &&
                             payment.fxRateToProject != null ? (
                               <span className="whitespace-nowrap text-xs tabular text-muted">
-                                курс {payment.fxRateToProject} →{" "}
+                                {dict.finance.fxRatePrefix} {payment.fxRateToProject} →{" "}
                                 <Money
                                   minor={Math.round(payment.amountMinor * payment.fxRateToProject)}
                                   currency={currency}
@@ -485,49 +527,7 @@ export default async function ProjectDetailPage({ params }: { params: Promise<{ 
                             ) : null}
                           </div>
                           <div className="hidden items-center gap-0.5 opacity-55 transition-opacity group-hover:opacity-100 focus-within:opacity-100 sm:flex">
-                            <PaymentDialog
-                              projects={projectOptions}
-                              projectId={project.id}
-                              payment={payment}
-                            />
-                            <ConfirmButton
-                              action={deletePayment}
-                              fields={{ id: payment.id, projectId: project.id }}
-                              label="Удалить"
-                              title="Удалить платёж"
-                              ariaLabel="Удалить платёж"
-                              icon={<Trash2 className="h-3.5 w-3.5" />}
-                              iconOnly
-                              confirmTitle="Удалить платёж?"
-                              details={[
-                                {
-                                  key: "amount",
-                                  label: (
-                                    <>
-                                      Сумма:{" "}
-                                      <Money
-                                        minor={payment.amountMinor}
-                                        currency={
-                                          isCurrency(payment.currency) ? payment.currency : "RUB"
-                                        }
-                                      />
-                                    </>
-                                  ),
-                                },
-                                {
-                                  key: "date",
-                                  label: `Дата: ${formatDateSmart(payment.paidAt)}`,
-                                  muted: true,
-                                },
-                                {
-                                  key: "debt",
-                                  label: "Долг проекта вырастет на эту сумму",
-                                  muted: true,
-                                },
-                              ]}
-                              destructive
-                              variant="ghost"
-                            />
+                            {renderPaymentActions(payment)}
                           </div>
                         </div>
                       </div>
@@ -537,56 +537,14 @@ export default async function ProjectDetailPage({ params }: { params: Promise<{ 
                           {payment.note ?? ""}
                         </p>
                         <div className="flex shrink-0 items-center gap-0.5">
-                          <PaymentDialog
-                            projects={projectOptions}
-                            projectId={project.id}
-                            payment={payment}
-                          />
-                          <ConfirmButton
-                            action={deletePayment}
-                            fields={{ id: payment.id, projectId: project.id }}
-                            label="Удалить"
-                            title="Удалить платёж"
-                            ariaLabel="Удалить платёж"
-                            icon={<Trash2 className="h-3.5 w-3.5" />}
-                            iconOnly
-                            confirmTitle="Удалить платёж?"
-                            details={[
-                              {
-                                key: "amount",
-                                label: (
-                                  <>
-                                    Сумма:{" "}
-                                    <Money
-                                      minor={payment.amountMinor}
-                                      currency={
-                                        isCurrency(payment.currency) ? payment.currency : "RUB"
-                                      }
-                                    />
-                                  </>
-                                ),
-                              },
-                              {
-                                key: "date",
-                                label: `Дата: ${formatDateSmart(payment.paidAt)}`,
-                                muted: true,
-                              },
-                              {
-                                key: "debt",
-                                label: "Долг проекта вырастет на эту сумму",
-                                muted: true,
-                              },
-                            ]}
-                            destructive
-                            variant="ghost"
-                          />
+                          {renderPaymentActions(payment)}
                         </div>
                       </div>
                     </div>
                   ))}
                 </div>
               ) : (
-                <p className="text-sm text-muted">Платежей пока нет.</p>
+                <p className="text-sm text-muted">{t.paymentsEmpty}.</p>
               )}
             </div>
           </CardContent>
@@ -596,18 +554,18 @@ export default async function ProjectDetailPage({ params }: { params: Promise<{ 
         <div className="min-w-0 space-y-4 lg:col-span-5">
           <Card>
             <CardHeader>
-              <CardTitle>Сроки и объём</CardTitle>
+              <CardTitle>{t.scheduleTitle}</CardTitle>
             </CardHeader>
             <CardContent className="space-y-3 text-sm">
               <div className="grid grid-cols-2 gap-3">
                 <div>
-                  <p className="text-xs text-muted">Дедлайн</p>
+                  <p className="text-xs text-muted">{t.deadlineRow}</p>
                   <div className="mt-0.5">
                     <DueDate iso={project.deadline} mode={project.deadlineMode} />
                   </div>
                 </div>
                 <div>
-                  <p className="text-xs text-muted">Оплата до</p>
+                  <p className="text-xs text-muted">{t.paymentDueRow}</p>
                   <p className="mt-0.5 text-xs">
                     {project.paymentMode === "DATE" && project.paymentDueDate ? (
                       <span
@@ -616,11 +574,13 @@ export default async function ProjectDetailPage({ params }: { params: Promise<{ 
                           overdue && billable ? "font-medium text-danger" : "text-text",
                         )}
                       >
-                        {formatDateSmart(project.paymentDueDate)}
-                        {overdue && billable ? ` · просрочен на ${pluralDays(overdueDays)}` : ""}
+                        {formatDateSmart(project.paymentDueDate, undefined, locale)}
+                        {overdue && billable
+                          ? ` · ${t.overdueBy(pluralDays(overdueDays, locale))}`
+                          : ""}
                       </span>
                     ) : project.paymentMode === "FLOATING" ? (
-                      <span className="text-muted">плавающий</span>
+                      <span className="text-muted">{getDateModeLabel("FLOATING", locale)}</span>
                     ) : project.deadlineMode === "DATE" && project.deadline ? (
                       <span
                         className={cn(
@@ -628,11 +588,15 @@ export default async function ProjectDetailPage({ params }: { params: Promise<{ 
                           overdue && billable ? "font-medium text-danger" : "text-muted",
                         )}
                       >
-                        как дедлайн ({formatDateSmart(project.deadline)})
-                        {overdue && billable ? ` · просрочен на ${pluralDays(overdueDays)}` : ""}
+                        {t.paymentDueAsDeadline(
+                          formatDateSmart(project.deadline, undefined, locale),
+                        )}
+                        {overdue && billable
+                          ? ` · ${t.overdueBy(pluralDays(overdueDays, locale))}`
+                          : ""}
                       </span>
                     ) : (
-                      <span className="text-muted">неизвестно</span>
+                      <span className="text-muted">{t.paymentDueUnknown}</span>
                     )}
                   </p>
                 </div>
@@ -649,22 +613,24 @@ export default async function ProjectDetailPage({ params }: { params: Promise<{ 
 
           <Card>
             <CardHeader className="flex items-center justify-between">
-              <CardTitle>Часы</CardTitle>
+              <CardTitle>{t.hoursTitle}</CardTitle>
               <TimeEntryDialog projects={projectOptions} projectId={project.id} />
             </CardHeader>
             <CardContent>
               <div className="mb-2 flex flex-wrap items-baseline justify-between gap-2 text-xs text-muted">
-                <span>Всего: {pluralHours(hours)}</span>
+                <span>
+                  {t.totalHoursLabel} {pluralHours(hours, locale)}
+                </span>
                 {effectiveRate != null ? (
-                  <span title="Стоимость проекта / отработанные часы">
+                  <span title={t.effectiveRateTitle}>
                     ≈ <Money minor={effectiveRate} currency={currency} />
-                    /ч
+                    {t.effectiveRateUnit}
                   </span>
                 ) : null}
               </div>
 
               {timeEntries.length === 0 ? (
-                <p className="text-sm text-muted">Записей нет.</p>
+                <p className="text-sm text-muted">{t.hoursEmpty}.</p>
               ) : (
                 <div className="space-y-0.5">
                   {timeEntries.map((entry) => (
@@ -675,18 +641,18 @@ export default async function ProjectDetailPage({ params }: { params: Promise<{ 
                       <div className="min-w-0 flex-1">
                         <p className="text-muted">
                           <span className="tabular text-text/90">
-                            {formatDateSmart(entry.date)}
+                            {formatDateSmart(entry.date, undefined, locale)}
                           </span>
                           {" · "}
                           <span className="tabular font-medium text-text/90">
-                            {formatHours(entry.hours)} ч
+                            {formatHours(entry.hours, locale)} {t.hourLabel}
                           </span>
                         </p>
                         {entry.note ? (
                           <p className="mt-0.5 break-words text-xs text-muted">{entry.note}</p>
                         ) : null}
                       </div>
-                      <span className="flex shrink-0 items-center gap-0.5 opacity-85 transition-opacity sm:opacity-55 sm:group-hover:opacity-100 focus-within:opacity-100">
+                      <span className="flex shrink-0 items-center gap-0.5 opacity-85 transition-opacity focus-within:opacity-100 sm:opacity-55 sm:group-hover:opacity-100">
                         <TimeEntryDialog
                           projects={projectOptions}
                           projectId={project.id}
@@ -695,15 +661,17 @@ export default async function ProjectDetailPage({ params }: { params: Promise<{ 
                         <ConfirmButton
                           action={deleteTimeEntry}
                           fields={{ id: entry.id, projectId: project.id }}
-                          label="Удалить"
-                          title="Удалить запись часов"
-                          ariaLabel="Удалить запись часов"
+                          label={dict.common.delete}
+                          title={t.timeDeleteTitle}
+                          ariaLabel={t.timeDeleteTitle}
                           icon={<Trash2 className="h-3.5 w-3.5" />}
                           iconOnly
-                          confirmTitle="Удалить запись часов?"
+                          confirmTitle={t.timeDeleteTitle}
                           details={[
-                            { label: `Дата: ${formatDateSmart(entry.date)}` },
-                            { label: pluralHours(entry.hours), muted: true },
+                            {
+                              label: `${t.dateLabel} ${formatDateSmart(entry.date, undefined, locale)}`,
+                            },
+                            { label: pluralHours(entry.hours, locale), muted: true },
                           ]}
                           destructive
                           variant="ghost"
@@ -718,12 +686,12 @@ export default async function ProjectDetailPage({ params }: { params: Promise<{ 
 
           <Card>
             <CardHeader className="flex items-center justify-between">
-              <CardTitle>Правки</CardTitle>
+              <CardTitle>{t.revisionsTitle}</CardTitle>
               <RevisionDialog projectId={project.id} nextRound={nextRound} />
             </CardHeader>
             <CardContent>
               {revisions.length === 0 ? (
-                <p className="text-sm text-muted">Кругов пока нет.</p>
+                <p className="text-sm text-muted">{t.revisionsEmpty}.</p>
               ) : (
                 <div className="space-y-0.5">
                   {revisions.map((revision) => (
@@ -733,32 +701,34 @@ export default async function ProjectDetailPage({ params }: { params: Promise<{ 
                     >
                       <div className="min-w-0 flex-1">
                         <p className="text-muted">
-                          <span className="text-text/90">Круг {revision.roundNumber}</span>
+                          <span className="text-text/90">
+                            {t.revisionRound(revision.roundNumber)}
+                          </span>
                           {" · "}
                           {revision.isPaid ? (
-                            <span className="text-warning">платно</span>
+                            <span className="text-warning">{t.revisionPaid}</span>
                           ) : (
-                            "бесплатно"
+                            t.revisionFree
                           )}
                         </p>
                         {revision.note ? (
                           <p className="mt-0.5 break-words text-xs text-muted">{revision.note}</p>
                         ) : null}
                       </div>
-                      <span className="flex shrink-0 items-center gap-0.5 opacity-85 transition-opacity sm:opacity-55 sm:group-hover:opacity-100 focus-within:opacity-100">
+                      <span className="flex shrink-0 items-center gap-0.5 opacity-85 transition-opacity focus-within:opacity-100 sm:opacity-55 sm:group-hover:opacity-100">
                         <RevisionDialog projectId={project.id} revision={revision} />
                         <ConfirmButton
                           action={deleteRevision}
                           fields={{ id: revision.id, projectId: project.id }}
-                          label="Удалить"
-                          title="Удалить круг"
-                          ariaLabel={`Удалить круг ${revision.roundNumber}`}
+                          label={dict.common.delete}
+                          title={t.revisionDeleteTitle(revision.roundNumber)}
+                          ariaLabel={t.revisionDeleteTitle(revision.roundNumber)}
                           icon={<Trash2 className="h-3.5 w-3.5" />}
                           iconOnly
-                          confirmTitle={`Удалить круг ${revision.roundNumber}?`}
+                          confirmTitle={t.revisionDeleteTitle(revision.roundNumber)}
                           details={[
                             {
-                              label: revision.isPaid ? "Платный круг" : "Бесплатный круг",
+                              label: revision.isPaid ? t.paidRoundLabel : t.freeRoundLabel,
                               muted: true,
                             },
                           ]}

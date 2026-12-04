@@ -1,16 +1,14 @@
 import Link from "next/link";
 import { ArrowUpRight, CalendarDays, Trash2, X } from "lucide-react";
+import { ConfirmButton } from "@/components/confirm-button";
+import { EmptyState } from "@/components/empty-state";
+import { TimeEntryDialog } from "@/components/forms/time-entry-dialog";
+import { Money } from "@/components/money";
+import { MonthSwitcher } from "@/components/month-switcher";
 import { PageHeader } from "@/components/page-header";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Table, Td, Th, Thead, Tr } from "@/components/ui/table";
-import { ConfirmButton } from "@/components/confirm-button";
-import { EmptyState } from "@/components/empty-state";
-import { Money } from "@/components/money";
-import { MonthSwitcher } from "@/components/month-switcher";
-import { TimeEntryDialog } from "@/components/forms/time-entry-dialog";
 import { deleteTimeEntry } from "@/lib/actions/time-entries";
-import { getTime } from "@/lib/queries/time";
-import { getProjectOptions } from "@/lib/queries/projects";
 import {
   currentMonthIso,
   formatDateSmart,
@@ -18,6 +16,9 @@ import {
   formatMonthLabel,
   pluralHours,
 } from "@/lib/dates";
+import { getServerDictionary } from "@/lib/i18n/server";
+import { getProjectOptions } from "@/lib/queries/projects";
+import { getTime } from "@/lib/queries/time";
 import { buildQuery } from "@/lib/url";
 import { cn } from "@/lib/utils";
 
@@ -26,6 +27,10 @@ export default async function TimePage({
 }: {
   searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
+  const { locale, dict } = await getServerDictionary();
+  const t = dict.time;
+  const pd = dict.projectDetail;
+
   const params = await searchParams;
   const rawMonth = typeof params.month === "string" ? params.month : "";
   const month = /^\d{4}-\d{2}$/.test(rawMonth) ? rawMonth : currentMonthIso();
@@ -40,41 +45,46 @@ export default async function TimePage({
   const activeProjectTitle = projectId
     ? (byProject.find((item) => item.projectId === projectId)?.title ??
       allProjectsById.get(projectId)?.title ??
-      "Проект")
+      t.colProject)
     : null;
 
   const maxProjectHours = Math.max(...byProject.map((item) => item.hours), 0);
 
   return (
     <div className="max-w-6xl">
-      <PageHeader title="Часы" description="Журнал отработанных часов" />
+      <PageHeader title={t.title} description={t.description} />
 
       <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
-        <span className="text-sm font-medium text-muted">{formatMonthLabel(month)}</span>
+        <span className="text-sm font-medium capitalize text-muted">
+          {formatMonthLabel(month, locale)}
+        </span>
         <MonthSwitcher month={month} basePath="/time" extraParams={{ projectId }} />
       </div>
 
       <div className="mb-6 grid gap-3 md:grid-cols-12">
         <Card className="md:col-span-4">
           <CardHeader>
-            <CardTitle>{projectId ? "Всего по проекту" : "Всего за период"}</CardTitle>
+            <CardTitle>{projectId ? t.totalForProject : t.totalForPeriod}</CardTitle>
           </CardHeader>
           <CardContent>
-            <p className="text-3xl font-semibold tabular">{formatHours(totalHours)}</p>
-            <p className="mt-0.5 text-xs text-muted">{pluralHours(totalHours)}</p>
+            <p className="text-3xl font-semibold tracking-tight tabular">
+              {formatHours(totalHours, locale)}
+            </p>
+            <p className="mt-0.5 text-xs text-muted">{pluralHours(totalHours, locale)}</p>
           </CardContent>
         </Card>
 
         <Card className="md:col-span-8">
           <CardHeader>
-            <CardTitle>По проектам</CardTitle>
+            <CardTitle>{t.byProjectsTitle}</CardTitle>
           </CardHeader>
           <CardContent>
             {byProject.length === 0 ? (
-              <p className="text-sm text-muted">Записей пока нет.</p>
+              <p className="text-sm text-muted">{t.emptyMonthTitle}.</p>
             ) : (
               <div className="space-y-2">
                 {byProject.map((item) => {
+                  const displayTitle = item.title ?? t.noProject;
                   const active = item.projectId === projectId;
                   const filterHref = active
                     ? `/time${buildQuery({ month: month === currentMonthIso() ? undefined : month })}`
@@ -88,8 +98,8 @@ export default async function TimePage({
                     <div
                       key={item.projectId}
                       className={cn(
-                        "rounded-md px-2 py-1.5 transition-colors",
-                        active ? "bg-surface-2 text-text" : "hover:bg-surface-2/50",
+                        "rounded-lg px-2.5 py-1.5 transition-colors",
+                        active ? "bg-surface-2 text-text" : "hover:bg-surface-2/60",
                       )}
                     >
                       <div className="flex items-center justify-between gap-2 text-sm">
@@ -99,11 +109,9 @@ export default async function TimePage({
                             "min-w-0 flex-1 truncate",
                             active ? "font-medium text-accent" : "text-text/90 hover:text-accent",
                           )}
-                          title={
-                            active ? "Сбросить фильтр по проекту" : "Показать записи этого проекта"
-                          }
+                          title={active ? t.resetFilterLabel : t.filterByProjectHint}
                         >
-                          {item.title}
+                          {displayTitle}
                         </Link>
                         <div className="flex shrink-0 items-center gap-2.5">
                           {item.hourlyEarnedMinor != null && item.currency ? (
@@ -114,13 +122,13 @@ export default async function TimePage({
                             />
                           ) : null}
                           <span className="tabular text-sm font-medium">
-                            {formatHours(item.hours)} ч
+                            {formatHours(item.hours, locale)} {t.hoursUnit}
                           </span>
                           <Link
                             href={`/projects/${item.projectId}`}
                             className="rounded p-0.5 text-muted hover:text-accent"
-                            title={`Открыть проект «${item.title}»`}
-                            aria-label={`Открыть проект «${item.title}»`}
+                            title={t.openProjectHint(displayTitle)}
+                            aria-label={t.openProjectHint(displayTitle)}
                           >
                             <ArrowUpRight className="h-3.5 w-3.5" />
                           </Link>
@@ -146,13 +154,13 @@ export default async function TimePage({
 
       {projectId ? (
         <div className="mb-3 flex items-center gap-2 text-xs">
-          <span className="text-muted">Фильтр:</span>
+          <span className="text-muted">{t.filterLabel}</span>
           <span className="inline-flex items-center gap-1.5 rounded-full border border-border bg-surface-2 px-2.5 py-1 text-text">
             {activeProjectTitle}
             <Link
               href={`/time${buildQuery({ month: month === currentMonthIso() ? undefined : month })}`}
-              aria-label="Сбросить фильтр по проекту"
-              title="Сбросить фильтр"
+              aria-label={t.resetFilterLabel}
+              title={t.resetFilterLabel}
               className="rounded text-muted hover:text-text"
             >
               <X className="h-3.5 w-3.5" />
@@ -164,23 +172,22 @@ export default async function TimePage({
       {rows.length === 0 ? (
         <EmptyState
           icon={CalendarDays}
-          title="Часов нет"
-          description={
-            projectId
-              ? "По выбранному проекту за этот месяц записей нет."
-              : "Добавь часы — они появятся в журнале и в карточке проекта."
-          }
+          title={t.emptyMonthTitle}
+          description={projectId ? t.emptyFilterDesc : t.emptyMonthDescription}
         />
       ) : (
         <>
-          <div className="space-y-2 md:hidden">
+          <div className="space-y-2.5 md:hidden">
             {rows.map(({ entry, project }) => {
               const editProjects =
                 activeProjectIds.has(entry.projectId) || !allProjectsById.has(entry.projectId)
                   ? activeProjects
                   : [...activeProjects, allProjectsById.get(entry.projectId)!];
               return (
-                <div key={entry.id} className="rounded-lg border border-border bg-surface p-3.5">
+                <div
+                  key={entry.id}
+                  className="rounded-xl border border-border bg-surface p-3.5 shadow-[inset_0_1px_0_rgba(255,255,255,0.03)]"
+                >
                   <div className="flex items-start justify-between gap-2.5">
                     <div className="min-w-0 flex-1">
                       {project ? (
@@ -194,12 +201,14 @@ export default async function TimePage({
                         <span className="text-sm font-medium text-muted">—</span>
                       )}
                       <p className="mt-0.5 text-xs text-muted">
-                        <span className="tabular text-text/80">{formatDateSmart(entry.date)}</span>
+                        <span className="tabular text-text/80">
+                          {formatDateSmart(entry.date, undefined, locale)}
+                        </span>
                         {project?.clientName ? ` · ${project.clientName}` : ""}
                       </p>
                     </div>
                     <span className="shrink-0 whitespace-nowrap text-sm font-semibold tabular">
-                      {pluralHours(entry.hours)}
+                      {pluralHours(entry.hours, locale)}
                     </span>
                   </div>
 
@@ -212,20 +221,23 @@ export default async function TimePage({
                       <ConfirmButton
                         action={deleteTimeEntry}
                         fields={{ id: entry.id, projectId: entry.projectId }}
-                        label="Удалить"
-                        title="Удалить запись часов"
-                        ariaLabel="Удалить запись часов"
+                        label={dict.common.delete}
+                        title={pd.timeDeleteTitle}
+                        ariaLabel={pd.timeDeleteTitle}
                         icon={<Trash2 className="h-3.5 w-3.5" />}
                         iconOnly
-                        confirmTitle="Удалить запись часов?"
+                        confirmTitle={pd.timeDeleteTitle}
                         details={[
-                          ...(project ? [{ label: `Проект: ${project.title}` }] : []),
-                          { label: `Дата: ${formatDateSmart(entry.date)}`, muted: true },
-                          { label: pluralHours(entry.hours), muted: true },
+                          ...(project ? [{ label: `${pd.projectLabel} ${project.title}` }] : []),
+                          {
+                            label: `${pd.dateLabel} ${formatDateSmart(entry.date, undefined, locale)}`,
+                            muted: true,
+                          },
+                          { label: pluralHours(entry.hours, locale), muted: true },
                         ]}
                         destructive
                         variant="ghost"
-                        successText="Запись удалена"
+                        successText={t.deletedToast}
                       />
                     </div>
                   </div>
@@ -238,11 +250,11 @@ export default async function TimePage({
             <Table>
               <Thead>
                 <tr>
-                  <Th>Дата</Th>
-                  <Th>Проект</Th>
-                  <Th>Заказчик</Th>
-                  <Th className="text-right">Часов</Th>
-                  <Th>Заметка</Th>
+                  <Th>{t.colDate}</Th>
+                  <Th>{t.colProject}</Th>
+                  <Th>{t.colClient}</Th>
+                  <Th className="text-right">{t.colHours}</Th>
+                  <Th>{t.colNote}</Th>
                   <Th className="w-20" />
                 </tr>
               </Thead>
@@ -250,7 +262,7 @@ export default async function TimePage({
                 {rows.map(({ entry, project }) => (
                   <Tr key={entry.id}>
                     <Td className="whitespace-nowrap tabular text-muted">
-                      {formatDateSmart(entry.date)}
+                      {formatDateSmart(entry.date, undefined, locale)}
                     </Td>
                     <Td>
                       {project ? (
@@ -262,10 +274,10 @@ export default async function TimePage({
                       )}
                     </Td>
                     <Td className="text-muted">{project?.clientName ?? "—"}</Td>
-                    <Td className="text-right tabular">{formatHours(entry.hours)}</Td>
+                    <Td className="text-right tabular">{formatHours(entry.hours, locale)}</Td>
                     <Td className="text-muted">{entry.note ?? "—"}</Td>
                     <Td className="text-right">
-                      <div className="flex items-center justify-end gap-0.5 opacity-80 transition-opacity sm:opacity-45 sm:group-hover:opacity-100 focus-within:opacity-100">
+                      <div className="flex items-center justify-end gap-0.5 opacity-80 transition-opacity focus-within:opacity-100 sm:opacity-45 sm:group-hover:opacity-100">
                         <TimeEntryDialog
                           projects={
                             activeProjectIds.has(entry.projectId) ||
@@ -278,20 +290,23 @@ export default async function TimePage({
                         <ConfirmButton
                           action={deleteTimeEntry}
                           fields={{ id: entry.id, projectId: entry.projectId }}
-                          label="Удалить"
-                          title="Удалить запись часов"
-                          ariaLabel="Удалить запись часов"
+                          label={dict.common.delete}
+                          title={pd.timeDeleteTitle}
+                          ariaLabel={pd.timeDeleteTitle}
                           icon={<Trash2 className="h-3.5 w-3.5" />}
                           iconOnly
-                          confirmTitle="Удалить запись часов?"
+                          confirmTitle={pd.timeDeleteTitle}
                           details={[
-                            ...(project ? [{ label: `Проект: ${project.title}` }] : []),
-                            { label: `Дата: ${formatDateSmart(entry.date)}`, muted: true },
-                            { label: pluralHours(entry.hours), muted: true },
+                            ...(project ? [{ label: `${pd.projectLabel} ${project.title}` }] : []),
+                            {
+                              label: `${pd.dateLabel} ${formatDateSmart(entry.date, undefined, locale)}`,
+                              muted: true,
+                            },
+                            { label: pluralHours(entry.hours, locale), muted: true },
                           ]}
                           destructive
                           variant="ghost"
-                          successText="Запись удалена"
+                          successText={t.deletedToast}
                         />
                       </div>
                     </Td>

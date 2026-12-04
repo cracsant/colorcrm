@@ -6,8 +6,10 @@ import { eq } from "drizzle-orm";
 import { assertActionAuth } from "@/lib/auth-server";
 import { db } from "@/lib/db";
 import { projectExtras, projects } from "@/lib/db/schema";
+import { getDictionary, type Locale } from "@/lib/i18n";
+import { getServerLocale } from "@/lib/i18n/server";
 import { toMinor } from "@/lib/money";
-import { extraSchema, fieldErrors, formToObject } from "@/lib/validation";
+import { fieldErrors, formToObject, getValidationSchemas } from "@/lib/validation";
 import { handleActionError } from "./errors";
 import type { ActionResult } from "./types";
 
@@ -18,10 +20,15 @@ function revalidateExtra(projectId: string) {
   revalidatePath("/");
 }
 
-function parseAmount(value: string): { ok: true; minor: number } | { ok: false; error: string } {
+function parseAmount(
+  value: string,
+  locale: Locale,
+): { ok: true; minor: number } | { ok: false; error: string } {
   try {
-    const minor = toMinor(value);
-    if (minor <= 0) return { ok: false, error: "Сумма должна быть больше нуля" };
+    const minor = toMinor(value, locale);
+    if (minor <= 0) {
+      return { ok: false, error: getDictionary(locale).errors.amountMustBePositive };
+    }
     return { ok: true, minor };
   } catch (error) {
     return { ok: false, error: (error as Error).message };
@@ -29,18 +36,21 @@ function parseAmount(value: string): { ok: true; minor: number } | { ok: false; 
 }
 
 export async function createExtra(formData: FormData): Promise<ActionResult> {
+  const locale = await getServerLocale();
+  const { errors } = getDictionary(locale);
   try {
-    const authError = await assertActionAuth();
+    const authError = await assertActionAuth(locale);
     if (authError) return authError;
 
+    const { extraSchema } = getValidationSchemas(locale);
     const parsed = extraSchema.safeParse(formToObject(formData));
     if (!parsed.success) {
-      return { ok: false, error: "Проверьте поля", fieldErrors: fieldErrors(parsed.error) };
+      return { ok: false, error: errors.checkFields, fieldErrors: fieldErrors(parsed.error) };
     }
 
-    const amount = parseAmount(parsed.data.amount);
+    const amount = parseAmount(parsed.data.amount, locale);
     if (!amount.ok) {
-      return { ok: false, error: "Некорректная сумма", fieldErrors: { amount: amount.error } };
+      return { ok: false, error: errors.invalidAmount, fieldErrors: { amount: amount.error } };
     }
 
     const now = Date.now();
@@ -66,31 +76,34 @@ export async function createExtra(formData: FormData): Promise<ActionResult> {
     revalidateExtra(parsed.data.projectId);
     return { ok: true };
   } catch (err) {
-    return handleActionError(err, "Не удалось добавить доплату");
+    return handleActionError(err, errors.extraCreateFailed, locale);
   }
 }
 
 export async function updateExtra(formData: FormData): Promise<ActionResult> {
+  const locale = await getServerLocale();
+  const { errors } = getDictionary(locale);
   try {
-    const authError = await assertActionAuth();
+    const authError = await assertActionAuth(locale);
     if (authError) return authError;
 
     const id = String(formData.get("id") ?? "");
-    if (!id) return { ok: false, error: "Доплата не найдена" };
+    if (!id) return { ok: false, error: errors.extraNotFound };
 
+    const { extraSchema } = getValidationSchemas(locale);
     const parsed = extraSchema.safeParse(formToObject(formData));
     if (!parsed.success) {
-      return { ok: false, error: "Проверьте поля", fieldErrors: fieldErrors(parsed.error) };
+      return { ok: false, error: errors.checkFields, fieldErrors: fieldErrors(parsed.error) };
     }
 
     const existing = db.select().from(projectExtras).where(eq(projectExtras.id, id)).get();
     if (!existing || existing.projectId !== parsed.data.projectId) {
-      return { ok: false, error: "Доплата не найдена" };
+      return { ok: false, error: errors.extraNotFound };
     }
 
-    const amount = parseAmount(parsed.data.amount);
+    const amount = parseAmount(parsed.data.amount, locale);
     if (!amount.ok) {
-      return { ok: false, error: "Некорректная сумма", fieldErrors: { amount: amount.error } };
+      return { ok: false, error: errors.invalidAmount, fieldErrors: { amount: amount.error } };
     }
 
     const now = Date.now();
@@ -111,22 +124,24 @@ export async function updateExtra(formData: FormData): Promise<ActionResult> {
     revalidateExtra(existing.projectId);
     return { ok: true };
   } catch (err) {
-    return handleActionError(err, "Не удалось обновить доплату");
+    return handleActionError(err, errors.extraUpdateFailed, locale);
   }
 }
 
 export async function deleteExtra(formData: FormData): Promise<ActionResult> {
+  const locale = await getServerLocale();
+  const { errors } = getDictionary(locale);
   try {
-    const authError = await assertActionAuth();
+    const authError = await assertActionAuth(locale);
     if (authError) return authError;
 
     const id = String(formData.get("id") ?? "");
     const projectId = String(formData.get("projectId") ?? "");
-    if (!id || !projectId) return { ok: false, error: "Доплата не найдена" };
+    if (!id || !projectId) return { ok: false, error: errors.extraNotFound };
 
     const existing = db.select().from(projectExtras).where(eq(projectExtras.id, id)).get();
     if (!existing || existing.projectId !== projectId) {
-      return { ok: false, error: "Доплата не найдена" };
+      return { ok: false, error: errors.extraNotFound };
     }
 
     db.transaction((tx) => {
@@ -136,6 +151,6 @@ export async function deleteExtra(formData: FormData): Promise<ActionResult> {
     revalidateExtra(projectId);
     return { ok: true };
   } catch (err) {
-    return handleActionError(err, "Не удалось удалить доплату");
+    return handleActionError(err, errors.extraDeleteFailed, locale);
   }
 }

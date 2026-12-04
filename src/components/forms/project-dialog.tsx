@@ -11,21 +11,22 @@ import { useActionForm } from "@/lib/actions/form";
 import { createProject, updateProject } from "@/lib/actions/projects";
 import {
   BILLING_TYPES,
-  BILLING_TYPE_LABEL,
   DATE_MODES,
-  DATE_MODE_LABEL,
   ENTITY_TYPES,
-  ENTITY_TYPE_LABEL,
+  getBillingTypeLabel,
+  getDateModeLabel,
+  getEntityTypeLabel,
+  getProjectStatusLabel,
+  getProjectTypeLabel,
   PROJECT_STATUSES,
   PROJECT_TYPES,
-  PROJECT_TYPE_LABEL,
 } from "@/lib/constants";
 import type { Project } from "@/lib/db/schema";
-import { PROJECT_STATUS_LABEL } from "@/components/status-badge";
+import { useI18n } from "@/lib/i18n/client";
 import { CURRENCIES } from "@/lib/money";
 
 function SectionTitle({ children }: { children: React.ReactNode }) {
-  return <p className="text-xs font-medium uppercase tracking-wide text-muted">{children}</p>;
+  return <p className="text-[11px] font-medium uppercase tracking-wider text-muted">{children}</p>;
 }
 
 function amountValue(minor: number | null | undefined): string {
@@ -43,6 +44,8 @@ function ProjectForm({
   onClose: () => void;
 }) {
   const router = useRouter();
+  const { locale, dict } = useI18n();
+  const d = dict.dialogs.project;
   const datalistId = useId();
   const initialBillingType = project?.billingType ?? "FIXED";
   const [deadlineMode, setDeadlineMode] = useState(
@@ -62,33 +65,41 @@ function ProjectForm({
       onClose();
       const createdId = !project && typeof data === "string" ? data : null;
       if (createdId) {
-        toast.success("Проект создан", {
+        toast.success(d.createdToast, {
           action: {
-            label: "Открыть",
+            label: dict.common.open,
             onClick: () => router.push(`/projects/${createdId}`),
           },
         });
       } else {
-        toast.success(project ? "Проект обновлён" : "Проект создан");
+        toast.success(project ? d.updatedToast : d.createdToast);
       }
     },
   });
+
+  const placeholderMoney = locale === "en" ? "0.00" : "0,00";
 
   return (
     <form onSubmit={onSubmit} className="space-y-5">
       {project ? <input type="hidden" name="id" value={project.id} /> : null}
 
       <div className="space-y-3">
-        <SectionTitle>Основное</SectionTitle>
+        <SectionTitle>{d.sectionMain}</SectionTitle>
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-          <Field label="Название" error={fieldErrors.title}>
-            <Input name="title" defaultValue={project?.title ?? ""} autoFocus required />
+          <Field label={d.titleLabel} error={fieldErrors.title}>
+            <Input
+              name="title"
+              defaultValue={project?.title ?? ""}
+              placeholder={d.titlePlaceholder}
+              autoFocus
+              required
+            />
           </Field>
-          <Field label="Заказчик" error={fieldErrors.clientName} hint="Необязательно">
+          <Field label={d.clientLabel} error={fieldErrors.clientName} hint={d.optionalHint}>
             <Input
               name="clientName"
               defaultValue={project?.clientName ?? ""}
-              placeholder="Студия, режиссёр, бренд"
+              placeholder={d.clientPlaceholder}
               list={clientSuggestions.length > 0 ? datalistId : undefined}
               autoComplete="off"
             />
@@ -103,25 +114,25 @@ function ProjectForm({
         </div>
 
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
-          <Field label="Тип" error={fieldErrors.type}>
+          <Field label={d.typeLabel} error={fieldErrors.type}>
             <Select name="type" defaultValue={project?.type ?? "AD"}>
               {PROJECT_TYPES.map((type) => (
                 <option key={type} value={type}>
-                  {PROJECT_TYPE_LABEL[type]}
+                  {getProjectTypeLabel(type, locale)}
                 </option>
               ))}
             </Select>
           </Field>
-          <Field label="Статус" error={fieldErrors.status}>
+          <Field label={d.statusLabel} error={fieldErrors.status}>
             <Select name="status" defaultValue={project?.status ?? "DISCUSSION"}>
               {PROJECT_STATUSES.map((status) => (
                 <option key={status} value={status}>
-                  {PROJECT_STATUS_LABEL[status]}
+                  {getProjectStatusLabel(status, locale)}
                 </option>
               ))}
             </Select>
           </Field>
-          <Field label="Валюта" error={fieldErrors.currency}>
+          <Field label={d.currencyLabel} error={fieldErrors.currency}>
             <Select
               name="currency"
               value={currency}
@@ -138,9 +149,9 @@ function ProjectForm({
       </div>
 
       <div className="space-y-3">
-        <SectionTitle>Оплата</SectionTitle>
+        <SectionTitle>{d.sectionBilling}</SectionTitle>
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-          <Field label="Как платит" error={fieldErrors.billingType}>
+          <Field label={d.billingLabel} error={fieldErrors.billingType}>
             <Select
               name="billingType"
               value={billingType}
@@ -148,7 +159,7 @@ function ProjectForm({
             >
               {BILLING_TYPES.map((type) => (
                 <option key={type} value={type}>
-                  {BILLING_TYPE_LABEL[type]}
+                  {getBillingTypeLabel(type, locale)}
                 </option>
               ))}
             </Select>
@@ -156,28 +167,28 @@ function ProjectForm({
 
           {billingType === "FIXED" ? (
             <Field
-              label={`Фикс, ${currency}`}
+              label={d.fixedAmountLabel(currency)}
               error={fieldErrors.fixedAmount}
-              hint="Можно заполнить позже"
+              hint={d.laterHint}
             >
               <Input
                 name="fixedAmount"
                 inputMode="decimal"
-                placeholder="0,00"
+                placeholder={placeholderMoney}
                 value={fixedDraft}
                 onChange={(event) => setFixedDraft(event.target.value)}
               />
             </Field>
           ) : (
             <Field
-              label={`Ставка за час, ${currency}`}
+              label={d.hourlyRateLabel(currency)}
               error={fieldErrors.hourlyRate}
-              hint="Стоимость = ставка × часы"
+              hint={d.hourlyFormulaHint}
             >
               <Input
                 name="hourlyRate"
                 inputMode="decimal"
-                placeholder="0,00"
+                placeholder={placeholderMoney}
                 value={hourlyDraft}
                 onChange={(event) => setHourlyDraft(event.target.value)}
               />
@@ -192,24 +203,21 @@ function ProjectForm({
         </div>
 
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-          <Field
-            label="Заказчик платит как"
-            error={fieldErrors.entityType}
-            hint="Физлицо — налог 4%, юрлицо — 6%"
-          >
+          <Field label={d.entityTypeLabel} error={fieldErrors.entityType} hint={d.entityTaxHint}>
             <Select name="entityType" defaultValue={project?.entityType ?? "INDIVIDUAL"}>
               {ENTITY_TYPES.map((entity) => (
                 <option key={entity} value={entity}>
-                  {ENTITY_TYPE_LABEL[entity]}
+                  {getEntityTypeLabel(entity, locale)}
                 </option>
               ))}
             </Select>
           </Field>
-          <Field label="Хронометраж, мин" error={fieldErrors.durationMinutes}>
+          <Field label={d.durationLabel} error={fieldErrors.durationMinutes}>
             <Input
               name="durationMinutes"
               type="number"
               min={0}
+              placeholder={d.durationPlaceholder}
               defaultValue={project?.durationMinutes ?? ""}
             />
           </Field>
@@ -217,27 +225,27 @@ function ProjectForm({
       </div>
 
       <div className="space-y-3">
-        <SectionTitle>Сроки</SectionTitle>
+        <SectionTitle>{d.sectionSchedule}</SectionTitle>
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-          <Field as="div" label="Дедлайн" error={fieldErrors.deadline}>
+          <Field as="div" label={d.deadlineLabel} error={fieldErrors.deadline}>
             <div className="flex flex-col gap-2 sm:flex-row">
               <Select
                 name="deadlineMode"
-                aria-label="Режим дедлайна"
+                aria-label={d.deadlineModeAria}
                 value={deadlineMode}
                 onChange={(event) => setDeadlineMode(event.target.value)}
                 className="w-full shrink-0 sm:w-36"
               >
                 {DATE_MODES.map((mode) => (
                   <option key={mode} value={mode}>
-                    {DATE_MODE_LABEL[mode]}
+                    {getDateModeLabel(mode, locale)}
                   </option>
                 ))}
               </Select>
               <Input
                 name="deadline"
                 type="date"
-                aria-label="Дата дедлайна"
+                aria-label={d.deadlineDateAria}
                 defaultValue={project?.deadline ?? ""}
                 disabled={deadlineMode !== "DATE"}
               />
@@ -246,28 +254,28 @@ function ProjectForm({
 
           <Field
             as="div"
-            label="Оплата до"
+            label={d.paymentDueLabel}
             error={fieldErrors.paymentDueDate}
-            hint="При «Неизвестно» берётся дедлайн; «Плавающий» не просрочится"
+            hint={d.paymentModeHint}
           >
             <div className="flex flex-col gap-2 sm:flex-row">
               <Select
                 name="paymentMode"
-                aria-label="Режим срока оплаты"
+                aria-label={d.paymentModeAria}
                 value={paymentMode}
                 onChange={(event) => setPaymentMode(event.target.value)}
                 className="w-full shrink-0 sm:w-36"
               >
                 {DATE_MODES.map((mode) => (
                   <option key={mode} value={mode}>
-                    {DATE_MODE_LABEL[mode]}
+                    {getDateModeLabel(mode, locale)}
                   </option>
                 ))}
               </Select>
               <Input
                 name="paymentDueDate"
                 type="date"
-                aria-label="Дата срока оплаты"
+                aria-label={d.paymentDateAria}
                 defaultValue={project?.paymentDueDate ?? ""}
                 disabled={paymentMode !== "DATE"}
               />
@@ -277,38 +285,43 @@ function ProjectForm({
       </div>
 
       <div className="space-y-3">
-        <SectionTitle>Объём</SectionTitle>
+        <SectionTitle>{d.sectionUnits}</SectionTitle>
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-          <Field label="Что считаем" error={fieldErrors.unitsLabel} hint="Например, сниппеты">
+          <Field label={d.unitsLabelLabel} error={fieldErrors.unitsLabel} hint={d.unitsLabelHint}>
             <Input
               name="unitsLabel"
               defaultValue={project?.unitsLabel ?? ""}
-              placeholder="сниппетов"
+              placeholder={d.unitsLabelPlaceholder}
             />
           </Field>
-          <Field label="Всего, шт." error={fieldErrors.unitsTotal}>
+          <Field label={d.unitsTotalLabel} error={fieldErrors.unitsTotal}>
             <Input
               name="unitsTotal"
               type="number"
               min={1}
+              placeholder={d.unitsTotalPlaceholder}
               defaultValue={project?.unitsTotal ?? ""}
             />
           </Field>
         </div>
       </div>
 
-      <Field label="Заметки" error={fieldErrors.notes}>
-        <Textarea name="notes" defaultValue={project?.notes ?? ""} />
+      <Field label={d.notesLabel} error={fieldErrors.notes}>
+        <Textarea
+          name="notes"
+          defaultValue={project?.notes ?? ""}
+          placeholder={d.notesPlaceholder}
+        />
       </Field>
 
       {error ? <p className="text-sm text-danger">{error}</p> : null}
 
       <div className="flex justify-end gap-2 pt-2">
         <Button type="button" variant="ghost" onClick={onClose}>
-          Отмена
+          {dict.common.cancel}
         </Button>
         <Button type="submit" disabled={pending}>
-          {pending ? "Сохраняю…" : "Сохранить"}
+          {pending ? dict.common.saving : project ? d.submitSave : d.submitCreate}
         </Button>
       </div>
     </form>
@@ -334,6 +347,8 @@ export function ProjectDialog({
 }) {
   const router = useRouter();
   const pathname = usePathname();
+  const { dict } = useI18n();
+  const d = dict.dialogs.project;
   const [uncontrolledOpen, setUncontrolledOpen] = useState(defaultOpen);
   const isControlled = controlledOpen !== undefined;
   const open = isControlled ? controlledOpen : uncontrolledOpen;
@@ -367,14 +382,14 @@ export function ProjectDialog({
           size={project ? "sm" : "default"}
           onClick={() => handleOpenChange(true)}
         >
-          {project ? "Изменить" : (triggerLabel ?? "Добавить проект")}
+          {project ? dict.common.edit : (triggerLabel ?? d.newTrigger)}
         </Button>
       ) : null}
 
       <Dialog
         open={open}
         onOpenChange={handleOpenChange}
-        title={project ? "Редактировать проект" : "Новый проект"}
+        title={project ? d.editTitle : d.newTitle}
         className="max-w-2xl"
       >
         {open ? (

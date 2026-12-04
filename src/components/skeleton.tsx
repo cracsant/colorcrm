@@ -11,7 +11,7 @@ import { cn } from "@/lib/utils";
  * (см. globals.css).
  */
 export function Skeleton({ className }: { className?: string }) {
-  return <div className={cn("animate-pulse rounded-md bg-surface-2", className)} />;
+  return <div className={cn("animate-pulse rounded-lg bg-surface-2", className)} />;
 }
 
 /** Скелетон шапки страницы: заголовок, описание, кнопка справа. */
@@ -30,7 +30,7 @@ export function PageHeaderSkeleton() {
 /** Скелетон таблицы: шапка и несколько строк. */
 export function TableSkeleton({ rows = 6, columns = 6 }: { rows?: number; columns?: number }) {
   return (
-    <div className="overflow-hidden rounded-lg border border-border">
+    <div className="overflow-hidden rounded-xl border border-border bg-surface">
       <div className="flex gap-4 border-b border-border bg-surface px-3 py-2.5">
         {Array.from({ length: columns }).map((_, index) => (
           <Skeleton key={index} className="h-3 flex-1" />
@@ -54,7 +54,7 @@ export function KanbanSkeleton({ columns = 4 }: { columns?: number }) {
       {Array.from({ length: columns }).map((_, index) => (
         <div
           key={index}
-          className="min-w-[215px] flex-1 rounded-lg border border-border bg-surface"
+          className="min-w-[215px] flex-1 rounded-xl border border-border bg-surface"
         >
           <div className="border-b border-border px-3 py-2">
             <Skeleton className="h-3 w-24" />
@@ -74,7 +74,7 @@ export function CardsSkeleton({ count = 3 }: { count?: number }) {
   return (
     <div className="grid gap-3 md:grid-cols-3">
       {Array.from({ length: count }).map((_, index) => (
-        <div key={index} className="rounded-lg border border-border bg-surface p-5">
+        <div key={index} className="rounded-xl border border-border bg-surface p-5">
           <Skeleton className="mb-3 h-4 w-16" />
           <div className="space-y-2">
             <Skeleton className="h-3 w-full" />

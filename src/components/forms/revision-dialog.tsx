@@ -10,6 +10,7 @@ import { Input, Select, Textarea } from "@/components/ui/input";
 import { useActionForm } from "@/lib/actions/form";
 import { createRevision, updateRevision } from "@/lib/actions/revisions";
 import type { Revision } from "@/lib/db/schema";
+import { useI18n } from "@/lib/i18n/client";
 
 function RevisionForm({
   projectId,
@@ -22,6 +23,8 @@ function RevisionForm({
   revision?: Revision;
   onClose: () => void;
 }) {
+  const { dict } = useI18n();
+  const d = dict.dialogs.revision;
   const isEdit = revision != null;
   const action = isEdit
     ? (formData: FormData) => updateRevision(revision.id, formData)
@@ -30,7 +33,7 @@ function RevisionForm({
   const { onSubmit, error, fieldErrors, pending } = useActionForm(action, {
     onSuccess: () => {
       onClose();
-      toast.success(isEdit ? "Круг обновлён" : "Круг добавлен");
+      toast.success(isEdit ? d.updatedToast : d.createdToast);
     },
   });
 
@@ -39,7 +42,7 @@ function RevisionForm({
       <input type="hidden" name="projectId" value={projectId} />
 
       <div className="grid grid-cols-2 gap-4">
-        <Field label="Номер круга" error={fieldErrors.roundNumber}>
+        <Field label={d.roundLabel} error={fieldErrors.roundNumber}>
           <Input
             name="roundNumber"
             type="number"
@@ -48,26 +51,26 @@ function RevisionForm({
             required
           />
         </Field>
-        <Field label="Оплата" error={fieldErrors.isPaid}>
+        <Field label={d.billingLabel} error={fieldErrors.isPaid}>
           <Select name="isPaid" defaultValue={revision ? (revision.isPaid ? "1" : "0") : "0"}>
-            <option value="0">Бесплатный</option>
-            <option value="1">Платный</option>
+            <option value="0">{d.freeOption}</option>
+            <option value="1">{d.paidOption}</option>
           </Select>
         </Field>
       </div>
 
-      <Field label="Заметка" error={fieldErrors.note}>
-        <Textarea name="note" defaultValue={revision?.note ?? ""} />
+      <Field label={d.noteLabel} error={fieldErrors.note}>
+        <Textarea name="note" defaultValue={revision?.note ?? ""} placeholder={d.notePlaceholder} />
       </Field>
 
       {error ? <p className="text-sm text-danger">{error}</p> : null}
 
       <div className="flex justify-end gap-2 pt-2">
         <Button type="button" variant="ghost" onClick={onClose}>
-          Отмена
+          {dict.common.cancel}
         </Button>
         <Button type="submit" disabled={pending}>
-          {pending ? "Сохраняю…" : isEdit ? "Сохранить" : "Добавить"}
+          {pending ? dict.common.saving : isEdit ? d.submitSave : d.submitAdd}
         </Button>
       </div>
     </form>
@@ -85,6 +88,8 @@ export function RevisionDialog({
   revision?: Revision;
   defaultOpen?: boolean;
 }) {
+  const { dict } = useI18n();
+  const d = dict.dialogs.revision;
   const isEdit = revision != null;
   const [open, setOpen] = useState(defaultOpen);
 
@@ -96,22 +101,22 @@ export function RevisionDialog({
           size="sm"
           className="h-8 w-8 px-0"
           onClick={() => setOpen(true)}
-          aria-label={`Изменить круг ${revision.roundNumber}`}
-          title="Изменить"
+          aria-label={d.editAria(revision.roundNumber)}
+          title={dict.common.edit}
         >
           <Pencil className="h-3.5 w-3.5" />
         </Button>
       ) : (
         <Button variant="secondary" size="sm" onClick={() => setOpen(true)}>
-          + Круг
+          {d.addButton}
         </Button>
       )}
 
       <Dialog
         open={open}
         onOpenChange={setOpen}
-        title={isEdit ? `Круг ${revision.roundNumber}` : "Новый круг правок"}
-        description="Платные правки добавляйте как доплату в блоке «Деньги»"
+        title={isEdit ? d.editTitle(revision.roundNumber) : d.newTitle}
+        description={d.paidHint}
       >
         {open ? (
           <RevisionForm

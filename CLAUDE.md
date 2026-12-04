@@ -39,8 +39,8 @@
 | UI | Tailwind CSS, компоненты в стиле shadcn/ui, lucide-react, PWA-манифест |
 | Таблицы | серверный рендер + фильтры через URL, без клиентской табличной библиотеки |
 | Формы | нативные формы + Server Actions + zod |
-| Даты | date-fns, локаль `ru`, `TZ` |
-| Тесты | Vitest (чистые функции, бэкап/восстановление, авторизация) |
+| Даты и i18n | `date-fns` (`ru` / `en-US`), `TZ`, типизированный словарь `RU` / `EN` (`crm_locale` cookie) |
+| Тесты | Vitest (чистые функции, бэкап/восстановление, авторизация, i18n) |
 | Поставка | Multi-stage Docker (`node:22-bookworm-slim`, non-root `1001:1001`), GHCR |
 
 ## Команды
@@ -71,27 +71,28 @@ src/
 │   ├── api/
 │   │   ├── auth/           # /api/auth/login (rate-limit) и /api/auth/logout
 │   │   ├── backup/         # /api/backup/download (снимок/копия .db) и /api/backup/import (валидация/превью)
-│   │   ├── export/payments # экспорт CSV (защищён авторизацией)
+│   │   ├── export/payments # экспорт CSV (защищён авторизацией, локализуется RU/EN)
 │   │   └── health/         # /api/health (200 OK без данных, для Docker HEALTHCHECK)
 │   ├── manifest.ts         # PWA-манифест (/manifest.webmanifest)
 │   ├── layout.tsx
 │   └── globals.css
 ├── components/
-│   ├── ui/                 # shadcn/ui
-│   └── ...                 # доменные компоненты (в т.ч. LoginForm, LogoutButton)
+│   ├── ui/                 # shadcn/ui (Linear / Grading Suite токены)
+│   └── ...                 # доменные компоненты (в т.ч. MobileTabBar, LanguageSwitcher, LoginForm, LogoutButton)
 ├── lib/
 │   ├── db/                 # подключение, PRAGMA, checkpoint/close, schema, migrate
-│   ├── actions/            # Server Actions (все с assertActionAuth + zod)
+│   ├── actions/            # Server Actions (все с assertActionAuth + zod + locale)
+│   ├── i18n/               # типизированные словари RU/EN, LocaleProvider, server helpers
 │   ├── queries/            # чтение данных
-│   ├── validation/         # zod-схемы
+│   ├── validation/         # zod-схемы (локализованные RU/EN)
 │   ├── auth.ts             # конфиг, .auth-secret, HMAC-токены, rate-limit
 │   ├── auth-server.ts      # серверные гарды для layout / actions / route handlers
 │   ├── backup.ts           # резервные копии и ротация (30 + 5)
 │   ├── backup-scheduler.ts # ежедневный автобэкап в 04:00 по TZ
 │   ├── backup-transfer.ts  # консистентный снимок для скачивания и 2-шаговый импорт .db
 │   ├── restore.ts          # отложенное восстановление с проверкой quick_check
-│   ├── money.ts            # минорные единицы, форматирование
-│   └── dates.ts            # ISO-даты, дедлайны
+│   ├── money.ts            # минорные единицы, форматирование (RU/EN)
+│   └── dates.ts            # ISO-даты, дедлайны (RU/EN)
 drizzle/                    # SQL-миграции (копируются в Docker-образ)
 docs/                       # документация (SELFHOST.md, ARCHITECTURE.md, DECISIONS.md и др.)
 assets/icon/                # векторный мастер иконки
@@ -104,10 +105,10 @@ docker-compose.example.yml  # образец конфигурации для с�
 
 ## Текущий этап
 
-**Релиз v4.3.0 (M20 — Логика, UX, безопасность и надёжность)** поверх **v4.2.0 (M19)** и **v4.1.0 (M18)**:
-- **Исправлены баги:** очистка заметок через `note ?? null` в платежах, доплатах и часах; портал `Dialog` (`createPortal`); корректный редирект при истёкшей сессии в Server Actions (`AUTH_EXPIRED_ERROR` + `/api/auth/check`); постоянные переключатели месяца и года на экране «Финансы»; независимые поля фикс/почасовой ставки; проверка `project_extras` при смене валюты; дробные часы `step="any"` и округление float (`formatHours`, `hoursTotal`).
-- **Логика и UX:** `FLOATING` оплата больше не просрочивается по дедлайну; единая трактовка `isBillable` и авансов/переплат; запрет смены статуса у закрытых/архивных проектов; выделяемые заметки с кликабельными ссылками и счётчиком символов; мобильная сортировка проектов и переключатель статуса на карточках канбана; дублирование проекта; выбор способа оплаты и даты при закрытии с долгом; единый live-поиск в шапке (по названию, заказчику и заметкам); zero-flash `Shift+M` через cookie; кроссбраузерный `MonthSwitcher` (два селекта); iOS PWA safe-area.
-- **Безопасность и надёжность:** `CRM_PASSWORD_FILE`; правый IP из `X-Forwarded-For` + глобальный rate-limit + сохранение заблокированных IP при вытеснении; относительный `Location` в `middleware.ts`; `isSameOriginRequest()` на auth/import API; кнопка «Выйти везде, кроме этого браузера» (`/api/auth/revoke-all` + `rotateAuthSecret`); усиленная валидация схемы и FK при импорте `.db` + проверка `Content-Length`; потоковая отдача `/api/backup/download`; `SELECT 1` в `/api/health`; `0600` на БД и бэкапы; локальные имена бэкапов по `TZ`; `CRM_AUTO_RESTART=true` и баннер итога восстановления; `;`-разделитель и налог в CSV-экспорте; Docker `read_only`, `cap_drop: [ALL]`, `no-new-privileges:true`.
+**Релиз v4.4.0 (M21 — Редизайн Linear / Grading Suite, iOS PWA и английская локализация)** поверх **v4.3.0 (M20)**:
+- **Дизайн Linear / Grading Suite:** калиброванная тёмная палитра (`#09090b / #0d0d10 / #131317`, `R≈G≈B`), скруглённая рабочая область `<main>` внутри каркаса `bg-chrome`, обновлённые карточки, таблицы, диалоги и тосты.
+- **iOS PWA safe-area и мобильный tab bar:** фиксированный `h-dvh overflow-hidden` каркас, скролл строго внутри `<main>`, непрозрачный `TopBar` с `env(safe-area-inset-top)` и нативный нижний 5-кнопочный `MobileTabBar` (`< md`) вместо бургер-меню; мобильные тосты подняты над tab bar.
+- **Локализация RU / EN (`src/lib/i18n/`, cookie `crm_locale`):** полное переключение интерфейса, доменных лейблов, валидации Zod, Server Actions, API/middleware, дат/валют/склонений и CSV-экспорта между русским (по умолчанию) и английским языками прямо в «Настройках» и на `/login`. Документация ведётся на русском.
 
 Что дальше — `TASKS.md` и `docs/ROADMAP.md`, журнал изменений — `docs/JOURNAL.md`.
 
@@ -128,7 +129,7 @@ docker-compose.example.yml  # образец конфигурации для с�
 
 ## Стиль работы
 
-- Русский UI, английские идентификаторы в коде.
+- Двуязычный UI (`RU` по умолчанию / `EN`), вся документация и журналы — на русском; английские идентификаторы в коде.
 - Сначала суть, потом детали. Без воды.
 - Одна рекомендация с обоснованием вместо списка вариантов.
 - Не добавлять зависимости и сервисы, которые не просили.

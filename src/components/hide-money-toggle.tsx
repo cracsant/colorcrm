@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { Eye, EyeOff } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { useI18n } from "@/lib/i18n/client";
 import { cn } from "@/lib/utils";
 
 const STORAGE_KEY = "colorcrm:hide-money";
@@ -20,6 +21,7 @@ function writeHideMoneyState(next: boolean): void {
 }
 
 export function HideMoneyToggle({ initialHidden = false }: { initialHidden?: boolean }) {
+  const { dict } = useI18n();
   const [hidden, setHidden] = useState(initialHidden);
 
   useEffect(() => {
@@ -82,8 +84,8 @@ export function HideMoneyToggle({ initialHidden = false }: { initialHidden?: boo
       size="sm"
       onClick={toggle}
       aria-pressed={hidden}
-      aria-label={hidden ? "Показать суммы" : "Скрыть суммы"}
-      title={hidden ? "Показать суммы (Shift+M)" : "Скрыть суммы (Shift+M)"}
+      aria-label={hidden ? dict.topBar.showMoney : dict.topBar.hideMoney}
+      title={`${hidden ? dict.topBar.showMoney : dict.topBar.hideMoney} (Shift+M)`}
       className={cn(
         "w-8 border px-0",
         hidden

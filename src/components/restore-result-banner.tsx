@@ -8,14 +8,17 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { dismissRestoreResult } from "@/lib/actions/backup";
 import {
-  isAuthExpiredMessage,
+  isAuthExpiredResult,
   redirectIfUnauthenticated,
   redirectToLogin,
 } from "@/lib/actions/client";
+import { useI18n } from "@/lib/i18n/client";
 import type { RestoreResult } from "@/lib/restore";
 
 export function RestoreResultBanner({ result }: { result: RestoreResult }) {
   const router = useRouter();
+  const { locale, dict } = useI18n();
+  const d = dict.dialogs.restoreBackup;
   const [pending, startTransition] = useTransition();
 
   function dismiss() {
@@ -24,15 +27,15 @@ export function RestoreResultBanner({ result }: { result: RestoreResult }) {
         const res = await dismissRestoreResult();
         if (res.ok) {
           router.refresh();
-        } else if (isAuthExpiredMessage(res.error)) {
+        } else if (isAuthExpiredResult(res)) {
           toast.error(res.error);
           redirectToLogin();
         } else {
           toast.error(res.error);
         }
       } catch {
-        if (await redirectIfUnauthenticated()) return;
-        toast.error("Не удалось скрыть уведомление");
+        if (await redirectIfUnauthenticated(locale)) return;
+        toast.error(d.dismissNoticeError);
       }
     });
   }
@@ -44,26 +47,23 @@ export function RestoreResultBanner({ result }: { result: RestoreResult }) {
           className={`flex items-center gap-2 ${result.ok ? "text-success" : "text-danger"}`}
         >
           {result.ok ? <CheckCircle2 className="h-4 w-4" /> : <AlertTriangle className="h-4 w-4" />}
-          {result.ok ? "База восстановлена" : "Восстановление отменено"}
+          {result.ok ? d.restoreResultOkTitle : d.restoreResultFailTitle}
         </CardTitle>
       </CardHeader>
       <CardContent className="flex flex-wrap items-center justify-between gap-3 text-sm">
         <p className="text-muted">
           {result.ok ? (
             <>
-              Успешно применена копия <span className="font-medium text-text">{result.source}</span>
-              . Предыдущая база сохранена как{" "}
-              <span className="font-medium text-text">crm-before-restore-*.db</span>.
+              {d.restoreResultSuccess(result.source)} {d.restoreResultSafetyNote}
             </>
           ) : (
             <>
-              Не удалось применить <span className="font-medium text-text">{result.source}</span>
-              {result.error ? `: ${result.error}` : ""}. Рабочая база осталась нетронутой.
+              {d.restoreResultError(result.source, result.error)} {d.restoreResultUntouchedNote}
             </>
           )}
         </p>
         <Button type="button" variant="secondary" size="sm" onClick={dismiss} disabled={pending}>
-          Понятно
+          {d.dismissButton}
         </Button>
       </CardContent>
     </Card>

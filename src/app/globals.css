@@ -1,20 +1,22 @@
 @import "tailwindcss";
 
 @theme {
-  /* Нейтральный графит (R≈G≈B) для работы с цветом:
-     интерфейс не сдвигает восприятие баланса белого кадра.
-     Три отчётливые ступени: фон → поверхность → поля и карточки. */
-  --color-bg: #0e0e10;
-  --color-surface: #17171a;
-  --color-surface-2: #212126;
-  --color-border: #2e2e34;
-  --color-text: #ececef;
-  --color-muted: #92929b;
-  --color-accent: #4f8cff;
-  --color-accent-hover: #3d7bf0;
-  --color-success: #2ecc71;
-  --color-warning: #f5a524;
-  --color-danger: #ff5c5c;
+  /* Linear / Grading Suite: глубокий нейтральный обсидиан (R≈G≈B),
+     чтобы интерфейс колориста оставался абсолютно нейтральным для восприятия цвета. */
+  --color-chrome: #09090b;
+  --color-bg: #0d0d10;
+  --color-surface: #131317;
+  --color-surface-2: #1b1b21;
+  --color-surface-3: #23232b;
+  --color-border: #23232a;
+  --color-border-strong: #32323c;
+  --color-text: #f4f4f6;
+  --color-muted: #8b8b96;
+  --color-accent: #5b8cff;
+  --color-accent-hover: #4a7df5;
+  --color-success: #34d399;
+  --color-warning: #fbbf24;
+  --color-danger: #f87171;
 
   /* Inter подключён через next/font/local в layout.tsx. */
   --font-sans: var(--font-inter), "Segoe UI", system-ui, -apple-system, sans-serif;
@@ -48,7 +50,7 @@
   * {
     border-color: var(--color-border);
     scrollbar-width: thin;
-    scrollbar-color: var(--color-border) transparent;
+    scrollbar-color: var(--color-border-strong) transparent;
   }
 
   *::-webkit-scrollbar {
@@ -61,7 +63,7 @@
   }
 
   *::-webkit-scrollbar-thumb {
-    background-color: var(--color-border);
+    background-color: var(--color-border-strong);
     border-radius: 9999px;
     border: 2px solid transparent;
     background-clip: content-box;
@@ -73,16 +75,25 @@
 
   html {
     color-scheme: dark;
+    height: 100%;
+    overflow: hidden;
+    overscroll-behavior: none;
+    background: var(--color-chrome);
   }
 
   body {
-    background: var(--color-bg);
+    height: 100%;
+    overflow: hidden;
+    overscroll-behavior: none;
+    background: var(--color-chrome);
     color: var(--color-text);
     font-family: var(--font-sans);
+    font-feature-settings: "cv02", "cv03", "cv04", "cv11";
+    -webkit-tap-highlight-color: transparent;
   }
 
   ::selection {
-    background: color-mix(in srgb, var(--color-accent) 35%, transparent);
+    background: color-mix(in srgb, var(--color-accent) 32%, transparent);
   }
 
   /* Уважаем системную настройку: если анимации отключены — не анимируем. */

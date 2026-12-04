@@ -4,24 +4,24 @@ import { useEffect, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { Check } from "lucide-react";
 import { toast } from "sonner";
-import { PROJECT_STATUS_LABEL } from "@/components/status-badge";
 import { StatusAge } from "@/components/status-age";
 import {
-  isAuthExpiredMessage,
+  isAuthExpiredResult,
   redirectIfUnauthenticated,
   redirectToLogin,
 } from "@/lib/actions/client";
 import { updateProjectStatus } from "@/lib/actions/projects";
-import { PROJECT_STATUSES } from "@/lib/constants";
+import { getProjectStatusLabel, PROJECT_STATUSES } from "@/lib/constants";
+import { useI18n } from "@/lib/i18n/client";
 import { cn } from "@/lib/utils";
 
 const ACTIVE_TONE: Record<string, string> = {
-  DISCUSSION: "border-muted/60 bg-surface-2 text-text",
-  AWAITING_MATERIAL: "border-warning/60 bg-warning/15 text-warning",
-  IN_PROGRESS: "border-accent/70 bg-accent/15 text-accent",
-  REVIEW: "border-warning/60 bg-warning/15 text-warning",
-  REVISIONS: "border-warning/60 bg-warning/15 text-warning",
-  DELIVERY: "border-success/60 bg-success/15 text-success",
+  DISCUSSION: "border-border-strong bg-surface-2 text-text",
+  AWAITING_MATERIAL: "border-warning/50 bg-warning/12 text-warning",
+  IN_PROGRESS: "border-accent/60 bg-accent/15 text-accent",
+  REVIEW: "border-warning/50 bg-warning/12 text-warning",
+  REVISIONS: "border-warning/50 bg-warning/12 text-warning",
+  DELIVERY: "border-success/50 bg-success/12 text-success",
 };
 
 const ACTIVE_DOT: Record<string, string> = {
@@ -33,10 +33,6 @@ const ACTIVE_DOT: Record<string, string> = {
   DELIVERY: "bg-success",
 };
 
-/**
- * Интерактивная линейная шкала из 6 статусов проекта (ADR-014).
- * Клик по любому этапу сразу переключает статус с оптимистичным обновлением.
- */
 export function ProjectStatusBar({
   projectId,
   status,
@@ -49,6 +45,8 @@ export function ProjectStatusBar({
   disabled?: boolean;
 }) {
   const router = useRouter();
+  const { locale, dict } = useI18n();
+  const p = dict.projectDetail;
   const [value, setValue] = useState(status);
   const [changedAt, setChangedAt] = useState(statusChangedAt);
   const [pending, startTransition] = useTransition();
@@ -78,9 +76,9 @@ export function ProjectStatusBar({
       try {
         const result = await updateProjectStatus(formData);
         if (result.ok) {
-          toast.success("Статус обновлён");
+          toast.success(p.statusUpdated);
           router.refresh();
-        } else if (isAuthExpiredMessage(result.error)) {
+        } else if (isAuthExpiredResult(result)) {
           toast.error(result.error);
           redirectToLogin();
         } else {
@@ -89,30 +87,30 @@ export function ProjectStatusBar({
           toast.error(result.error);
         }
       } catch {
-        if (await redirectIfUnauthenticated()) return;
+        if (await redirectIfUnauthenticated(locale)) return;
         setValue(previous);
         setChangedAt(previousChangedAt);
-        toast.error("Не удалось обновить статус");
+        toast.error(p.statusUpdateError);
       }
     });
   }
 
   return (
-    <div className="rounded-lg border border-border bg-surface p-3">
-      <div className="mb-2 flex items-center justify-between gap-2">
-        <span className="text-xs font-medium uppercase tracking-wide text-muted">
-          Этап работы
-          {disabled ? " · верните проект в работу для смены статуса" : ""}
+    <div className="rounded-xl border border-border bg-surface p-3.5 shadow-[inset_0_1px_0_rgba(255,255,255,0.04)]">
+      <div className="mb-2.5 flex items-center justify-between gap-2">
+        <span className="text-[11px] font-medium uppercase tracking-wider text-muted">
+          {p.statusSectionLabel}
+          {disabled ? p.statusDisabledHint : ""}
         </span>
         <span className="flex items-center gap-1.5 text-xs text-muted">
-          <span>в статусе</span>
+          <span>{p.inStatusLabel}</span>
           <StatusAge since={changedAt} className="text-xs" />
         </span>
       </div>
 
       <div
         role="radiogroup"
-        aria-label="Статус проекта"
+        aria-label={p.statusAriaLabel}
         className="grid grid-cols-2 gap-1.5 sm:grid-cols-3 lg:grid-cols-6"
       >
         {PROJECT_STATUSES.map((item, index) => {
@@ -128,17 +126,21 @@ export function ProjectStatusBar({
               disabled={pending || disabled}
               onClick={() => selectStatus(item)}
               className={cn(
-                "flex items-center gap-2 rounded-md border px-2.5 py-2.5 text-left text-xs transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent disabled:cursor-default disabled:opacity-70 sm:py-2",
+                "flex items-center gap-2 rounded-lg border px-2.5 py-2 text-left text-xs transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent disabled:cursor-default disabled:opacity-70",
                 isCurrent
-                  ? cn("font-medium", ACTIVE_TONE[item] ?? "border-accent bg-accent/15 text-accent")
+                  ? cn(
+                      "font-medium shadow-xs",
+                      ACTIVE_TONE[item] ?? "border-accent bg-accent/15 text-accent",
+                    )
                   : isPassed
                     ? cn(
-                        "border-border bg-surface-2/50 text-text/80",
-                        !disabled && "hover:border-muted/50 hover:bg-surface-2",
+                        "border-border bg-surface-2/60 text-text/85",
+                        !disabled && "hover:border-border-strong hover:bg-surface-2",
                       )
                     : cn(
-                        "border-border/70 bg-bg/40 text-muted",
-                        !disabled && "hover:border-border hover:bg-surface-2/60 hover:text-text",
+                        "border-border/70 bg-bg/50 text-muted",
+                        !disabled &&
+                          "hover:border-border-strong hover:bg-surface-2/60 hover:text-text",
                       ),
               )}
             >
@@ -163,7 +165,7 @@ export function ProjectStatusBar({
                   index + 1
                 )}
               </span>
-              <span className="truncate">{PROJECT_STATUS_LABEL[item]}</span>
+              <span className="truncate">{getProjectStatusLabel(item, locale)}</span>
             </button>
           );
         })}

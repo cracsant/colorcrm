@@ -5,14 +5,11 @@ import { useRouter } from "next/navigation";
 import { ChevronLeft, ChevronRight } from "lucide-react";
 import { buttonVariants } from "@/components/ui/button";
 import { Select } from "@/components/ui/input";
-import { currentMonthIso, formatMonthLabel, MONTH_NAMES, shiftMonthIso } from "@/lib/dates";
+import { currentMonthIso, formatMonthLabel, getMonthNames, shiftMonthIso } from "@/lib/dates";
+import { useI18n } from "@/lib/i18n/client";
 import { buildQuery } from "@/lib/url";
 import { cn } from "@/lib/utils";
 
-/**
- * Переключатель месяца в один клик (← месяц →) и два селекта (месяц + год)
- * вместо `<input type="month">`, который не работает в Safari и desktop Firefox.
- */
 export function MonthSwitcher({
   month,
   basePath,
@@ -23,6 +20,7 @@ export function MonthSwitcher({
   extraParams?: Record<string, string | undefined>;
 }) {
   const router = useRouter();
+  const { locale, dict } = useI18n();
   const current = currentMonthIso();
   const prev = shiftMonthIso(month, -1);
   const next = shiftMonthIso(month, 1);
@@ -35,6 +33,7 @@ export function MonthSwitcher({
   const minYear = Math.min(2024, selectedYear - 1);
   const maxYear = Math.max(currentYear + 1, selectedYear + 1);
   const years = Array.from({ length: maxYear - minYear + 1 }, (_, i) => minYear + i);
+  const monthNames = getMonthNames(locale);
 
   const prevHref = `${basePath}${buildQuery({ ...extraParams, month: prev })}`;
   const nextHref = `${basePath}${buildQuery({ ...extraParams, month: next })}`;
@@ -49,20 +48,20 @@ export function MonthSwitcher({
     <div className="flex flex-wrap items-center gap-1.5">
       <Link
         href={prevHref}
-        aria-label={`Предыдущий месяц: ${formatMonthLabel(prev)}`}
-        title={formatMonthLabel(prev)}
+        aria-label={formatMonthLabel(prev, locale)}
+        title={formatMonthLabel(prev, locale)}
         className={cn(buttonVariants({ variant: "secondary", size: "icon" }), "h-9 w-8")}
       >
         <ChevronLeft className="h-4 w-4" />
       </Link>
 
       <Select
-        aria-label="Выбрать месяц"
+        aria-label={dict.finance.colMonth}
         value={String(selectedMonth)}
         onChange={(event) => navigateTo(selectedYear, Number(event.target.value))}
-        className="w-32"
+        className="w-34"
       >
-        {MONTH_NAMES.map((name, index) => (
+        {monthNames.map((name, index) => (
           <option key={name} value={index + 1}>
             {name}
           </option>
@@ -70,7 +69,7 @@ export function MonthSwitcher({
       </Select>
 
       <Select
-        aria-label="Выбрать год"
+        aria-label={dict.finance.yearSelectLabel}
         value={String(selectedYear)}
         onChange={(event) => navigateTo(Number(event.target.value), selectedMonth)}
         className="w-24 tabular"
@@ -84,8 +83,8 @@ export function MonthSwitcher({
 
       <Link
         href={nextHref}
-        aria-label={`Следующий месяц: ${formatMonthLabel(next)}`}
-        title={formatMonthLabel(next)}
+        aria-label={formatMonthLabel(next, locale)}
+        title={formatMonthLabel(next, locale)}
         className={cn(buttonVariants({ variant: "secondary", size: "icon" }), "h-9 w-8")}
       >
         <ChevronRight className="h-4 w-4" />
@@ -96,7 +95,7 @@ export function MonthSwitcher({
           href={currentHref}
           className={cn(buttonVariants({ variant: "ghost", size: "sm" }), "text-xs")}
         >
-          Текущий
+          {dict.common.done === "Done" ? "Today" : "Текущий"}
         </Link>
       ) : null}
     </div>

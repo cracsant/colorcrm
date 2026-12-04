@@ -2,22 +2,23 @@ import { NextResponse } from "next/server";
 import { isSameOriginRequest } from "@/lib/auth";
 import { getServerAuthStatus } from "@/lib/auth-server";
 import { clearImportStaging, MAX_IMPORT_BYTES, stageUploadedDatabase } from "@/lib/backup-transfer";
+import { getDictionary, getLocaleFromRequest, type Dictionary } from "@/lib/i18n";
 
 export const dynamic = "force-dynamic";
 
 const MAX_MULTIPART_OVERHEAD = 1024 * 1024;
 
-async function checkAuth(): Promise<NextResponse | null> {
+async function checkAuth(dict: Dictionary): Promise<NextResponse | null> {
   const authStatus = await getServerAuthStatus();
   if (authStatus === "misconfigured") {
     return NextResponse.json(
-      { ok: false, error: "Сервер не настроен: не задан CRM_PASSWORD" },
+      { ok: false, error: dict.errors.serverMisconfigured },
       { status: 503, headers: { "Cache-Control": "no-store" } },
     );
   }
   if (authStatus === "unauthenticated") {
     return NextResponse.json(
-      { ok: false, error: "Требуется авторизация" },
+      { ok: false, error: dict.errors.authRequired },
       { status: 401, headers: { "Cache-Control": "no-store" } },
     );
   }
@@ -25,14 +26,17 @@ async function checkAuth(): Promise<NextResponse | null> {
 }
 
 export async function POST(request: Request) {
+  const locale = getLocaleFromRequest(request);
+  const dict = getDictionary(locale);
+
   if (!isSameOriginRequest(request.headers, request.url)) {
     return NextResponse.json(
-      { ok: false, error: "Запрос отклонён политикой источника" },
+      { ok: false, error: dict.errors.crossOriginRejected },
       { status: 403, headers: { "Cache-Control": "no-store" } },
     );
   }
 
-  const authError = await checkAuth();
+  const authError = await checkAuth(dict);
   if (authError) return authError;
 
   const contentLength = Number(request.headers.get("content-length") ?? "0");
@@ -40,7 +44,7 @@ export async function POST(request: Request) {
     return NextResponse.json(
       {
         ok: false,
-        error: `Файл превышает максимальный размер (${Math.round(MAX_IMPORT_BYTES / (1024 * 1024))} МБ)`,
+        error: dict.errors.importExceedsMax(Math.round(MAX_IMPORT_BYTES / (1024 * 1024))),
       },
       { status: 413, headers: { "Cache-Control": "no-store" } },
     );
@@ -51,7 +55,7 @@ export async function POST(request: Request) {
     formData = await request.formData();
   } catch {
     return NextResponse.json(
-      { ok: false, error: "Не удалось прочитать загруженный файл" },
+      { ok: false, error: dict.errors.importReadBodyFailed },
       { status: 400, headers: { "Cache-Control": "no-store" } },
     );
   }
@@ -59,7 +63,7 @@ export async function POST(request: Request) {
   const file = formData.get("file");
   if (!(file instanceof File)) {
     return NextResponse.json(
-      { ok: false, error: "Выберите файл базы .db" },
+      { ok: false, error: dict.errors.importSelectFile },
       { status: 400, headers: { "Cache-Control": "no-store" } },
     );
   }
@@ -68,14 +72,14 @@ export async function POST(request: Request) {
     return NextResponse.json(
       {
         ok: false,
-        error: `Файл превышает максимальный размер (${Math.round(MAX_IMPORT_BYTES / (1024 * 1024))} МБ)`,
+        error: dict.errors.importExceedsMax(Math.round(MAX_IMPORT_BYTES / (1024 * 1024))),
       },
       { status: 413, headers: { "Cache-Control": "no-store" } },
     );
   }
 
   const buffer = Buffer.from(await file.arrayBuffer());
-  const result = await stageUploadedDatabase(buffer, file.name);
+  const result = await stageUploadedDatabase(buffer, file.name, locale);
   if (!result.ok) {
     return NextResponse.json(
       { ok: false, error: result.error },
@@ -90,14 +94,16 @@ export async function POST(request: Request) {
 }
 
 export async function DELETE(request: Request) {
+  const dict = getDictionary(getLocaleFromRequest(request));
+
   if (!isSameOriginRequest(request.headers, request.url)) {
     return NextResponse.json(
-      { ok: false, error: "Запрос отклонён политикой источника" },
+      { ok: false, error: dict.errors.crossOriginRejected },
       { status: 403, headers: { "Cache-Control": "no-store" } },
     );
   }
 
-  const authError = await checkAuth();
+  const authError = await checkAuth(dict);
   if (authError) return authError;
 
   clearImportStaging();

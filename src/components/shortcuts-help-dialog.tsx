@@ -3,23 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import { Keyboard } from "lucide-react";
 import { Dialog } from "@/components/ui/dialog";
-
-const ACTION_SHORTCUTS: Array<{ keys: string[]; label: string }> = [
-  { keys: ["/"], label: "Поиск" },
-  { keys: ["n"], label: "Новый проект" },
-  { keys: ["p"], label: "Новый платёж" },
-  { keys: ["h"], label: "Новые часы" },
-  { keys: ["Shift", "M"], label: "Скрыть / показать суммы" },
-  { keys: ["?"], label: "Справка по клавишам" },
-];
-
-const NAV_SHORTCUTS: Array<{ keys: string[]; label: string }> = [
-  { keys: ["g", "t"], label: "Сегодня" },
-  { keys: ["g", "p"], label: "Проекты" },
-  { keys: ["g", "f"], label: "Финансы" },
-  { keys: ["g", "h"], label: "Часы" },
-  { keys: ["g", "s"], label: "Настройки" },
-];
+import { useI18n } from "@/lib/i18n/client";
 
 function ShortcutList({
   title,
@@ -30,7 +14,7 @@ function ShortcutList({
 }) {
   return (
     <div className="space-y-2">
-      <p className="text-xs font-medium uppercase tracking-wide text-muted">{title}</p>
+      <p className="text-[11px] font-medium uppercase tracking-wider text-muted">{title}</p>
       <ul className="space-y-1.5">
         {items.map((item) => (
           <li key={item.label} className="flex items-center justify-between gap-4 text-sm">
@@ -39,7 +23,7 @@ function ShortcutList({
               {item.keys.map((key) => (
                 <kbd
                   key={key}
-                  className="inline-flex min-w-6 items-center justify-center rounded border border-border bg-surface-2 px-1.5 py-0.5 font-mono text-xs text-text"
+                  className="inline-flex min-w-6 items-center justify-center rounded-md border border-border bg-surface-2 px-1.5 py-0.5 font-mono text-xs text-text"
                 >
                   {key}
                 </kbd>
@@ -53,9 +37,27 @@ function ShortcutList({
 }
 
 export function ShortcutsHelpDialog({ onBeforeOpen }: { onBeforeOpen?: () => void }) {
+  const { dict } = useI18n();
   const [open, setOpen] = useState(false);
   const onBeforeOpenRef = useRef(onBeforeOpen);
   onBeforeOpenRef.current = onBeforeOpen;
+
+  const actionShortcuts: Array<{ keys: string[]; label: string }> = [
+    { keys: ["/"], label: dict.dialogs.shortcuts.actionSearch },
+    { keys: ["n"], label: dict.dialogs.shortcuts.actionNewProject },
+    { keys: ["p"], label: dict.dialogs.shortcuts.actionNewPayment },
+    { keys: ["h"], label: dict.dialogs.shortcuts.actionNewTime },
+    { keys: ["Shift", "M"], label: dict.dialogs.shortcuts.actionHideMoney },
+    { keys: ["?"], label: dict.dialogs.shortcuts.actionHelp },
+  ];
+
+  const navShortcuts: Array<{ keys: string[]; label: string }> = [
+    { keys: ["g", "t"], label: dict.nav.today },
+    { keys: ["g", "p"], label: dict.nav.projects },
+    { keys: ["g", "f"], label: dict.nav.finance },
+    { keys: ["g", "h"], label: dict.nav.time },
+    { keys: ["g", "s"], label: dict.nav.settings },
+  ];
 
   useEffect(() => {
     function onKey(event: KeyboardEvent) {
@@ -90,25 +92,30 @@ export function ShortcutsHelpDialog({ onBeforeOpen }: { onBeforeOpen?: () => voi
           onBeforeOpen?.();
           setOpen(true);
         }}
-        className="flex w-full items-center justify-between gap-3 rounded-md px-3 py-2 text-sm text-muted transition-colors hover:bg-surface-2 hover:text-text"
+        className="flex w-full items-center justify-between gap-3 rounded-lg px-3 py-2 text-sm text-muted transition-colors hover:bg-surface/80 hover:text-text"
       >
-        <span className="flex items-center gap-3">
+        <span className="flex items-center gap-2.5">
           <Keyboard className="h-4 w-4" />
-          Клавиши
+          {dict.nav.shortcuts}
         </span>
-        <kbd className="rounded border border-border bg-surface-2 px-1.5 py-0.5 font-mono text-[11px] leading-none text-muted">
+        <kbd className="rounded border border-border bg-surface px-1.5 py-0.5 font-mono text-[10px] leading-none text-muted">
           ?
         </kbd>
       </button>
 
-      <Dialog open={open} onOpenChange={setOpen} title="Горячие клавиши" className="max-w-lg">
+      <Dialog
+        open={open}
+        onOpenChange={setOpen}
+        title={dict.dialogs.shortcuts.title}
+        className="max-w-lg"
+      >
         <div className="space-y-5">
           <div className="grid grid-cols-1 gap-5 sm:grid-cols-2">
-            <ShortcutList title="Действия" items={ACTION_SHORTCUTS} />
-            <ShortcutList title="Навигация" items={NAV_SHORTCUTS} />
+            <ShortcutList title={dict.dialogs.shortcuts.actionsTitle} items={actionShortcuts} />
+            <ShortcutList title={dict.dialogs.shortcuts.navTitle} items={navShortcuts} />
           </div>
           <p className="border-t border-border pt-3 text-xs text-muted">
-            Работают в английской и русской раскладке.
+            {dict.dialogs.shortcuts.layoutHint}
           </p>
         </div>
       </Dialog>

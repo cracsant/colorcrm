@@ -121,5 +121,21 @@ describe("форматирование и сдвиг дат", () => {
   it("formatMonthLabel собирает название месяца и год", () => {
     expect(formatMonthLabel("2026-11")).toBe("Ноябрь 2026");
     expect(formatMonthLabel("2026-01")).toBe("Январь 2026");
+    expect(formatMonthLabel("2026-11", "en")).toBe("November 2026");
+    expect(formatMonthLabel("2026-01", "en")).toBe("January 2026");
+  });
+
+  it("поддерживает английскую локаль en для склонений и дат", () => {
+    expect(pluralPayments(1, "en")).toBe("1 payment");
+    expect(pluralPayments(2, "en")).toBe("2 payments");
+    expect(pluralEntries(1, "en")).toBe("1 entry");
+    expect(pluralEntries(3, "en")).toBe("3 entries");
+    expect(pluralExtras(2, "en")).toBe("2 extras");
+    expect(pluralRevisions(1, "en")).toBe("1 round");
+    expect(pluralHours(1, "en")).toBe("1 hr");
+    expect(pluralHours(1.5, "en")).toBe("1.5 hrs");
+    expect(formatHours(1.5, "en")).toBe("1.5");
+    expect(formatDateSmart("2026-11-05", 2026, "en")).toBe("Nov 5");
+    expect(formatDateSmart("2025-11-05", 2026, "en")).toBe("Nov 5, 2025");
   });
 });

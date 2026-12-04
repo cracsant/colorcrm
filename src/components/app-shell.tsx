@@ -1,9 +1,8 @@
 "use client";
 
-import { useEffect, useState } from "react";
-import { usePathname } from "next/navigation";
 import { AppSidebar } from "@/components/app-sidebar";
 import { GlobalActionDialogs } from "@/components/global-action-dialogs";
+import { MobileTabBar } from "@/components/mobile-tab-bar";
 import { TopBar } from "@/components/top-bar";
 import type { ProjectOption } from "@/components/forms/payment-dialog";
 import type { SidebarIndicators } from "@/lib/queries/projects";
@@ -27,57 +26,22 @@ export function AppShell({
   paymentProjects: ProjectOption[];
   timeProjects: ProjectOption[];
 }) {
-  const pathname = usePathname();
-  const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
-
-  useEffect(() => {
-    setMobileMenuOpen(false);
-  }, [pathname]);
-
-  useEffect(() => {
-    if (!mobileMenuOpen) return;
-
-    function onKey(event: KeyboardEvent) {
-      if (event.key === "Escape" && !document.querySelector('[role="dialog"]')) {
-        setMobileMenuOpen(false);
-      }
-    }
-
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
-  }, [mobileMenuOpen]);
-
   return (
-    <div className="flex min-h-screen overflow-x-clip">
-      {mobileMenuOpen ? (
-        <div
-          className="fixed inset-0 z-40 bg-black/60 md:hidden"
-          onClick={() => setMobileMenuOpen(false)}
-          aria-hidden="true"
-        />
-      ) : null}
+    <div className="flex h-dvh w-full overflow-hidden bg-chrome">
+      <AppSidebar authEnabled={authEnabled} indicators={indicators} className="hidden md:flex" />
 
-      <AppSidebar
-        authEnabled={authEnabled}
-        indicators={indicators}
-        className={
-          mobileMenuOpen ? "fixed inset-y-0 left-0 z-50 flex md:static md:z-auto" : "hidden md:flex"
-        }
-        onNavigate={() => setMobileMenuOpen(false)}
-        onCloseMobile={() => setMobileMenuOpen(false)}
-      />
-
-      <div className="flex min-w-0 flex-1 flex-col">
+      <div className="flex min-w-0 flex-1 flex-col overflow-hidden">
         <TopBar
-          mobileMenuOpen={mobileMenuOpen}
-          onToggleMenu={() => setMobileMenuOpen((prev) => !prev)}
           initialHideMoney={initialHideMoney}
           canAddPayment={paymentProjects.length > 0}
           canAddTime={timeProjects.length > 0}
         />
-        <main className="min-w-0 flex-1 px-4 py-5 pb-[max(1.25rem,env(safe-area-inset-bottom))] sm:px-6 sm:py-6">
+
+        <main className="min-w-0 flex-1 overflow-y-auto overscroll-y-contain bg-bg px-4 py-4 sm:px-6 sm:py-6 md:rounded-tl-2xl md:border-l md:border-t md:border-border">
           {children}
         </main>
+
+        <MobileTabBar indicators={indicators} />
       </div>
 
       <GlobalActionDialogs

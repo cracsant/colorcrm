@@ -1,3 +1,5 @@
+import { getDictionary, type Locale } from "@/lib/i18n";
+
 export const CURRENCIES = ["RUB", "USD", "EUR"] as const;
 export type Currency = (typeof CURRENCIES)[number];
 
@@ -46,30 +48,32 @@ export function isValidMinor(minor: number): boolean {
  * Переводит сумму из строки или числа в целые минорные единицы.
  * "1500,50" -> 150050. Бросает ошибку на некорректный ввод.
  */
-export function toMinor(input: string | number): number {
+export function toMinor(input: string | number, locale: Locale = "ru"): number {
+  const { errors } = getDictionary(locale);
+
   if (typeof input === "number") {
-    if (!Number.isFinite(input)) throw new Error("Некорректная сумма");
-    return checkBounds(Math.round(input * 100));
+    if (!Number.isFinite(input)) throw new Error(errors.invalidAmount);
+    return checkBounds(Math.round(input * 100), locale);
   }
 
   const raw = input.trim().replace(/\s+/g, "");
-  if (!raw) throw new Error("Сумма не указана");
+  if (!raw) throw new Error(errors.amountNotSpecified);
 
   const match = raw.match(MONEY_RE);
-  if (!match) throw new Error("Некорректная сумма");
+  if (!match) throw new Error(errors.invalidAmount);
 
   const [, sign, whole, fraction = ""] = match;
   const minor = Number(whole) * 100 + Number(fraction.padEnd(2, "0"));
-  return checkBounds(sign === "-" ? -minor : minor);
+  return checkBounds(sign === "-" ? -minor : minor, locale);
 }
 
 /**
  * Проверяет результат до возврата. Отдельная функция, чтобы правило было
  * в одном месте: и для строки, и для числа.
  */
-function checkBounds(minor: number): number {
+function checkBounds(minor: number, locale: Locale = "ru"): number {
   if (!Number.isSafeInteger(minor) || Math.abs(minor) > MAX_AMOUNT_MINOR) {
-    throw new Error(AMOUNT_TOO_LARGE);
+    throw new Error(getDictionary(locale).errors.amountTooLarge);
   }
   return minor;
 }
@@ -80,18 +84,18 @@ export function fromMinor(minor: number): number {
 
 /**
  * Сколько знаков после запятой показывать: 0, если копеек нет, иначе 2.
- *
- * «175 000 ₽» читается мгновенно, «175 000,00 ₽» — нет, особенно в таблице
- * из восьми колонок. Но копейки, когда они есть, обязаны быть видны: иначе
- * выглядит как потеря точности.
  */
 function fractionDigits(minor: number): 0 | 2 {
   return minor % 100 === 0 ? 0 : 2;
 }
 
-export function formatMoney(minor: number, currency: Currency): string {
+function intlLocale(locale: Locale): string {
+  return locale === "en" ? "en-US" : "ru-RU";
+}
+
+export function formatMoney(minor: number, currency: Currency, locale: Locale = "ru"): string {
   const digits = fractionDigits(minor);
-  return new Intl.NumberFormat("ru-RU", {
+  return new Intl.NumberFormat(intlLocale(locale), {
     style: "currency",
     currency,
     minimumFractionDigits: digits,
@@ -99,9 +103,9 @@ export function formatMoney(minor: number, currency: Currency): string {
   }).format(minor / 100);
 }
 
-export function formatAmount(minor: number): string {
+export function formatAmount(minor: number, locale: Locale = "ru"): string {
   const digits = fractionDigits(minor);
-  return new Intl.NumberFormat("ru-RU", {
+  return new Intl.NumberFormat(intlLocale(locale), {
     minimumFractionDigits: digits,
     maximumFractionDigits: digits,
   }).format(minor / 100);

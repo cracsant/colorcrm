@@ -10,15 +10,15 @@ import { todayISO } from "@/lib/dates";
 import { db } from "@/lib/db";
 import { payments, projectExtras, projects, timeEntries } from "@/lib/db/schema";
 import { debtMinor, earnedMinor, hoursTotal, paidInProjectCurrency } from "@/lib/derived";
+import { getDictionary, type Locale } from "@/lib/i18n";
+import { getServerLocale } from "@/lib/i18n/server";
 import { toMinor } from "@/lib/money";
 import {
-  closeProjectSchema,
   fieldErrors,
   formToObject,
+  getValidationSchemas,
   MAX_TITLE_LENGTH,
-  projectSchema,
-  projectUnitsSchema,
-  updateProjectNotesSchema,
+  type projectSchema as defaultProjectSchema,
 } from "@/lib/validation";
 import { handleActionError } from "./errors";
 import type { ActionResult } from "./types";
@@ -31,12 +31,7 @@ function revalidateProject(projectId?: string) {
   if (projectId) revalidatePath(`/projects/${projectId}`);
 }
 
-/**
- * Явный список полей проекта. Суммы обрабатываются отдельно, а пустые
- * значения пишутся как null: Drizzle пропускает undefined при update,
- * и старое значение осталось бы в базе.
- */
-function projectFields(data: z.infer<typeof projectSchema>) {
+function projectFields(data: z.infer<typeof defaultProjectSchema>) {
   return {
     title: data.title,
     clientName: data.clientName ?? null,
@@ -58,12 +53,15 @@ function projectFields(data: z.infer<typeof projectSchema>) {
 
 /** Сумма из строки в минорные единицы; пустое поле — null, <= 0 — ошибка. */
 function parseOptionalAmount(
-  value?: string,
+  value: string | undefined,
+  locale: Locale,
 ): { ok: true; minor: number | null } | { ok: false; error: string } {
   if (!value) return { ok: true, minor: null };
   try {
-    const minor = toMinor(value);
-    if (minor <= 0) return { ok: false, error: "Сумма должна быть больше нуля" };
+    const minor = toMinor(value, locale);
+    if (minor <= 0) {
+      return { ok: false, error: getDictionary(locale).errors.amountMustBePositive };
+    }
     return { ok: true, minor };
   } catch (error) {
     return { ok: false, error: (error as Error).message };
@@ -71,22 +69,25 @@ function parseOptionalAmount(
 }
 
 export async function createProject(formData: FormData): Promise<ActionResult<string>> {
+  const locale = await getServerLocale();
+  const { errors } = getDictionary(locale);
   try {
-    const authError = await assertActionAuth();
+    const authError = await assertActionAuth(locale);
     if (authError) return authError;
 
+    const { projectSchema } = getValidationSchemas(locale);
     const parsed = projectSchema.safeParse(formToObject(formData));
     if (!parsed.success) {
-      return { ok: false, error: "Проверьте поля", fieldErrors: fieldErrors(parsed.error) };
+      return { ok: false, error: errors.checkFields, fieldErrors: fieldErrors(parsed.error) };
     }
 
-    const fixed = parseOptionalAmount(parsed.data.fixedAmount);
+    const fixed = parseOptionalAmount(parsed.data.fixedAmount, locale);
     if (!fixed.ok) {
-      return { ok: false, error: "Некорректная сумма", fieldErrors: { fixedAmount: fixed.error } };
+      return { ok: false, error: errors.invalidAmount, fieldErrors: { fixedAmount: fixed.error } };
     }
-    const hourly = parseOptionalAmount(parsed.data.hourlyRate);
+    const hourly = parseOptionalAmount(parsed.data.hourlyRate, locale);
     if (!hourly.ok) {
-      return { ok: false, error: "Некорректная ставка", fieldErrors: { hourlyRate: hourly.error } };
+      return { ok: false, error: errors.invalidRate, fieldErrors: { hourlyRate: hourly.error } };
     }
 
     const projectId = randomUUID();
@@ -107,33 +108,36 @@ export async function createProject(formData: FormData): Promise<ActionResult<st
     revalidateProject();
     return { ok: true, data: projectId };
   } catch (err) {
-    return handleActionError(err, "Не удалось создать проект");
+    return handleActionError(err, errors.projectCreateFailed, locale);
   }
 }
 
 export async function updateProject(formData: FormData): Promise<ActionResult> {
+  const locale = await getServerLocale();
+  const { errors } = getDictionary(locale);
   try {
-    const authError = await assertActionAuth();
+    const authError = await assertActionAuth(locale);
     if (authError) return authError;
 
     const id = String(formData.get("id") ?? "");
-    if (!id) return { ok: false, error: "Проект не найден" };
+    if (!id) return { ok: false, error: errors.projectNotFound };
 
+    const { projectSchema } = getValidationSchemas(locale);
     const parsed = projectSchema.safeParse(formToObject(formData));
     if (!parsed.success) {
-      return { ok: false, error: "Проверьте поля", fieldErrors: fieldErrors(parsed.error) };
+      return { ok: false, error: errors.checkFields, fieldErrors: fieldErrors(parsed.error) };
     }
 
     const existing = db.select().from(projects).where(eq(projects.id, id)).get();
-    if (!existing) return { ok: false, error: "Проект не найден" };
+    if (!existing) return { ok: false, error: errors.projectNotFound };
 
-    const fixed = parseOptionalAmount(parsed.data.fixedAmount);
+    const fixed = parseOptionalAmount(parsed.data.fixedAmount, locale);
     if (!fixed.ok) {
-      return { ok: false, error: "Некорректная сумма", fieldErrors: { fixedAmount: fixed.error } };
+      return { ok: false, error: errors.invalidAmount, fieldErrors: { fixedAmount: fixed.error } };
     }
-    const hourly = parseOptionalAmount(parsed.data.hourlyRate);
+    const hourly = parseOptionalAmount(parsed.data.hourlyRate, locale);
     if (!hourly.ok) {
-      return { ok: false, error: "Некорректная ставка", fieldErrors: { hourlyRate: hourly.error } };
+      return { ok: false, error: errors.invalidRate, fieldErrors: { hourlyRate: hourly.error } };
     }
 
     const data = projectFields(parsed.data);
@@ -145,8 +149,11 @@ export async function updateProject(formData: FormData): Promise<ActionResult> {
         .where(eq(payments.projectId, id))
         .get();
       if (existingPayment) {
-        const message = "Нельзя сменить валюту проекта, по которому уже есть платежи";
-        return { ok: false, error: message, fieldErrors: { currency: message } };
+        return {
+          ok: false,
+          error: errors.currencyChangePayments,
+          fieldErrors: { currency: errors.currencyChangePayments },
+        };
       }
 
       const existingExtra = db
@@ -155,8 +162,11 @@ export async function updateProject(formData: FormData): Promise<ActionResult> {
         .where(eq(projectExtras.projectId, id))
         .get();
       if (existingExtra) {
-        const message = "Нельзя сменить валюту проекта, по которому уже есть доплаты";
-        return { ok: false, error: message, fieldErrors: { currency: message } };
+        return {
+          ok: false,
+          error: errors.currencyChangeExtras,
+          fieldErrors: { currency: errors.currencyChangeExtras },
+        };
       }
     }
 
@@ -179,27 +189,29 @@ export async function updateProject(formData: FormData): Promise<ActionResult> {
     revalidateProject(id);
     return { ok: true };
   } catch (err) {
-    return handleActionError(err, "Не удалось обновить проект");
+    return handleActionError(err, errors.projectUpdateFailed, locale);
   }
 }
 
 export async function updateProjectStatus(formData: FormData): Promise<ActionResult> {
+  const locale = await getServerLocale();
+  const { errors } = getDictionary(locale);
   try {
-    const authError = await assertActionAuth();
+    const authError = await assertActionAuth(locale);
     if (authError) return authError;
 
     const id = String(formData.get("id") ?? "");
     const status = String(formData.get("status") ?? "");
 
-    if (!id) return { ok: false, error: "Проект не найден" };
+    if (!id) return { ok: false, error: errors.projectNotFound };
     if (!PROJECT_STATUSES.includes(status as (typeof PROJECT_STATUSES)[number])) {
-      return { ok: false, error: "Неизвестный статус" };
+      return { ok: false, error: errors.unknownStatus };
     }
 
     const project = db.select().from(projects).where(eq(projects.id, id)).get();
-    if (!project) return { ok: false, error: "Проект не найден" };
+    if (!project) return { ok: false, error: errors.projectNotFound };
     if (project.archivedAt != null) {
-      return { ok: false, error: "Верните проект в работу, чтобы менять статус" };
+      return { ok: false, error: errors.unarchiveToChangeStatus };
     }
 
     const now = Date.now();
@@ -212,25 +224,28 @@ export async function updateProjectStatus(formData: FormData): Promise<ActionRes
     revalidateProject(id);
     return { ok: true };
   } catch (err) {
-    return handleActionError(err, "Не удалось сменить статус");
+    return handleActionError(err, errors.statusUpdateFailed, locale);
   }
 }
 
 export async function setProjectUnitsDone(formData: FormData): Promise<ActionResult> {
+  const locale = await getServerLocale();
+  const { errors } = getDictionary(locale);
   try {
-    const authError = await assertActionAuth();
+    const authError = await assertActionAuth(locale);
     if (authError) return authError;
 
+    const { projectUnitsSchema } = getValidationSchemas(locale);
     const parsed = projectUnitsSchema.safeParse(formToObject(formData));
     if (!parsed.success) {
-      return { ok: false, error: "Проверьте поля", fieldErrors: fieldErrors(parsed.error) };
+      return { ok: false, error: errors.checkFields, fieldErrors: fieldErrors(parsed.error) };
     }
 
     const project = db.select().from(projects).where(eq(projects.id, parsed.data.projectId)).get();
-    if (!project) return { ok: false, error: "Проект не найден" };
+    if (!project) return { ok: false, error: errors.projectNotFound };
 
     if (project.unitsTotal == null || project.unitsTotal <= 0) {
-      return { ok: false, error: "Сначала задайте общий объём проекта" };
+      return { ok: false, error: errors.setUnitsTotalFirst };
     }
 
     const done = Math.max(0, Math.min(parsed.data.unitsDone, project.unitsTotal));
@@ -243,7 +258,7 @@ export async function setProjectUnitsDone(formData: FormData): Promise<ActionRes
     revalidateProject(project.id);
     return { ok: true };
   } catch (err) {
-    return handleActionError(err, "Не удалось обновить объём");
+    return handleActionError(err, errors.unitsUpdateFailed, locale);
   }
 }
 
@@ -251,10 +266,13 @@ export async function closeProject(
   id: string,
   options?: { recordPayment?: boolean; method?: string; paidAt?: string },
 ): Promise<ActionResult<{ paymentRecorded: boolean; paidMinor: number }>> {
+  const locale = await getServerLocale();
+  const { errors } = getDictionary(locale);
   try {
-    const authError = await assertActionAuth();
+    const authError = await assertActionAuth(locale);
     if (authError) return authError;
 
+    const { closeProjectSchema } = getValidationSchemas(locale);
     const parsed = closeProjectSchema.safeParse({
       id,
       recordPayment: options?.recordPayment ?? false,
@@ -262,16 +280,16 @@ export async function closeProject(
       paidAt: options?.paidAt,
     });
     if (!parsed.success) {
-      return { ok: false, error: "Проверьте поля", fieldErrors: fieldErrors(parsed.error) };
+      return { ok: false, error: errors.checkFields, fieldErrors: fieldErrors(parsed.error) };
     }
 
     const result = db.transaction((tx) => {
       const existing = tx.select().from(projects).where(eq(projects.id, parsed.data.id)).get();
       if (!existing) {
-        return { ok: false as const, error: "Проект не найден" };
+        return { ok: false as const, error: errors.projectNotFound };
       }
       if (existing.archivedAt != null) {
-        return { ok: false as const, error: "Проект уже закрыт или в архиве" };
+        return { ok: false as const, error: errors.alreadyClosedOrArchived };
       }
 
       const now = Date.now();
@@ -311,7 +329,7 @@ export async function closeProject(
               fxRateToProject: null,
               paidAt: parsed.data.paidAt ?? todayISO(),
               method: parsed.data.method,
-              note: "Финальная оплата",
+              note: errors.finalPaymentNote,
               createdAt: now,
             })
             .run();
@@ -339,22 +357,24 @@ export async function closeProject(
     revalidateProject(parsed.data.id);
     return result;
   } catch (err) {
-    return handleActionError(err, "Не удалось закрыть проект");
+    return handleActionError(err, errors.projectCloseFailed, locale);
   }
 }
 
 export async function archiveProject(formData: FormData): Promise<ActionResult> {
+  const locale = await getServerLocale();
+  const { errors } = getDictionary(locale);
   try {
-    const authError = await assertActionAuth();
+    const authError = await assertActionAuth(locale);
     if (authError) return authError;
 
     const id = String(formData.get("id") ?? "");
-    if (!id) return { ok: false, error: "Проект не найден" };
+    if (!id) return { ok: false, error: errors.projectNotFound };
 
     const project = db.select().from(projects).where(eq(projects.id, id)).get();
-    if (!project) return { ok: false, error: "Проект не найден" };
+    if (!project) return { ok: false, error: errors.projectNotFound };
     if (project.archivedAt != null) {
-      return { ok: false, error: "Верните проект в работу, чтобы менять статус" };
+      return { ok: false, error: errors.alreadyClosedOrArchived };
     }
 
     const now = Date.now();
@@ -366,23 +386,22 @@ export async function archiveProject(formData: FormData): Promise<ActionResult> 
     revalidateProject(id);
     return { ok: true };
   } catch (err) {
-    return handleActionError(err, "Не удалось отправить проект в архив");
+    return handleActionError(err, errors.projectArchiveFailed, locale);
   }
 }
 
 export async function unarchiveProject(formData: FormData): Promise<ActionResult> {
+  const locale = await getServerLocale();
+  const { errors } = getDictionary(locale);
   try {
-    const authError = await assertActionAuth();
+    const authError = await assertActionAuth(locale);
     if (authError) return authError;
 
     const id = String(formData.get("id") ?? "");
-    if (!id) return { ok: false, error: "Проект не найден" };
+    if (!id) return { ok: false, error: errors.projectNotFound };
 
     const project = db.select().from(projects).where(eq(projects.id, id)).get();
-    if (!project) return { ok: false, error: "Проект не найден" };
-    if (project.archivedAt != null) {
-      return { ok: false, error: "Верните проект в работу, чтобы менять статус" };
-    }
+    if (!project) return { ok: false, error: errors.projectNotFound };
 
     db.update(projects)
       .set({ archivedAt: null, archiveReason: null, updatedAt: Date.now() })
@@ -392,22 +411,25 @@ export async function unarchiveProject(formData: FormData): Promise<ActionResult
     revalidateProject(id);
     return { ok: true };
   } catch (err) {
-    return handleActionError(err, "Не удалось вернуть проект в работу");
+    return handleActionError(err, errors.projectUnarchiveFailed, locale);
   }
 }
 
 export async function updateProjectNotes(id: string, notes: string): Promise<ActionResult> {
+  const locale = await getServerLocale();
+  const { errors } = getDictionary(locale);
   try {
-    const authError = await assertActionAuth();
+    const authError = await assertActionAuth(locale);
     if (authError) return authError;
 
+    const { updateProjectNotesSchema } = getValidationSchemas(locale);
     const parsed = updateProjectNotesSchema.safeParse({ id, notes });
     if (!parsed.success) {
-      return { ok: false, error: "Проверьте поля", fieldErrors: fieldErrors(parsed.error) };
+      return { ok: false, error: errors.checkFields, fieldErrors: fieldErrors(parsed.error) };
     }
 
     const project = db.select().from(projects).where(eq(projects.id, parsed.data.id)).get();
-    if (!project) return { ok: false, error: "Проект не найден" };
+    if (!project) return { ok: false, error: errors.projectNotFound };
 
     db.update(projects)
       .set({ notes: parsed.data.notes ?? null, updatedAt: Date.now() })
@@ -417,22 +439,24 @@ export async function updateProjectNotes(id: string, notes: string): Promise<Act
     revalidateProject(parsed.data.id);
     return { ok: true };
   } catch (err) {
-    return handleActionError(err, "Не удалось сохранить заметки");
+    return handleActionError(err, errors.notesSaveFailed, locale);
   }
 }
 
 export async function duplicateProject(formData: FormData): Promise<ActionResult<string>> {
+  const locale = await getServerLocale();
+  const { errors } = getDictionary(locale);
   try {
-    const authError = await assertActionAuth();
+    const authError = await assertActionAuth(locale);
     if (authError) return authError;
 
     const id = String(formData.get("id") ?? "");
-    if (!id) return { ok: false, error: "Проект не найден" };
+    if (!id) return { ok: false, error: errors.projectNotFound };
 
     const existing = db.select().from(projects).where(eq(projects.id, id)).get();
-    if (!existing) return { ok: false, error: "Проект не найден" };
+    if (!existing) return { ok: false, error: errors.projectNotFound };
 
-    const suffix = " (копия)";
+    const suffix = errors.copySuffix;
     const baseTitle = existing.title.slice(0, MAX_TITLE_LENGTH - suffix.length).trimEnd();
     const copyTitle = `${baseTitle}${suffix}`;
     const newId = randomUUID();
@@ -470,22 +494,24 @@ export async function duplicateProject(formData: FormData): Promise<ActionResult
     revalidateProject();
     return { ok: true, data: newId };
   } catch (err) {
-    return handleActionError(err, "Не удалось дублировать проект");
+    return handleActionError(err, errors.projectDuplicateFailed, locale);
   }
 }
 
 export async function deleteProject(formData: FormData): Promise<ActionResult> {
+  const locale = await getServerLocale();
+  const { errors } = getDictionary(locale);
   try {
-    const authError = await assertActionAuth();
+    const authError = await assertActionAuth(locale);
     if (authError) return authError;
 
     const id = String(formData.get("id") ?? "");
-    if (!id) return { ok: false, error: "Проект не найден" };
+    if (!id) return { ok: false, error: errors.projectNotFound };
 
     db.delete(projects).where(eq(projects.id, id)).run();
     revalidateProject();
     return { ok: true };
   } catch (err) {
-    return handleActionError(err, "Не удалось удалить проект");
+    return handleActionError(err, errors.projectDeleteFailed, locale);
   }
 }

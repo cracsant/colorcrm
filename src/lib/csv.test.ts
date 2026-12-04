@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { escapeCsv, formatCsvAmount } from "./csv";
+import { csvDelimiter, escapeCsv, formatCsvAmount } from "./csv";
 
 describe("escapeCsv", () => {
   it("wraps plain text and empty strings in double quotes", () => {
@@ -36,5 +36,13 @@ describe("formatCsvAmount", () => {
     expect(formatCsvAmount(150_050)).toBe("1500,50");
     expect(formatCsvAmount(5)).toBe("0,05");
     expect(formatCsvAmount(-10_025)).toBe("-100,25");
+  });
+
+  it("uses dot decimals and comma delimiter for English locale", () => {
+    expect(csvDelimiter("ru")).toBe(";");
+    expect(csvDelimiter("en")).toBe(",");
+    expect(formatCsvAmount(150_050, "en")).toBe("1500.50");
+    expect(formatCsvAmount(5, "en")).toBe("0.05");
+    expect(formatCsvAmount(-10_025, "en")).toBe("-100.25");
   });
 });

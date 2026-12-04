@@ -6,11 +6,12 @@ import { Minus, Plus } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import {
-  isAuthExpiredMessage,
+  isAuthExpiredResult,
   redirectIfUnauthenticated,
   redirectToLogin,
 } from "@/lib/actions/client";
 import { setProjectUnitsDone } from "@/lib/actions/projects";
+import { useI18n } from "@/lib/i18n/client";
 
 export function ProjectUnits({
   projectId,
@@ -24,6 +25,8 @@ export function ProjectUnits({
   done: number;
 }) {
   const router = useRouter();
+  const { locale, dict } = useI18n();
+  const p = dict.projectDetail;
   const [editing, setEditing] = useState(false);
   const [draft, setDraft] = useState(String(done));
   const [pending, startTransition] = useTransition();
@@ -43,15 +46,15 @@ export function ProjectUnits({
       try {
         const result = await setProjectUnitsDone(formData);
         if (result.ok) router.refresh();
-        else if (isAuthExpiredMessage(result.error)) {
+        else if (isAuthExpiredResult(result)) {
           toast.error(result.error);
           redirectToLogin();
         } else {
           toast.error(result.error);
         }
       } catch {
-        if (await redirectIfUnauthenticated()) return;
-        toast.error("Не удалось обновить объём");
+        if (await redirectIfUnauthenticated(locale)) return;
+        toast.error(p.unitsError);
       }
     });
   }
@@ -71,10 +74,10 @@ export function ProjectUnits({
   }
 
   return (
-    <div className="rounded-md border border-border px-3 py-2.5">
+    <div className="rounded-xl border border-border bg-surface-2/50 px-3.5 py-3">
       <div className="flex items-center justify-between gap-3">
         <div className="flex items-center gap-1.5 text-sm">
-          <span className="capitalize">{label ?? "Объём"}</span>
+          <span className="capitalize">{label ?? p.unitsTitle}</span>
           {editing ? (
             <span className="inline-flex items-center gap-1 text-muted">
               <input
@@ -103,10 +106,10 @@ export function ProjectUnits({
                   commit();
                 }}
                 autoFocus
-                aria-label="Выполнено единиц"
-                className="h-6 w-14 rounded border border-accent bg-surface px-1.5 text-right text-sm tabular text-text focus:outline-none"
+                aria-label={p.unitsInputLabel}
+                className="h-6 w-14 rounded-md border border-accent bg-surface px-1.5 text-right text-sm tabular text-text focus:outline-none"
               />
-              <span>из {totalCount}</span>
+              <span>{p.unitsOf(totalCount)}</span>
             </span>
           ) : (
             <span className="ml-0.5 text-muted">
@@ -114,12 +117,12 @@ export function ProjectUnits({
                 type="button"
                 onClick={startEdit}
                 disabled={pending}
-                title="Нажмите, чтобы ввести число"
+                title={p.unitsClickToEdit}
                 className="rounded px-1 tabular text-text hover:bg-surface-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
               >
                 {done}
               </button>
-              из {totalCount}
+              {p.unitsOf(totalCount)}
             </span>
           )}
         </div>
@@ -129,7 +132,7 @@ export function ProjectUnits({
             size="sm"
             onClick={() => set(done - 1)}
             disabled={pending || done <= 0}
-            aria-label="Отметить на единицу меньше"
+            aria-label={p.unitsDecreaseLabel}
             title="−1"
           >
             <Minus className="h-3.5 w-3.5" />
@@ -139,7 +142,7 @@ export function ProjectUnits({
             size="sm"
             onClick={() => set(done + 1)}
             disabled={pending || done >= totalCount}
-            aria-label="Отметить ещё одну единицу"
+            aria-label={p.unitsIncreaseLabel}
             title="+1"
           >
             <Plus className="h-3.5 w-3.5" />
@@ -147,7 +150,7 @@ export function ProjectUnits({
         </div>
       </div>
 
-      <div className="mt-2 h-1.5 overflow-hidden rounded-full bg-surface-2">
+      <div className="mt-2 h-1.5 overflow-hidden rounded-full bg-bg">
         <div
           className="h-full rounded-full bg-accent transition-all"
           style={{ width: `${percent}%` }}

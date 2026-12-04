@@ -1,4 +1,7 @@
+"use client";
+
 import { daysSince, pluralDays } from "@/lib/dates";
+import { useI18n } from "@/lib/i18n/client";
 import { cn } from "@/lib/utils";
 
 /** После двух недель в одном статусе проект считается застрявшим. */
@@ -12,8 +15,10 @@ export function StatusAge({
   since: number;
   className?: string;
 }) {
+  const { locale, dict } = useI18n();
   const days = daysSince(since);
   const stale = days >= STALE_DAYS;
+  const ageText = days === 0 ? dict.domain.statusAge.lessThanDay : pluralDays(days, locale);
 
   return (
     <span
@@ -22,9 +27,9 @@ export function StatusAge({
         stale ? "text-warning" : "text-muted",
         className,
       )}
-      title={`В этом статусе ${days === 0 ? "меньше дня" : pluralDays(days)}`}
+      title={dict.domain.statusAge.tooltip(ageText)}
     >
-      {days === 0 ? "сегодня" : pluralDays(days)}
+      {days === 0 ? dict.domain.statusAge.today : pluralDays(days, locale)}
     </span>
   );
 }

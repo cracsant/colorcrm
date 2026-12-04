@@ -5,6 +5,7 @@ import { getServerAuthStatus } from "@/lib/auth-server";
 import { isBackupName } from "@/lib/backup";
 import { createLiveDatabaseSnapshot } from "@/lib/backup-transfer";
 import { todayISO } from "@/lib/dates";
+import { getDictionary, getLocaleFromRequest } from "@/lib/i18n";
 import { getBackupsDir } from "@/lib/paths";
 
 export const dynamic = "force-dynamic";
@@ -52,16 +53,17 @@ function fileStreamResponse(filePath: string, filename: string, onDone?: () => v
 }
 
 export async function GET(request: Request) {
+  const dict = getDictionary(getLocaleFromRequest(request));
   const authStatus = await getServerAuthStatus();
   if (authStatus === "misconfigured") {
     return NextResponse.json(
-      { ok: false, error: "Сервер не настроен: не задан CRM_PASSWORD" },
+      { ok: false, error: dict.errors.serverMisconfigured },
       { status: 503, headers: { "Cache-Control": "no-store" } },
     );
   }
   if (authStatus === "unauthenticated") {
     return NextResponse.json(
-      { ok: false, error: "Требуется авторизация" },
+      { ok: false, error: dict.errors.authRequired },
       { status: 401, headers: { "Cache-Control": "no-store" } },
     );
   }
@@ -72,7 +74,7 @@ export async function GET(request: Request) {
   if (name !== null && name !== "") {
     if (!isBackupName(name)) {
       return NextResponse.json(
-        { ok: false, error: "Неверное имя файла копии" },
+        { ok: false, error: dict.errors.backupInvalidName },
         { status: 400, headers: { "Cache-Control": "no-store" } },
       );
     }
@@ -80,7 +82,7 @@ export async function GET(request: Request) {
     const fullPath = path.join(getBackupsDir(), name);
     if (!fs.existsSync(fullPath)) {
       return NextResponse.json(
-        { ok: false, error: "Копия не найдена" },
+        { ok: false, error: dict.errors.backupNotFound },
         { status: 404, headers: { "Cache-Control": "no-store" } },
       );
     }
@@ -88,11 +90,10 @@ export async function GET(request: Request) {
     return fileStreamResponse(fullPath, name);
   }
 
-  // Без параметра `name` снимаем свежий консистентный снимок живой базы через SQLite backup API.
   const snapshot = await createLiveDatabaseSnapshot();
   if (!snapshot) {
     return NextResponse.json(
-      { ok: false, error: "База данных ещё не создана" },
+      { ok: false, error: dict.errors.dbNotCreatedYet },
       { status: 404, headers: { "Cache-Control": "no-store" } },
     );
   }

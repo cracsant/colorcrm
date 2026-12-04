@@ -1,5 +1,6 @@
 import { PROJECT_STATUSES } from "./constants";
 import type { Project } from "./db/schema";
+import type { Locale } from "./i18n/types";
 
 /**
  * Сортировка таблицы проектов.
@@ -47,6 +48,21 @@ export const SORT_LABEL: Record<SortKey, string> = {
   paid: "Оплачено",
   debt: "Долг",
 };
+
+const SORT_LABEL_EN: Record<SortKey, string> = {
+  title: "Project",
+  client: "Client",
+  status: "Stage",
+  deadline: "Deadline",
+  units: "Scope",
+  earned: "Value",
+  paid: "Paid",
+  debt: "Due",
+};
+
+export function getSortLabel(key: SortKey, locale: Locale = "ru"): string {
+  return locale === "en" ? SORT_LABEL_EN[key] : SORT_LABEL[key];
+}
 
 export function isSortKey(value: string | undefined): value is SortKey {
   return value != null && (SORT_KEYS as readonly string[]).includes(value);

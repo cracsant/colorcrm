@@ -4,8 +4,10 @@ import { useEffect, useRef, useState } from "react";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { Search, X } from "lucide-react";
 import { Input } from "@/components/ui/input";
+import { useI18n } from "@/lib/i18n/client";
 
 export function GlobalSearch() {
+  const { dict } = useI18n();
   const router = useRouter();
   const pathname = usePathname();
   const searchParams = useSearchParams();
@@ -94,7 +96,7 @@ export function GlobalSearch() {
 
   return (
     <form
-      className="relative min-w-0 w-full max-w-xs"
+      className="relative min-w-0 w-full max-w-sm"
       onSubmit={(event) => {
         event.preventDefault();
         navigateWithQuery(value.trim());
@@ -105,16 +107,16 @@ export function GlobalSearch() {
         ref={inputRef}
         value={value}
         onChange={(event) => setValue(event.target.value)}
-        placeholder="Поиск проектов, заказчиков, заметок…"
-        className="pl-8 pr-7 sm:pr-8"
-        aria-label="Поиск"
+        placeholder={dict.topBar.searchPlaceholder}
+        className="h-8.5 pl-8 pr-8 sm:pr-9"
+        aria-label={dict.topBar.searchAria}
       />
       {value.length > 0 ? (
         <button
           type="button"
           onClick={handleClear}
-          aria-label="Очистить поиск"
-          title="Очистить"
+          aria-label={dict.topBar.clearSearch}
+          title={dict.topBar.clearSearch}
           className="absolute right-2.5 top-1/2 -translate-y-1/2 rounded p-0.5 text-muted hover:text-text"
         >
           <X className="h-3.5 w-3.5" />
@@ -122,7 +124,7 @@ export function GlobalSearch() {
       ) : (
         <kbd
           aria-hidden="true"
-          className="pointer-events-none absolute right-2.5 top-1/2 hidden -translate-y-1/2 rounded border border-border bg-surface px-1.5 py-0.5 font-mono text-[11px] leading-none text-muted sm:inline-block"
+          className="pointer-events-none absolute right-2.5 top-1/2 hidden -translate-y-1/2 rounded border border-border bg-surface px-1.5 py-0.5 font-mono text-[10px] leading-none text-muted sm:inline-block"
         >
           /
         </kbd>

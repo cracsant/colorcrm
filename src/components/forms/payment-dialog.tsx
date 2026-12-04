@@ -11,9 +11,10 @@ import { Field } from "@/components/ui/field";
 import { Input, Select, Textarea } from "@/components/ui/input";
 import { useActionForm } from "@/lib/actions/form";
 import { createPayment, updatePayment } from "@/lib/actions/payments";
-import { PAYMENT_METHODS, PAYMENT_METHOD_LABEL } from "@/lib/constants";
-import type { Payment } from "@/lib/db/schema";
+import { getPaymentMethodLabel, PAYMENT_METHODS } from "@/lib/constants";
 import { todayISO } from "@/lib/dates";
+import type { Payment } from "@/lib/db/schema";
+import { useI18n } from "@/lib/i18n/client";
 import { CURRENCIES, MAX_FX_RATE, isCurrency, toMinor, type Currency } from "@/lib/money";
 
 type PaymentMethod = (typeof PAYMENT_METHODS)[number];
@@ -28,7 +29,7 @@ function readLastPaymentMethod(): PaymentMethod {
       return stored as PaymentMethod;
     }
   } catch {
-    // Игнорируем ошибку доступа к localStorage.
+    // ignore
   }
   return "TRANSFER";
 }
@@ -38,7 +39,7 @@ function saveLastPaymentMethod(method: string): void {
   try {
     localStorage.setItem(LAST_METHOD_STORAGE_KEY, method);
   } catch {
-    // Игнорируем ошибку записи.
+    // ignore
   }
 }
 
@@ -57,12 +58,12 @@ function amountValue(minor: number | null | undefined): string {
   return minor % 100 === 0 ? String(minor / 100) : (minor / 100).toFixed(2);
 }
 
-function fxPlaceholder(from: string, to: string): string {
-  if (from === "USD" && to === "RUB") return "например, 90";
-  if (from === "EUR" && to === "RUB") return "например, 98";
-  if (from === "RUB" && to === "USD") return "например, 0.011";
-  if (from === "RUB" && to === "EUR") return "например, 0.01";
-  return "например, 1.08";
+function fxExampleNumber(from: string, to: string): string {
+  if (from === "USD" && to === "RUB") return "90";
+  if (from === "EUR" && to === "RUB") return "98";
+  if (from === "RUB" && to === "USD") return "0.011";
+  if (from === "RUB" && to === "EUR") return "0.01";
+  return "1.08";
 }
 
 function computeRatePreview(
@@ -99,6 +100,8 @@ function PaymentForm({
   onClose: () => void;
 }) {
   const router = useRouter();
+  const { locale, dict } = useI18n();
+  const d = dict.dialogs.payment;
   const isEdit = payment != null;
   const initialId = payment?.projectId ?? initialProjectId ?? projects[0]?.id ?? "";
   const [projectId, setProjectId] = useState(initialId);
@@ -124,15 +127,15 @@ function PaymentForm({
       const res = data as { suggestClose?: boolean; projectId?: string } | undefined;
       if (!isEdit && res?.suggestClose && res.projectId) {
         const targetId = res.projectId;
-        toast.success("Платёж добавлен", {
-          description: "Проект на этапе «Сдача» полностью оплачен — можно закрыть его в карточке.",
+        toast.success(d.quickPaidToast, {
+          description: d.quickPaidReadyToCloseToast,
           action: {
-            label: "Открыть",
+            label: d.quickPaidOpenAction,
             onClick: () => router.push(`/projects/${targetId}`),
           },
         });
       } else {
-        toast.success(isEdit ? "Платёж обновлён" : "Платёж добавлен");
+        toast.success(isEdit ? d.updatedToast : d.createdToast);
       }
     },
   });
@@ -178,7 +181,7 @@ function PaymentForm({
     <form onSubmit={onSubmit} className="space-y-4">
       {payment ? <input type="hidden" name="id" value={payment.id} /> : null}
 
-      <Field label="Проект" error={fieldErrors.projectId}>
+      <Field label={d.projectLabel} error={fieldErrors.projectId}>
         <Select
           name="projectId"
           value={projectId}
@@ -193,11 +196,11 @@ function PaymentForm({
           }}
           required
         >
-          <option value="">Выберите проект</option>
+          <option value="">{d.selectProjectOption}</option>
           {hasMultipleGroups ? (
             <>
               {activeGroup.length > 0 ? (
-                <optgroup label="Активные">
+                <optgroup label={d.activeGroup}>
                   {activeGroup.map((project) => (
                     <option key={project.id} value={project.id}>
                       {project.title}
@@ -206,7 +209,7 @@ function PaymentForm({
                 </optgroup>
               ) : null}
               {debtGroup.length > 0 ? (
-                <optgroup label="Завершённые с долгом">
+                <optgroup label={d.debtGroup}>
                   {debtGroup.map((project) => (
                     <option key={project.id} value={project.id}>
                       {project.title}
@@ -215,7 +218,7 @@ function PaymentForm({
                 </optgroup>
               ) : null}
               {otherGroup.length > 0 ? (
-                <optgroup label="Прочие">
+                <optgroup label={d.otherGroup}>
                   {otherGroup.map((project) => (
                     <option key={project.id} value={project.id}>
                       {project.title}
@@ -236,18 +239,18 @@ function PaymentForm({
 
       <div className="space-y-2">
         <div className="grid grid-cols-2 gap-4">
-          <Field label="Сумма" error={fieldErrors.amount}>
+          <Field label={d.amountLabel} error={fieldErrors.amount}>
             <Input
               name="amount"
               inputMode="decimal"
-              placeholder="0,00"
+              placeholder={locale === "en" ? "0.00" : "0,00"}
               value={amountInput}
               onChange={(event) => setAmountInput(event.target.value)}
               autoFocus
               required
             />
           </Field>
-          <Field label="Валюта" error={fieldErrors.currency}>
+          <Field label={d.currencyLabel} error={fieldErrors.currency}>
             <Select
               name="currency"
               value={currency}
@@ -270,9 +273,9 @@ function PaymentForm({
               if (isCurrency(selected.currency)) setCurrency(selected.currency);
               setFxRateInput("");
             }}
-            className="inline-flex items-center gap-1.5 rounded-md border border-border bg-surface-2 px-2.5 py-1 text-xs text-muted transition-colors hover:border-accent/50 hover:text-text"
+            className="inline-flex items-center gap-1.5 rounded-lg border border-border bg-surface-2 px-2.5 py-1 text-xs text-muted transition-colors hover:border-accent/50 hover:text-text"
           >
-            Подставить остаток:{" "}
+            {d.fillRemaining}{" "}
             <Money
               minor={selectedDebt}
               currency={selected.currency}
@@ -283,9 +286,9 @@ function PaymentForm({
 
         {overpayMinor != null && selected ? (
           <p className="text-xs text-warning">
-            Сумма превышает остаток долга на{" "}
-            <Money minor={overpayMinor} currency={selected.currency} className="font-medium" /> —
-            запишется переплата.
+            {d.overpaymentWarningPrefix}{" "}
+            <Money minor={overpayMinor} currency={selected.currency} className="font-medium" />{" "}
+            {d.overpaymentWarningSuffix}
           </p>
         ) : null}
       </div>
@@ -293,14 +296,14 @@ function PaymentForm({
       {needsRate && selected ? (
         <div className="space-y-1">
           <Field
-            label={`Курс к ${selected.currency}`}
+            label={d.fxRateLabel(selected.currency)}
             error={fieldErrors.fxRate}
-            hint="Сколько единиц валюты проекта за 1 единицу валюты платежа"
+            hint={d.fxRateHint}
           >
             <Input
               name="fxRate"
               inputMode="decimal"
-              placeholder={fxPlaceholder(currency, selected.currency)}
+              placeholder={d.fxPlaceholderExample(fxExampleNumber(currency, selected.currency))}
               value={fxRateInput}
               onChange={(event) => setFxRateInput(event.target.value)}
               required
@@ -316,32 +319,32 @@ function PaymentForm({
       ) : null}
 
       <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 sm:gap-4">
-        <Field label="Дата" error={fieldErrors.paidAt}>
+        <Field label={d.paidAtLabel} error={fieldErrors.paidAt}>
           <Input name="paidAt" type="date" defaultValue={payment?.paidAt ?? todayISO()} required />
         </Field>
-        <Field label="Способ" error={fieldErrors.method}>
+        <Field label={d.methodLabel} error={fieldErrors.method}>
           <Select name="method" value={method} onChange={(event) => setMethod(event.target.value)}>
             {PAYMENT_METHODS.map((item) => (
               <option key={item} value={item}>
-                {PAYMENT_METHOD_LABEL[item]}
+                {getPaymentMethodLabel(item, locale)}
               </option>
             ))}
           </Select>
         </Field>
       </div>
 
-      <Field label="Заметка" error={fieldErrors.note}>
-        <Textarea name="note" defaultValue={payment?.note ?? ""} />
+      <Field label={d.noteLabel} error={fieldErrors.note}>
+        <Textarea name="note" defaultValue={payment?.note ?? ""} placeholder={d.notePlaceholder} />
       </Field>
 
       {error ? <p className="text-sm text-danger">{error}</p> : null}
 
       <div className="flex justify-end gap-2 pt-2">
         <Button type="button" variant="ghost" onClick={onClose}>
-          Отмена
+          {dict.common.cancel}
         </Button>
         <Button type="submit" disabled={pending || !projectId}>
-          {pending ? "Сохраняю…" : isEdit ? "Сохранить" : "Добавить"}
+          {pending ? dict.common.saving : isEdit ? d.submitSave : d.submitAdd}
         </Button>
       </div>
     </form>
@@ -372,7 +375,6 @@ export function PaymentDialog({
   open?: boolean;
   onOpenChange?: (open: boolean) => void;
   hideTrigger?: boolean;
-  /** Сумма в минорных единицах для предзаполнения при создании. */
   prefillAmount?: number;
   triggerLabel?: string;
   triggerVariant?: ButtonProps["variant"];
@@ -381,6 +383,8 @@ export function PaymentDialog({
   const resolvedProjectId = defaultProjectId ?? initialProjectId;
   const router = useRouter();
   const pathname = usePathname();
+  const { dict } = useI18n();
+  const d = dict.dialogs.payment;
   const isEdit = payment != null;
   const [uncontrolledOpen, setUncontrolledOpen] = useState(defaultOpen);
   const isControlled = controlledOpen !== undefined;
@@ -415,8 +419,8 @@ export function PaymentDialog({
             size="sm"
             className="h-8 w-8 px-0"
             onClick={() => handleOpenChange(true)}
-            aria-label="Изменить платёж"
-            title="Изменить"
+            aria-label={d.editAria}
+            title={dict.common.edit}
           >
             <Pencil className="h-3.5 w-3.5" />
           </Button>
@@ -428,16 +432,12 @@ export function PaymentDialog({
             onClick={() => handleOpenChange(true)}
             disabled={projects.length === 0}
           >
-            {triggerLabel ?? "+ Платёж"}
+            {triggerLabel ?? d.addButton}
           </Button>
         )
       ) : null}
 
-      <Dialog
-        open={open}
-        onOpenChange={handleOpenChange}
-        title={isEdit ? "Редактировать платёж" : "Новый платёж"}
-      >
+      <Dialog open={open} onOpenChange={handleOpenChange} title={isEdit ? d.editTitle : d.newTitle}>
         {open ? (
           <PaymentForm
             projects={projects}

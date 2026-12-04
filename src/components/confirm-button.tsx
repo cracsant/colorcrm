@@ -6,30 +6,19 @@ import { toast } from "sonner";
 import { Button, type ButtonProps } from "@/components/ui/button";
 import { Dialog } from "@/components/ui/dialog";
 import {
-  isAuthExpiredMessage,
+  isAuthExpiredResult,
   redirectIfUnauthenticated,
   redirectToLogin,
 } from "@/lib/actions/client";
 import type { ActionResult } from "@/lib/actions/types";
+import { useI18n } from "@/lib/i18n/client";
 
 export type ConfirmDetail = {
-  /** Что исчезнет: «Долг 75 000 ₽», «3 платежа». */
   label: React.ReactNode;
   key?: string;
-  /** Приглушённый вариант для второстепенных строк. */
   muted?: boolean;
 };
 
-/**
- * Кнопка действия с подтверждением в своём диалоге.
- *
- * Раньше подтверждение шло через `window.confirm`: системное окно выпадает из
- * интерфейса и не даёт показать, что именно исчезнет вместе с объектом.
- *
- * Компонент используется не только для удаления — им же делаются «В архив»,
- * «Вернуть» и удаление доплат, платежей, часов, кругов правок. Поэтому
- * `destructive` отдельным флагом, а не выводом из `variant`.
- */
 export function ConfirmButton({
   action,
   fields,
@@ -40,7 +29,7 @@ export function ConfirmButton({
   destructive = false,
   variant,
   size = "sm",
-  successText = "Удалено",
+  successText,
   icon,
   iconOnly = false,
   ariaLabel,
@@ -49,29 +38,22 @@ export function ConfirmButton({
 }: {
   action: (formData: FormData) => Promise<ActionResult>;
   fields: Record<string, string>;
-  /** Текст на кнопке. */
   label: string;
-  /** Заголовок диалога; по умолчанию — сам текст кнопки. */
   confirmTitle?: string;
-  /** Описание последствий под заголовком. */
   confirmText?: string;
-  /** Состав того, что исчезнет или изменится. */
   details?: ConfirmDetail[];
-  /** Красная кнопка подтверждения: только для необратимых действий. */
   destructive?: boolean;
   variant?: ButtonProps["variant"];
   size?: ButtonProps["size"];
   successText?: string;
-  /** Иконка вместо текста: в таблицах текстовая кнопка в каждой строке шумит. */
   icon?: React.ReactNode;
-  /** Компактная квадратная кнопка только с иконкой. */
   iconOnly?: boolean;
   ariaLabel?: string;
   title?: string;
-  /** Куда перейти после успеха — например, со страницы удалённого проекта. */
   redirectTo?: string;
 }) {
   const router = useRouter();
+  const { locale, dict } = useI18n();
   const [open, setOpen] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [pending, startTransition] = useTransition();
@@ -91,10 +73,10 @@ export function ConfirmButton({
         const result = await action(formData);
         if (result.ok) {
           handleOpenChange(false);
-          toast.success(successText);
+          toast.success(successText ?? dict.common.done);
           if (redirectTo) router.push(redirectTo);
           router.refresh();
-        } else if (isAuthExpiredMessage(result.error)) {
+        } else if (isAuthExpiredResult(result)) {
           toast.error(result.error);
           redirectToLogin();
         } else {
@@ -102,8 +84,8 @@ export function ConfirmButton({
           toast.error(result.error);
         }
       } catch {
-        if (await redirectIfUnauthenticated()) return;
-        const message = "Произошла ошибка. Попробуйте ещё раз.";
+        if (await redirectIfUnauthenticated(locale)) return;
+        const message = dict.errors.genericRetry;
         setError(message);
         toast.error(message);
       }
@@ -129,11 +111,11 @@ export function ConfirmButton({
           {confirmText ? <p className="text-muted">{confirmText}</p> : null}
 
           {details && details.length > 0 ? (
-            <ul className="space-y-1 rounded-md bg-surface-2 px-3 py-2">
+            <ul className="space-y-1 rounded-xl border border-border bg-surface-2/80 px-3.5 py-2.5">
               {details.map((item, index) => (
                 <li
                   key={item.key ?? (typeof item.label === "string" ? item.label : index)}
-                  className={item.muted ? "text-xs text-muted" : "text-xs"}
+                  className={item.muted ? "text-xs text-muted" : "text-xs text-text"}
                 >
                   {item.label}
                 </li>
@@ -144,14 +126,13 @@ export function ConfirmButton({
           {error ? <p className="text-sm text-danger">{error}</p> : null}
 
           <div className="flex justify-end gap-2">
-            {/* Фокус по умолчанию на безопасном действии: Enter не удалит. */}
             <Button
               variant="secondary"
               onClick={() => handleOpenChange(false)}
               autoFocus
               disabled={pending}
             >
-              Отмена
+              {dict.common.cancel}
             </Button>
             <Button variant={destructive ? "danger" : "default"} onClick={run} disabled={pending}>
               {pending ? "…" : label}

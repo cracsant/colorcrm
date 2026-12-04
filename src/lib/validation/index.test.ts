@@ -9,6 +9,7 @@ import {
   MAX_UNITS_TOTAL,
   closeProjectSchema,
   extraSchema,
+  getValidationSchemas,
   isValidIsoDate,
   paymentSchema,
   projectSchema,
@@ -276,5 +277,25 @@ describe("new Stage 1A schemas", () => {
         note: "Доп",
       }).success,
     ).toBe(true);
+  });
+
+  it("localizes Zod validation messages for English locale", () => {
+    const enSchemas = getValidationSchemas("en");
+    const invalidProject = enSchemas.projectSchema.safeParse({
+      title: "",
+      type: "AD",
+      status: "DISCUSSION",
+      billingType: "FIXED",
+      currency: "USD",
+      entityType: "INDIVIDUAL",
+      deadlineMode: "FLOATING",
+      paymentMode: "FLOATING",
+    });
+    expect(invalidProject.success).toBe(false);
+    if (!invalidProject.success) {
+      const msg = invalidProject.error.issues[0]?.message ?? "";
+      expect(msg).not.toMatch(/[А-Яа-яЁё]/);
+      expect(msg.length).toBeGreaterThan(0);
+    }
   });
 });

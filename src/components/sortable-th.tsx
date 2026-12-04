@@ -1,16 +1,11 @@
+"use client";
+
 import Link from "next/link";
 import { ArrowDown, ArrowUp, ChevronsUpDown } from "lucide-react";
-import { cn } from "@/lib/utils";
+import { useI18n } from "@/lib/i18n/client";
 import { defaultDirFor, type SortDir, type SortKey } from "@/lib/sorting";
+import { cn } from "@/lib/utils";
 
-/**
- * Заголовок таблицы, который сам является ссылкой сортировки.
- *
- * Цикл кликов по одной колонке: предпочтительное направление → обратное → сброс.
- * Для текста это «А→Я» → «Я→А» → как было; для сумм и дат — «больше→меньше» →
- * «меньше→больше» → как было. Сброс нужен, чтобы вернуть исходный порядок
- * (`updatedAt` убыв.), не трогая фильтры.
- */
 export function SortableTh({
   sortKey,
   label,
@@ -24,11 +19,11 @@ export function SortableTh({
   label: string;
   activeKey: SortKey | null;
   activeDir: SortDir;
-  /** Query-строка текущих фильтров без `sort`/`dir`. */
   baseHref: string;
   className?: string;
   align?: "left" | "right";
 }) {
+  const { dict } = useI18n();
   const active = activeKey === sortKey;
   const preferred = defaultDirFor(sortKey);
   const opposite: SortDir = preferred === "asc" ? "desc" : "asc";
@@ -39,13 +34,13 @@ export function SortableTh({
 
   if (!active) {
     href = `${baseHref}${sep}sort=${sortKey}&dir=${preferred}`;
-    hint = `Сортировать по: ${label}`;
+    hint = dict.projects.sortByHint(label);
   } else if (activeDir === preferred) {
     href = `${baseHref}${sep}sort=${sortKey}&dir=${opposite}`;
-    hint = `${label}: изменить направление`;
+    hint = dict.projects.sortFlipHint(label);
   } else {
     href = baseHref;
-    hint = `Сбросить сортировку: ${label}`;
+    hint = dict.projects.sortResetHint(label);
   }
 
   const Icon = active ? (activeDir === "asc" ? ArrowUp : ArrowDown) : ChevronsUpDown;
@@ -54,7 +49,7 @@ export function SortableTh({
     <th
       aria-sort={active ? (activeDir === "asc" ? "ascending" : "descending") : undefined}
       className={cn(
-        "border-b border-border bg-surface px-3 py-2 align-middle",
+        "border-b border-border bg-surface px-3.5 py-2.5 align-middle",
         align === "right" ? "text-right" : "text-left",
         className,
       )}
@@ -62,13 +57,13 @@ export function SortableTh({
       <Link
         href={href}
         className={cn(
-          "inline-flex items-center gap-1 text-xs font-medium uppercase tracking-wide transition-colors",
+          "inline-flex items-center gap-1 text-[11px] font-medium uppercase tracking-wider transition-colors",
           active ? "text-text" : "text-muted hover:text-text",
         )}
         title={hint}
       >
         {label}
-        <Icon className={cn("h-3 w-3", active ? "opacity-100" : "opacity-40")} />
+        <Icon className={cn("h-3 w-3", active ? "opacity-100 text-accent" : "opacity-40")} />
       </Link>
     </th>
   );

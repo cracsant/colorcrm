@@ -1,28 +1,33 @@
 import { NextResponse } from "next/server";
 import { getServerAuthStatus } from "@/lib/auth-server";
-import { ENTITY_TYPE_LABEL, PAYMENT_METHOD_LABEL } from "@/lib/constants";
-import { escapeCsv, formatCsvAmount } from "@/lib/csv";
+import { getEntityTypeLabel, getPaymentMethodLabel } from "@/lib/constants";
+import { csvDelimiter, escapeCsv, formatCsvAmount } from "@/lib/csv";
 import { taxMinor, taxRatePercent } from "@/lib/derived";
+import { getDictionary, getLocaleFromRequest, parseLocale } from "@/lib/i18n";
 import { getPaymentJournal } from "@/lib/queries/finance";
 
 export const dynamic = "force-dynamic";
 
 export async function GET(request: Request) {
+  const { searchParams } = new URL(request.url);
+  const langParam = searchParams.get("lang");
+  const locale = langParam ? parseLocale(langParam) : getLocaleFromRequest(request);
+  const dict = getDictionary(locale);
+
   const authStatus = await getServerAuthStatus();
   if (authStatus === "misconfigured") {
     return NextResponse.json(
-      { ok: false, error: "Сервер не настроен: не задан CRM_PASSWORD" },
+      { ok: false, error: dict.errors.serverMisconfigured },
       { status: 503, headers: { "Cache-Control": "no-store" } },
     );
   }
   if (authStatus === "unauthenticated") {
     return NextResponse.json(
-      { ok: false, error: "Требуется авторизация" },
+      { ok: false, error: dict.errors.authRequired },
       { status: 401, headers: { "Cache-Control": "no-store" } },
     );
   }
 
-  const { searchParams } = new URL(request.url);
   const rawMonth = searchParams.get("month") ?? "";
   const rawYear = searchParams.get("year") ?? "";
   const rawCurrency = searchParams.get("currency") ?? "";
@@ -33,24 +38,26 @@ export async function GET(request: Request) {
   const currency = rawCurrency || undefined;
 
   const journal = getPaymentJournal(period, currency);
+  const delimiter = csvDelimiter(locale);
+  const h = dict.csv.headers;
 
   const header = [
-    "Дата",
-    "Проект",
-    "Заказчик",
-    "Тип заказчика",
-    "Ставка налога",
-    "Сумма",
-    "Валюта",
-    "Налог",
-    "Валюта проекта",
-    "Курс",
-    "В валюте проекта",
-    "Способ",
-    "Заметка",
+    h.date,
+    h.project,
+    h.client,
+    h.entityType,
+    h.taxRate,
+    h.amount,
+    h.currency,
+    h.tax,
+    h.projectCurrency,
+    h.fxRate,
+    h.inProjectCurrency,
+    h.method,
+    h.note,
   ]
     .map(escapeCsv)
-    .join(";");
+    .join(delimiter);
 
   const lines = journal.map(({ payment, project }) => {
     const entityType = project?.entityType ?? "INDIVIDUAL";
@@ -64,25 +71,30 @@ export async function GET(request: Request) {
           ? Math.round(payment.amountMinor * payment.fxRateToProject)
           : null;
 
+    const fxRateFormatted =
+      payment.currency !== projectCurrency && payment.fxRateToProject != null
+        ? locale === "en"
+          ? String(payment.fxRateToProject)
+          : String(payment.fxRateToProject).replace(".", ",")
+        : "";
+
     return [
       payment.paidAt,
       project?.title ?? "",
       project?.clientName ?? "",
-      ENTITY_TYPE_LABEL[entityType] ?? entityType,
+      getEntityTypeLabel(entityType, locale),
       `${rate}%`,
-      formatCsvAmount(payment.amountMinor),
+      formatCsvAmount(payment.amountMinor, locale),
       payment.currency,
-      formatCsvAmount(tax),
+      formatCsvAmount(tax, locale),
       projectCurrency,
-      payment.currency !== projectCurrency && payment.fxRateToProject != null
-        ? String(payment.fxRateToProject).replace(".", ",")
-        : "",
-      inProjectCurrency != null ? formatCsvAmount(inProjectCurrency) : "",
-      PAYMENT_METHOD_LABEL[payment.method] ?? payment.method,
+      fxRateFormatted,
+      inProjectCurrency != null ? formatCsvAmount(inProjectCurrency, locale) : "",
+      getPaymentMethodLabel(payment.method, locale),
       payment.note ?? "",
     ]
       .map(escapeCsv)
-      .join(";");
+      .join(delimiter);
   });
 
   const csv = "\uFEFF" + [header, ...lines].join("\r\n");

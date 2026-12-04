@@ -147,4 +147,11 @@ describe("копейки в форматировании", () => {
     expect(formatMoney(-150_050, "RUB")).toContain("-");
     expect(formatMoney(-150_050, "RUB")).toContain(",50");
   });
+
+  it("английская локаль форматирует с точкой и запятыми-разделителями тысяч", () => {
+    expect(formatMoney(150_050, "USD", "en")).toBe("$1,500.50");
+    expect(formatAmount(17_500_000, "en")).toBe("175,000");
+    expect(formatAmount(150_050, "en")).toBe("1,500.50");
+    expect(() => toMinor("999999999999999999", "en")).toThrow(/Amount is too large/i);
+  });
 });

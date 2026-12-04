@@ -1,12 +1,14 @@
 import { NextResponse } from "next/server";
 import { isSameOriginRequest, isSecureRequest, SESSION_COOKIE_NAME } from "@/lib/auth";
+import { getDictionary, getLocaleFromRequest } from "@/lib/i18n";
 
 export const dynamic = "force-dynamic";
 
 export async function POST(request: Request) {
   if (!isSameOriginRequest(request.headers, request.url)) {
+    const dict = getDictionary(getLocaleFromRequest(request));
     return NextResponse.json(
-      { ok: false, error: "Запрос отклонён политикой источника" },
+      { ok: false, error: dict.errors.crossOriginRejected },
       { status: 403, headers: { "Cache-Control": "no-store" } },
     );
   }

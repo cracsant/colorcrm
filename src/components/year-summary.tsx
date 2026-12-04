@@ -1,17 +1,14 @@
+"use client";
+
 import Link from "next/link";
 import { Money } from "@/components/money";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import type { YearTotals } from "@/lib/derived";
 import { monthName } from "@/lib/dates";
+import { useI18n } from "@/lib/i18n/client";
 import { buildQuery } from "@/lib/url";
 import { cn } from "@/lib/utils";
 
-/**
- * Годовая сводка: поступления и налог по месяцам, раздельно по валютам.
- * Валюты не складываются между собой — так же, как в остальном приложении.
- * Горизонтальные CSS-полоски показывают динамику года без внешних библиотек
- * и автоматически скрываются при включении режима скрытия сумм (Shift+M).
- */
 export function YearSummary({
   year,
   totals,
@@ -20,18 +17,20 @@ export function YearSummary({
 }: {
   year: number;
   totals: YearTotals[];
-  /** Месяц, выбранный в фильтре выше: подсвечиваем его строку. */
   currentMonth?: number;
   currencyFilter?: string;
 }) {
+  const { locale, dict } = useI18n();
+  const f = dict.finance;
+
   if (totals.length === 0) {
     return (
       <Card>
         <CardHeader>
-          <CardTitle>Итоги {year} года</CardTitle>
+          <CardTitle>{f.yearSummaryHeading(year)}</CardTitle>
         </CardHeader>
         <CardContent>
-          <p className="text-sm text-muted">За {year} год поступлений нет.</p>
+          <p className="text-sm text-muted">{f.yearNoIncome(year)}</p>
         </CardContent>
       </Card>
     );
@@ -40,7 +39,7 @@ export function YearSummary({
   return (
     <Card>
       <CardHeader>
-        <CardTitle>Итоги {year} года</CardTitle>
+        <CardTitle>{f.yearSummaryHeading(year)}</CardTitle>
       </CardHeader>
       <CardContent className="space-y-6">
         {totals.map((row) => {
@@ -49,17 +48,17 @@ export function YearSummary({
           return (
             <div key={row.currency}>
               <div className="mb-2 flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
-                <span className="text-xs font-medium uppercase tracking-wide text-muted">
+                <span className="text-xs font-semibold uppercase tracking-wider text-muted">
                   {row.currency}
                 </span>
                 <span className="text-xs text-muted">
-                  пришло{" "}
+                  {f.yearReceivedInline}{" "}
                   <Money
                     minor={row.receivedMinor}
                     currency={row.currency}
                     className="font-medium text-text"
                   />{" "}
-                  · налог{" "}
+                  · {f.yearTaxInline}{" "}
                   <Money
                     minor={row.taxMinor}
                     currency={row.currency}
@@ -71,18 +70,18 @@ export function YearSummary({
               <div className="overflow-x-auto">
                 <table className="w-full border-collapse text-xs sm:text-sm">
                   <thead>
-                    <tr className="border-b border-border text-xs text-muted">
-                      <th className="whitespace-nowrap py-1.5 pr-2 text-left font-medium sm:w-32 sm:pr-3">
-                        Месяц
+                    <tr className="border-b border-border text-[11px] uppercase tracking-wider text-muted">
+                      <th className="whitespace-nowrap py-2 pr-2 text-left font-medium sm:w-36 sm:pr-3">
+                        {f.colMonth}
                       </th>
-                      <th className="hidden py-1.5 pr-4 text-left font-medium sm:table-cell">
-                        Динамика
+                      <th className="hidden py-2 pr-4 text-left font-medium sm:table-cell">
+                        {f.colTrend}
                       </th>
-                      <th className="whitespace-nowrap py-1.5 text-right font-medium sm:w-36">
-                        Пришло
+                      <th className="whitespace-nowrap py-2 text-right font-medium sm:w-36">
+                        {f.receivedLabel}
                       </th>
-                      <th className="whitespace-nowrap py-1.5 pl-2 text-right font-medium sm:w-28 sm:pl-3">
-                        Налог
+                      <th className="whitespace-nowrap py-2 pl-2 text-right font-medium sm:w-28 sm:pl-3">
+                        {f.yearTax}
                       </th>
                     </tr>
                   </thead>
@@ -98,42 +97,43 @@ export function YearSummary({
                         month: monthIso,
                         currency: currencyFilter,
                       })}`;
+                      const label = monthName(month.month, locale);
 
                       return (
                         <tr
                           key={month.month}
                           className={cn(
-                            "transition-colors hover:bg-surface-2/50",
+                            "rounded-md transition-colors hover:bg-surface-2/55",
                             month.month === currentMonth
-                              ? "bg-surface-2/70"
+                              ? "bg-surface-2/80"
                               : empty
                                 ? "text-muted/60"
                                 : undefined,
                           )}
                         >
-                          <td className="whitespace-nowrap py-1.5 pr-2 sm:pr-3">
+                          <td className="whitespace-nowrap py-2 pr-2 sm:pr-3">
                             <Link
                               href={monthHref}
-                              className="hover:text-accent"
-                              title={`Открыть журнал за ${monthName(month.month).toLowerCase()} ${year}`}
+                              className="transition-colors hover:text-accent"
+                              title={f.openMonthLogHint(label.toLowerCase(), year)}
                             >
-                              {monthName(month.month)}
+                              {label}
                             </Link>
                           </td>
-                          <td className="hidden py-1.5 pr-4 sm:table-cell">
+                          <td className="hidden py-2 pr-4 sm:table-cell">
                             <div className="money-bar h-2 w-full overflow-hidden rounded-full bg-surface-2 transition-opacity">
                               {barWidth > 0 ? (
                                 <div
-                                  className="h-full rounded-full bg-accent/70"
+                                  className="h-full rounded-full bg-accent/80"
                                   style={{ width: `${barWidth}%` }}
                                 />
                               ) : null}
                             </div>
                           </td>
-                          <td className="whitespace-nowrap py-1.5 text-right">
+                          <td className="whitespace-nowrap py-2 text-right">
                             <Money minor={month.receivedMinor} currency={row.currency} />
                           </td>
-                          <td className="whitespace-nowrap py-1.5 pl-2 text-right sm:w-28 sm:pl-3">
+                          <td className="whitespace-nowrap py-2 pl-2 text-right sm:w-28 sm:pl-3">
                             <Money minor={month.taxMinor} currency={row.currency} />
                           </td>
                         </tr>
@@ -142,12 +142,12 @@ export function YearSummary({
                   </tbody>
                   <tfoot>
                     <tr className="border-t border-border font-medium">
-                      <td className="py-2 pr-2 sm:pr-3">Всего</td>
-                      <td className="hidden py-2 pr-4 sm:table-cell" />
-                      <td className="whitespace-nowrap py-2 text-right">
+                      <td className="py-2.5 pr-2 sm:pr-3">{f.colTotal}</td>
+                      <td className="hidden py-2.5 pr-4 sm:table-cell" />
+                      <td className="whitespace-nowrap py-2.5 text-right">
                         <Money minor={row.receivedMinor} currency={row.currency} />
                       </td>
-                      <td className="whitespace-nowrap py-2 pl-2 text-right sm:pl-3">
+                      <td className="whitespace-nowrap py-2.5 pl-2 text-right sm:pl-3">
                         <Money minor={row.taxMinor} currency={row.currency} />
                       </td>
                     </tr>
@@ -158,10 +158,7 @@ export function YearSummary({
           );
         })}
 
-        <p className="text-xs text-muted">
-          Налог — оценка по поступившим платежам: 4% с физлиц, 6% с юрлиц. Расходы не вычитаются,
-          валюты не конвертируются. Клик по месяцу открывает его журнал.
-        </p>
+        <p className="text-xs text-muted">{f.yearFootnote}</p>
       </CardContent>
     </Card>
   );

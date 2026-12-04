@@ -6,8 +6,11 @@ import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Dialog } from "@/components/ui/dialog";
 import { redirectToLogin } from "@/lib/actions/client";
+import { useI18n } from "@/lib/i18n/client";
 
 export function RevokeSessionsButton() {
+  const { dict } = useI18n();
+  const s = dict.settings;
   const [open, setOpen] = useState(false);
   const [pending, setPending] = useState(false);
 
@@ -17,19 +20,19 @@ export function RevokeSessionsButton() {
     try {
       const res = await fetch("/api/auth/revoke-all", { method: "POST" });
       if (res.status === 401) {
-        toast.error("Сессия истекла — войдите снова");
+        toast.error(dict.errors.sessionExpired);
         redirectToLogin();
         return;
       }
       const data = (await res.json().catch(() => null)) as { ok?: boolean; error?: string } | null;
       if (res.ok && data?.ok) {
         setOpen(false);
-        toast.success("Все остальные устройства разлогинены");
+        toast.success(s.revokeSuccess);
       } else {
-        toast.error(data?.error ?? "Не удалось сбросить сессии");
+        toast.error(data?.error ?? s.revokeError);
       }
     } catch {
-      toast.error("Нет связи с сервером");
+      toast.error(dict.login.networkError);
     } finally {
       setPending(false);
     }
@@ -38,7 +41,7 @@ export function RevokeSessionsButton() {
   return (
     <>
       <Button type="button" variant="outline" size="sm" onClick={() => setOpen(true)}>
-        <LogOut className="h-4 w-4" /> Выйти везде, кроме этого браузера
+        <LogOut className="h-4 w-4" /> {s.revokeSessionsButton}
       </Button>
 
       <Dialog
@@ -46,14 +49,10 @@ export function RevokeSessionsButton() {
         onOpenChange={(next) => {
           if (!pending) setOpen(next);
         }}
-        title="Завершить все остальные сессии?"
+        title={s.revokeDialogTitle}
       >
         <div className="space-y-4 text-sm">
-          <p className="text-muted">
-            Ключ подписи в <code className="rounded bg-surface-2 px-1 text-xs">.auth-secret</code>{" "}
-            будет перевыпущен. Все остальные браузеры и телефоны сразу потребуют повторного входа, а
-            текущий браузер останется авторизованным.
-          </p>
+          <p className="text-muted">{s.revokeDialogDescription}</p>
           <div className="flex justify-end gap-2">
             <Button
               type="button"
@@ -62,10 +61,10 @@ export function RevokeSessionsButton() {
               disabled={pending}
               autoFocus
             >
-              Отмена
+              {dict.common.cancel}
             </Button>
             <Button type="button" variant="danger" onClick={onRevoke} disabled={pending}>
-              {pending ? "Сбрасываю…" : "Завершить"}
+              {pending ? s.revokingSessions : s.revokeConfirmButton}
             </Button>
           </div>
         </div>

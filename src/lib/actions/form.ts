@@ -4,17 +4,19 @@ import * as React from "react";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
 import {
-  isAuthExpiredMessage,
+  isAuthExpiredResult,
   redirectIfUnauthenticated,
   redirectToLogin,
 } from "@/lib/actions/client";
 import type { ActionResult } from "@/lib/actions/types";
+import { useI18n } from "@/lib/i18n/client";
 
 export function useActionForm(
   action: (formData: FormData) => Promise<ActionResult<unknown>>,
   options?: { onSuccess?: (data?: unknown) => void },
 ) {
   const router = useRouter();
+  const { locale, dict } = useI18n();
   const [error, setError] = React.useState<string | null>(null);
   const [fieldErrors, setFieldErrors] = React.useState<Record<string, string>>({});
   const [pending, startTransition] = React.useTransition();
@@ -36,7 +38,7 @@ export function useActionForm(
         if (result.ok) {
           options?.onSuccess?.(result.data);
           router.refresh();
-        } else if (isAuthExpiredMessage(result.error)) {
+        } else if (isAuthExpiredResult(result)) {
           toast.error(result.error);
           redirectToLogin();
         } else {
@@ -44,8 +46,8 @@ export function useActionForm(
           setFieldErrors(result.fieldErrors ?? {});
         }
       } catch {
-        if (await redirectIfUnauthenticated()) return;
-        const message = "Произошла ошибка. Попробуйте ещё раз.";
+        if (await redirectIfUnauthenticated(locale)) return;
+        const message = dict.errors.genericRetry;
         setError(message);
         toast.error(message);
       }

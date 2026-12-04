@@ -1,5 +1,6 @@
 import fs from "node:fs";
 import path from "node:path";
+import { getDictionary, type Locale } from "@/lib/i18n";
 import { formatLocalStamp } from "./dates";
 import { getBackupsDir, getDataDir, getDbPath } from "./paths";
 
@@ -149,8 +150,11 @@ export function clearRestoreResult(): void {
 export function requestRestoreFromFile(
   sourcePath: string,
   displayName: string,
+  locale: Locale = "ru",
 ): { ok: true } | { ok: false; error: string } {
-  if (!fs.existsSync(sourcePath)) return { ok: false, error: "Файл копии не найден" };
+  if (!fs.existsSync(sourcePath)) {
+    return { ok: false, error: getDictionary(locale).errors.backupFileNotFound };
+  }
 
   const dataDir = getDataDir();
   fs.mkdirSync(dataDir, { recursive: true });
@@ -176,13 +180,17 @@ export function requestRestoreFromFile(
 /**
  * Кладёт копию из папки бэкапов рядом с базой и маркер. Существующая база не трогается.
  */
-export function requestRestore(name: string): { ok: true } | { ok: false; error: string } {
-  if (!isBackupName(name)) return { ok: false, error: "Неверное имя копии" };
+export function requestRestore(
+  name: string,
+  locale: Locale = "ru",
+): { ok: true } | { ok: false; error: string } {
+  const { errors } = getDictionary(locale);
+  if (!isBackupName(name)) return { ok: false, error: errors.backupInvalidName };
 
   const source = path.join(getBackupsDir(), name);
-  if (!fs.existsSync(source)) return { ok: false, error: "Копия не найдена" };
+  if (!fs.existsSync(source)) return { ok: false, error: errors.backupNotFound };
 
-  return requestRestoreFromFile(source, name);
+  return requestRestoreFromFile(source, name, locale);
 }
 
 /** Отменяет заказанное восстановление. */

@@ -8,15 +8,15 @@ import { CloseProjectDialog } from "@/components/close-project-dialog";
 import { DueDate } from "@/components/due-date";
 import { Money } from "@/components/money";
 import { QuickAddHourButton } from "@/components/quick-add-hour";
-import { PROJECT_STATUS_LABEL } from "@/components/status-badge";
 import { StatusAge } from "@/components/status-age";
 import {
-  isAuthExpiredMessage,
+  isAuthExpiredResult,
   redirectIfUnauthenticated,
   redirectToLogin,
 } from "@/lib/actions/client";
 import { updateProjectStatus } from "@/lib/actions/projects";
-import { AWAITING_CLIENT_STATUSES, PROJECT_STATUSES } from "@/lib/constants";
+import { AWAITING_CLIENT_STATUSES, getProjectStatusLabel, PROJECT_STATUSES } from "@/lib/constants";
+import { useI18n } from "@/lib/i18n/client";
 import type { ProjectSummary } from "@/lib/queries/projects";
 import { cn } from "@/lib/utils";
 
@@ -39,6 +39,8 @@ export function ProjectsKanban({
   enableDrag: boolean;
 }) {
   const router = useRouter();
+  const { locale, dict } = useI18n();
+  const k = dict.kanban;
   const [items, setItems] = useState<ProjectSummary[]>(rows);
   const [draggedId, setDraggedId] = useState<string | null>(null);
   const [dragOverStatus, setDragOverStatus] = useState<string | null>(null);
@@ -109,9 +111,9 @@ export function ProjectsKanban({
       try {
         const result = await updateProjectStatus(formData);
         if (result.ok) {
-          toast.success("Статус обновлён");
+          toast.success(k.statusUpdated);
           router.refresh();
-        } else if (isAuthExpiredMessage(result.error)) {
+        } else if (isAuthExpiredResult(result)) {
           toast.error(result.error);
           redirectToLogin();
         } else {
@@ -132,7 +134,7 @@ export function ProjectsKanban({
           toast.error(result.error);
         }
       } catch {
-        if (await redirectIfUnauthenticated()) return;
+        if (await redirectIfUnauthenticated(locale)) return;
         setItems((prev) =>
           prev.map((item) =>
             item.project.id === projectId
@@ -147,7 +149,7 @@ export function ProjectsKanban({
               : item,
           ),
         );
-        toast.error("Не удалось сменить статус");
+        toast.error(k.statusUpdateError);
       }
     });
   }
@@ -179,15 +181,15 @@ export function ProjectsKanban({
             onDragLeave={(event) => handleDragLeave(event, statusKey)}
             onDrop={(event) => handleDrop(event, statusKey)}
             className={cn(
-              "flex snap-start flex-col rounded-lg border border-border transition-colors",
+              "flex snap-start flex-col rounded-xl border border-border transition-colors",
               singleColumn
                 ? "w-full sm:w-80 sm:shrink-0"
                 : "w-[82vw] max-w-[300px] shrink-0 sm:w-auto sm:max-w-none sm:min-w-[215px] sm:flex-1",
               isClientHold ? "bg-surface/40" : "bg-surface/80",
-              isDragOver && "bg-accent/5 ring-1 ring-accent",
+              isDragOver && "border-accent/60 bg-accent/5 ring-1 ring-accent/40",
             )}
           >
-            <div className="flex items-center justify-between gap-2 border-b border-border px-3 py-2.5">
+            <div className="flex items-center justify-between gap-2 border-b border-border/80 px-3.5 py-2.5">
               <div className="flex min-w-0 items-center gap-2">
                 <span
                   className={cn(
@@ -197,11 +199,15 @@ export function ProjectsKanban({
                   aria-hidden="true"
                 />
                 <span className="truncate text-xs font-medium text-text">
-                  {PROJECT_STATUS_LABEL[statusKey] ?? statusKey}
+                  {getProjectStatusLabel(statusKey, locale)}
                 </span>
               </div>
               <div className="flex shrink-0 items-center gap-1.5">
-                {isClientHold ? <span className="text-[10px] text-warning/80">клиент</span> : null}
+                {isClientHold ? (
+                  <span className="rounded bg-warning/10 px-1.5 py-0.5 text-[10px] font-medium text-warning">
+                    {k.clientBadge}
+                  </span>
+                ) : null}
                 <span className="text-xs tabular text-muted">{columnItems.length}</span>
               </div>
             </div>
@@ -232,7 +238,7 @@ export function ProjectsKanban({
                     onDragStart={(event) => handleDragStart(event, row.project.id)}
                     onDragEnd={handleDragEnd}
                     className={cn(
-                      "rounded-md border border-border bg-surface-2/85 px-3 py-2.5 shadow-xs transition-colors hover:border-accent/50 hover:bg-surface-2",
+                      "rounded-lg border border-border bg-surface-2 px-3 py-2.5 shadow-[inset_0_1px_0_rgba(255,255,255,0.03)] transition-colors hover:border-border-strong hover:bg-surface-3/65",
                       enableDrag && "cursor-grab active:cursor-grabbing",
                       draggedId === row.project.id && "opacity-50",
                     )}
@@ -240,7 +246,7 @@ export function ProjectsKanban({
                     <Link
                       href={`/projects/${row.project.id}`}
                       draggable={false}
-                      className="block truncate text-sm font-medium hover:text-accent"
+                      className="block truncate text-sm font-medium text-text transition-colors hover:text-accent"
                     >
                       {row.project.title}
                     </Link>
@@ -263,11 +269,12 @@ export function ProjectsKanban({
                                   row.overdue ? "text-danger" : "text-warning",
                                 )}
                               >
-                                долг <Money minor={row.debtMinor} currency={row.project.currency} />
+                                {k.debtPrefix}{" "}
+                                <Money minor={row.debtMinor} currency={row.project.currency} />
                               </span>
                             ) : showOverpay ? (
                               <span className="font-medium text-success">
-                                аванс{" "}
+                                {k.advancePrefix}{" "}
                                 <Money
                                   minor={Math.abs(row.debtMinor)}
                                   currency={row.project.currency}
@@ -283,7 +290,7 @@ export function ProjectsKanban({
                         </div>
 
                         {showUnits ? (
-                          <div className="h-1 overflow-hidden rounded-full bg-surface">
+                          <div className="h-1 overflow-hidden rounded-full bg-bg">
                             <div
                               className="h-full rounded-full bg-accent transition-all"
                               style={{ width: `${unitsPercent}%` }}
@@ -299,7 +306,12 @@ export function ProjectsKanban({
                         <StatusAge since={row.project.statusChangedAt} />
                       </div>
                       <div className="flex shrink-0 items-center gap-1">
-                        {canQuickHour ? <QuickAddHourButton projectId={row.project.id} /> : null}
+                        {canQuickHour ? (
+                          <QuickAddHourButton
+                            projectId={row.project.id}
+                            projectTitle={row.project.title}
+                          />
+                        ) : null}
                         {canClose ? (
                           <CloseProjectDialog
                             projectId={row.project.id}
@@ -312,16 +324,16 @@ export function ProjectsKanban({
                       </div>
                     </div>
 
-                    <div className="mt-2 border-t border-border/50 pt-1.5 sm:sr-only sm:focus-within:not-sr-only">
+                    <div className="mt-2 border-t border-border/60 pt-1.5 sm:sr-only sm:focus-within:not-sr-only">
                       <select
-                        aria-label={`Статус проекта «${row.project.title}»`}
+                        aria-label={k.statusSelectLabel(row.project.title)}
                         value={row.project.status}
                         onChange={(event) => moveCard(row.project.id, event.target.value)}
-                        className="h-7 w-full rounded border border-border bg-surface px-2 text-xs text-muted focus:border-accent focus:text-text focus:outline-none"
+                        className="h-7 w-full rounded-md border border-border bg-surface px-2 text-xs text-muted focus:border-accent focus:text-text focus:outline-none"
                       >
                         {PROJECT_STATUSES.map((st) => (
                           <option key={st} value={st}>
-                            {PROJECT_STATUS_LABEL[st]}
+                            {getProjectStatusLabel(st, locale)}
                           </option>
                         ))}
                       </select>
@@ -331,7 +343,7 @@ export function ProjectsKanban({
               })}
 
               {columnItems.length === 0 ? (
-                <p className="px-1 py-3 text-center text-xs text-muted/70">Пусто</p>
+                <p className="px-1 py-4 text-center text-xs text-muted/60">{k.emptyColumn}</p>
               ) : null}
             </div>
           </div>

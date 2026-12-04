@@ -1,23 +1,20 @@
 import Link from "next/link";
 import { BarChart3, Download, Trash2, Wallet } from "lucide-react";
+import { AutoSubmitForm } from "@/components/auto-submit-form";
+import { ConfirmButton } from "@/components/confirm-button";
+import { EmptyState } from "@/components/empty-state";
+import { PaymentDialog } from "@/components/forms/payment-dialog";
+import { Money } from "@/components/money";
+import { MonthSwitcher } from "@/components/month-switcher";
 import { PageHeader } from "@/components/page-header";
 import { Badge } from "@/components/ui/badge";
 import { buttonVariants } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Select } from "@/components/ui/input";
 import { Table, Td, Th, Thead, Tr } from "@/components/ui/table";
-import { AutoSubmitForm } from "@/components/auto-submit-form";
-import { ConfirmButton } from "@/components/confirm-button";
-import { MonthSwitcher } from "@/components/month-switcher";
-import { Money } from "@/components/money";
-import { EmptyState } from "@/components/empty-state";
 import { YearSummary } from "@/components/year-summary";
-import { PaymentDialog } from "@/components/forms/payment-dialog";
 import { deletePayment } from "@/lib/actions/payments";
-import { getFinance, getPaymentYears, getYearTotals } from "@/lib/queries/finance";
-import { getProjectOptions } from "@/lib/queries/projects";
-import { CURRENCIES, isCurrency } from "@/lib/money";
-import { PAYMENT_METHOD_LABEL } from "@/lib/constants";
+import { getPaymentMethodLabel } from "@/lib/constants";
 import {
   currentMonthIso,
   formatDateSmart,
@@ -25,6 +22,10 @@ import {
   pluralDays,
   todayISO,
 } from "@/lib/dates";
+import { getServerDictionary } from "@/lib/i18n/server";
+import { CURRENCIES, isCurrency } from "@/lib/money";
+import { getFinance, getPaymentYears, getYearTotals } from "@/lib/queries/finance";
+import { getProjectOptions } from "@/lib/queries/projects";
 import { buildQuery } from "@/lib/url";
 import { cn } from "@/lib/utils";
 
@@ -33,6 +34,10 @@ export default async function FinancePage({
 }: {
   searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
+  const { locale, dict } = await getServerDictionary();
+  const t = dict.finance;
+  const pd = dict.projectDetail;
+
   const params = await searchParams;
   const tab = params.tab === "year" ? "year" : "overview";
   const rawMonth = typeof params.month === "string" ? params.month : "";
@@ -66,60 +71,60 @@ export default async function FinancePage({
 
   const exportQuery = new URLSearchParams(tab === "year" ? { year: String(year) } : { month });
   if (currency) exportQuery.set("currency", currency);
+  exportQuery.set("lang", locale);
 
   const monthOfSelected = Number(month.slice(5, 7));
   const highlightMonth = Number(month.slice(0, 4)) === year ? monthOfSelected : undefined;
   const hasAnyData =
     currencies.length > 0 || yearRows.length > 0 || journal.length > 0 || debtors.length > 0;
+  const monthLabel = formatMonthLabel(month, locale);
 
   return (
     <div className="max-w-6xl">
       <PageHeader
-        title="Финансы"
-        description="Поступления, налог, дебиторка и сводка по валютам"
+        title={t.title}
+        description={t.description}
         actions={
           <a
             href={`/api/export/payments?${exportQuery.toString()}`}
             download
             className={buttonVariants({ variant: "outline", size: "sm" })}
-            title={
-              tab === "year"
-                ? `Экспорт платежей за ${year} год в CSV`
-                : `Экспорт платежей за ${formatMonthLabel(month)} в CSV`
-            }
+            title={tab === "year" ? t.exportYearCsvTitle : t.exportCsvTitle}
           >
             <Download className="h-4 w-4" />
-            CSV
+            {tab === "year" ? t.exportYearCsv : t.exportCsv}
           </a>
         }
       />
 
       {/* Вкладки «Обзор» / «Итоги года» + общий фильтр валюты */}
       <div className="mb-5 flex flex-wrap items-center justify-between gap-2">
-        <div className="flex w-fit gap-1 rounded-md border border-border bg-surface p-1">
+        <div className="flex w-fit gap-1 rounded-lg border border-border bg-surface p-1">
           <Link
             href={`/finance${buildQuery({ month: month === currentMonthIso() ? undefined : month, currency })}`}
             aria-current={tab === "overview" ? "page" : undefined}
             className={cn(
-              "flex items-center gap-1.5 rounded px-3 py-1 text-xs transition-colors",
+              "flex items-center gap-1.5 rounded-md px-3 py-1 text-xs transition-colors",
               tab === "overview"
-                ? "bg-surface-2 font-medium text-text"
+                ? "bg-surface-2 font-medium text-text shadow-[inset_0_1px_0_rgba(255,255,255,0.06)]"
                 : "text-muted hover:text-text",
             )}
           >
             <Wallet className="h-3.5 w-3.5" />
-            Обзор и дебиторка
+            {t.tabOverview}
           </Link>
           <Link
             href={`/finance${buildQuery({ tab: "year", year: year === currentYear ? undefined : String(year), currency })}`}
             aria-current={tab === "year" ? "page" : undefined}
             className={cn(
-              "flex items-center gap-1.5 rounded px-3 py-1 text-xs transition-colors",
-              tab === "year" ? "bg-surface-2 font-medium text-text" : "text-muted hover:text-text",
+              "flex items-center gap-1.5 rounded-md px-3 py-1 text-xs transition-colors",
+              tab === "year"
+                ? "bg-surface-2 font-medium text-text shadow-[inset_0_1px_0_rgba(255,255,255,0.06)]"
+                : "text-muted hover:text-text",
             )}
           >
             <BarChart3 className="h-3.5 w-3.5" />
-            Итоги года
+            {t.tabYear}
           </Link>
         </div>
 
@@ -137,10 +142,10 @@ export default async function FinancePage({
           <Select
             name="currency"
             defaultValue={currency ?? ""}
-            aria-label="Фильтр по валюте"
+            aria-label={t.allCurrencies}
             className="w-36"
           >
-            <option value="">Все валюты</option>
+            <option value="">{t.allCurrencies}</option>
             {CURRENCIES.map((item) => (
               <option key={item} value={item}>
                 {item}
@@ -153,7 +158,7 @@ export default async function FinancePage({
       {tab === "year" ? (
         <div className="space-y-4">
           <div className="flex items-center justify-between gap-2">
-            <h2 className="text-sm font-semibold">Сводка за год</h2>
+            <h2 className="text-sm font-semibold">{t.yearSummaryCardTitle}</h2>
             <AutoSubmitForm
               key={`year:${year}:${currency ?? ""}`}
               className="flex items-center gap-2"
@@ -163,7 +168,7 @@ export default async function FinancePage({
               <Select
                 name="year"
                 defaultValue={String(year)}
-                aria-label="Год сводки"
+                aria-label={t.yearSelectLabel}
                 className="w-28"
               >
                 {years.map((item) => (
@@ -187,7 +192,7 @@ export default async function FinancePage({
           {/* 1. Сводка месяца с локальным переключением месяца */}
           <section className="space-y-3">
             <div className="flex flex-wrap items-center justify-between gap-2">
-              <h2 className="text-sm font-semibold">Сводка за {formatMonthLabel(month)}</h2>
+              <h2 className="text-sm font-semibold">{t.monthSummaryCardTitle(monthLabel)}</h2>
               <MonthSwitcher month={month} basePath="/finance" extraParams={{ currency }} />
             </div>
 
@@ -196,14 +201,14 @@ export default async function FinancePage({
                 <div className="grid gap-3 md:grid-cols-3">
                   {currencies.map((item) => (
                     <Card key={item}>
-                      <CardHeader className="pb-2 pt-3">
-                        <CardTitle className="text-xs uppercase tracking-wide text-muted">
+                      <CardHeader className="pt-3 pb-2">
+                        <CardTitle className="text-xs tracking-wide text-muted uppercase">
                           {item}
                         </CardTitle>
                       </CardHeader>
                       <CardContent className="space-y-3 pt-2">
                         <div>
-                          <p className="text-xs text-muted">Пришло за месяц</p>
+                          <p className="text-xs text-muted">{t.receivedLabel}</p>
                           <Money
                             minor={received[item] ?? 0}
                             currency={item}
@@ -212,18 +217,18 @@ export default async function FinancePage({
                         </div>
                         <div className="space-y-1.5 border-t border-border pt-2.5 text-sm">
                           <div className="flex items-baseline justify-between">
-                            <span className="text-muted">Налог (4/6%)</span>
+                            <span className="text-muted">{t.taxNpdLabel}</span>
                             <Money minor={tax[item] ?? 0} currency={item} className="font-medium" />
                           </div>
                           <div className="flex items-baseline justify-between">
-                            <span className="text-muted">Ожидается</span>
+                            <span className="text-muted">{t.expectedDebtLabel}</span>
                             <Money
                               minor={(debts[item]?.total ?? 0) - (debts[item]?.overdue ?? 0)}
                               currency={item}
                             />
                           </div>
                           <div className="flex items-baseline justify-between">
-                            <span className="text-muted">Просрочено</span>
+                            <span className="text-muted">{t.overdueLabel}</span>
                             <Money
                               minor={debts[item]?.overdue ?? 0}
                               currency={item}
@@ -235,7 +240,7 @@ export default async function FinancePage({
                           </div>
                           {(debts[item]?.total ?? 0) > 0 ? (
                             <div className="flex items-baseline justify-between border-t border-border/60 pt-1.5">
-                              <span className="text-muted">Всего долг</span>
+                              <span className="text-muted">{t.totalDebtRow}</span>
                               <Money
                                 minor={debts[item]?.total ?? 0}
                                 currency={item}
@@ -249,33 +254,26 @@ export default async function FinancePage({
                   ))}
                 </div>
 
-                <p className="text-xs text-muted">
-                  «Пришло» и налог — по фактическим поступлениям за выбранный месяц (4% с физлиц, 6%
-                  с юрлиц). «Ожидается» и «Просрочено» — текущая дебиторка.
-                </p>
+                <p className="text-xs text-muted">{t.monthSummaryFootnote}</p>
               </>
             ) : !hasAnyData ? (
               <EmptyState
                 icon={Wallet}
-                title="Данных пока нет"
-                description={
-                  currency
-                    ? `По валюте ${currency} нет поступлений и долгов за ${formatMonthLabel(month)}.`
-                    : "Добавь платёж или проект со ставкой — здесь появится сводка."
-                }
+                title={t.emptyMonthIncome}
+                description={currency ? t.noCurrencyIncome : t.journalEmpty}
                 action={
                   currency ? (
                     <Link
                       href={`/finance${buildQuery({ month: month === currentMonthIso() ? undefined : month })}`}
                       className={buttonVariants({ variant: "secondary", size: "sm" })}
                     >
-                      Все валюты
+                      {t.allCurrencies}
                     </Link>
                   ) : undefined
                 }
               />
             ) : (
-              <p className="text-sm text-muted">За выбранный период и валюту поступлений нет.</p>
+              <p className="text-sm text-muted">{t.noCurrencyIncome}</p>
             )}
           </section>
 
@@ -283,12 +281,14 @@ export default async function FinancePage({
             <>
               {/* 2. Дебиторка — сразу на первом экране */}
               <section id="debtors" className="scroll-mt-4 space-y-2">
-                <h2 className="text-sm font-semibold">Дебиторка ({debtors.length})</h2>
+                <h2 className="text-sm font-semibold">
+                  {t.receivablesTitle} ({debtors.length})
+                </h2>
                 {debtors.length === 0 ? (
-                  <p className="text-sm text-muted">Долгов нет.</p>
+                  <p className="text-sm text-muted">{t.receivablesEmpty}</p>
                 ) : (
                   <>
-                    <div className="space-y-2 md:hidden">
+                    <div className="space-y-2.5 md:hidden">
                       {debtors.map((row) => {
                         const dialogProjects = paymentProjectIds.has(row.project.id)
                           ? paymentProjects
@@ -304,7 +304,7 @@ export default async function FinancePage({
                         return (
                           <div
                             key={row.project.id}
-                            className="rounded-lg border border-border bg-surface p-3.5"
+                            className="rounded-xl border border-border bg-surface p-3.5 shadow-[inset_0_1px_0_rgba(255,255,255,0.03)]"
                           >
                             <div className="flex items-start justify-between gap-2.5">
                               <div className="min-w-0 flex-1">
@@ -316,11 +316,11 @@ export default async function FinancePage({
                                     {row.project.title}
                                   </Link>
                                   {row.project.archivedAt != null ? (
-                                    <Badge variant="default">Завершён</Badge>
+                                    <Badge variant="default">{pd.badgeCompleted}</Badge>
                                   ) : null}
                                 </div>
                                 <p className="mt-0.5 text-xs text-muted">
-                                  {row.project.clientName ?? "Без заказчика"}
+                                  {row.project.clientName ?? dict.common.noClient}
                                 </p>
                               </div>
 
@@ -339,15 +339,15 @@ export default async function FinancePage({
                                 )}
                               >
                                 {row.overdue
-                                  ? `Просрочка: ${pluralDays(row.overdueDays)}`
-                                  : "Срок не просрочен"}
+                                  ? `${t.overduePrefix} ${pluralDays(row.overdueDays, locale)}`
+                                  : t.noDelayLabel}
                               </span>
                               <PaymentDialog
                                 projects={dialogProjects}
                                 defaultProjectId={row.project.id}
                                 defaultCurrency={row.project.currency}
                                 prefillAmount={row.debtMinor}
-                                triggerLabel="Оплачено"
+                                triggerLabel={dict.dashboard.paidButton}
                               />
                             </div>
                           </div>
@@ -359,11 +359,11 @@ export default async function FinancePage({
                       <Table constrainHeight={false}>
                         <Thead>
                           <tr>
-                            <Th>Проект</Th>
-                            <Th>Заказчик</Th>
-                            <Th>Валюта</Th>
-                            <Th className="text-right">Долг</Th>
-                            <Th className="text-right">Просрочка</Th>
+                            <Th>{t.colProject}</Th>
+                            <Th>{t.colClient}</Th>
+                            <Th>{dict.dialogs.project.currencyLabel}</Th>
+                            <Th className="text-right">{t.colDebt}</Th>
+                            <Th className="text-right">{t.overdueDaysCol}</Th>
                             <Th className="w-28" />
                           </tr>
                         </Thead>
@@ -379,7 +379,7 @@ export default async function FinancePage({
                                 </Link>
                                 {row.project.archivedAt != null ? (
                                   <Badge variant="default" className="ml-2">
-                                    Завершён
+                                    {pd.badgeCompleted}
                                   </Badge>
                                 ) : null}
                               </Td>
@@ -398,7 +398,7 @@ export default async function FinancePage({
                                   row.overdue ? "font-medium text-danger" : "text-muted",
                                 )}
                               >
-                                {row.overdue ? pluralDays(row.overdueDays) : "—"}
+                                {row.overdue ? pluralDays(row.overdueDays, locale) : "—"}
                               </Td>
                               <Td className="text-right">
                                 <PaymentDialog
@@ -418,7 +418,7 @@ export default async function FinancePage({
                                   defaultProjectId={row.project.id}
                                   defaultCurrency={row.project.currency}
                                   prefillAmount={row.debtMinor}
-                                  triggerLabel="Оплачено"
+                                  triggerLabel={dict.dashboard.paidButton}
                                 />
                               </Td>
                             </Tr>
@@ -433,13 +433,13 @@ export default async function FinancePage({
               {/* 3. Журнал платежей за выбранный месяц */}
               <section className="space-y-2">
                 <h2 className="text-sm font-semibold">
-                  Журнал платежей · {formatMonthLabel(month)} ({journal.length})
+                  {t.journalTitle} · {monthLabel} ({journal.length})
                 </h2>
                 {journal.length === 0 ? (
-                  <p className="text-sm text-muted">За выбранный месяц платежей нет.</p>
+                  <p className="text-sm text-muted">{t.journalEmpty}</p>
                 ) : (
                   <>
-                    <div className="space-y-2 md:hidden">
+                    <div className="space-y-2.5 md:hidden">
                       {journal.map(({ payment, project }) => {
                         const editProjects =
                           paymentProjectIds.has(payment.projectId) ||
@@ -449,7 +449,7 @@ export default async function FinancePage({
                         return (
                           <div
                             key={payment.id}
-                            className="rounded-lg border border-border bg-surface p-3.5"
+                            className="rounded-xl border border-border bg-surface p-3.5 shadow-[inset_0_1px_0_rgba(255,255,255,0.03)]"
                           >
                             <div className="flex items-start justify-between gap-2.5">
                               <div className="min-w-0 flex-1">
@@ -465,10 +465,10 @@ export default async function FinancePage({
                                 )}
                                 <p className="mt-0.5 text-xs text-muted">
                                   <span className="tabular text-text/80">
-                                    {formatDateSmart(payment.paidAt)}
+                                    {formatDateSmart(payment.paidAt, undefined, locale)}
                                   </span>
                                   {" · "}
-                                  {PAYMENT_METHOD_LABEL[payment.method] ?? payment.method}
+                                  {getPaymentMethodLabel(payment.method, locale)}
                                   {project?.clientName ? ` · ${project.clientName}` : ""}
                                 </p>
                               </div>
@@ -484,7 +484,7 @@ export default async function FinancePage({
                                 payment.fxRateToProject != null &&
                                 isCurrency(project.currency) ? (
                                   <div className="text-[11px] tabular text-muted">
-                                    курс {payment.fxRateToProject} →{" "}
+                                    {t.fxRatePrefix} {payment.fxRateToProject} →{" "}
                                     <Money
                                       minor={Math.round(
                                         payment.amountMinor * payment.fxRateToProject,
@@ -505,18 +505,18 @@ export default async function FinancePage({
                                 <ConfirmButton
                                   action={deletePayment}
                                   fields={{ id: payment.id, projectId: payment.projectId }}
-                                  label="Удалить"
-                                  title="Удалить платёж"
-                                  ariaLabel="Удалить платёж"
+                                  label={dict.common.delete}
+                                  title={pd.paymentDeleteTitle}
+                                  ariaLabel={pd.paymentDeleteTitle}
                                   icon={<Trash2 className="h-3.5 w-3.5" />}
                                   iconOnly
-                                  confirmTitle="Удалить платёж?"
+                                  confirmTitle={pd.paymentDeleteTitle}
                                   details={[
                                     {
                                       key: "amount",
                                       label: (
                                         <>
-                                          Сумма:{" "}
+                                          {pd.amountLabel}{" "}
                                           <Money
                                             minor={payment.amountMinor}
                                             currency={
@@ -532,20 +532,20 @@ export default async function FinancePage({
                                       ? [
                                           {
                                             key: "project",
-                                            label: `Проект: ${project.title}`,
+                                            label: `${pd.projectLabel} ${project.title}`,
                                             muted: true,
                                           },
                                         ]
                                       : []),
                                     {
                                       key: "date",
-                                      label: `Дата: ${formatDateSmart(payment.paidAt)}`,
+                                      label: `${pd.dateLabel} ${formatDateSmart(payment.paidAt, undefined, locale)}`,
                                       muted: true,
                                     },
                                   ]}
                                   destructive
                                   variant="ghost"
-                                  successText="Платёж удалён"
+                                  successText={dict.time.deletedToast}
                                 />
                               </div>
                             </div>
@@ -558,12 +558,12 @@ export default async function FinancePage({
                       <Table constrainHeight={false}>
                         <Thead>
                           <tr>
-                            <Th>Дата</Th>
-                            <Th>Проект</Th>
-                            <Th>Заказчик</Th>
-                            <Th className="text-right">Сумма</Th>
-                            <Th>Способ</Th>
-                            <Th>Заметка</Th>
+                            <Th>{t.colDate}</Th>
+                            <Th>{t.colProject}</Th>
+                            <Th>{t.colClient}</Th>
+                            <Th className="text-right">{t.colAmount}</Th>
+                            <Th>{t.colMethod}</Th>
+                            <Th>{t.colNote}</Th>
                             <Th className="w-20" />
                           </tr>
                         </Thead>
@@ -571,7 +571,7 @@ export default async function FinancePage({
                           {journal.map(({ payment, project }) => (
                             <Tr key={payment.id}>
                               <Td className="whitespace-nowrap tabular text-muted">
-                                {formatDateSmart(payment.paidAt)}
+                                {formatDateSmart(payment.paidAt, undefined, locale)}
                               </Td>
                               <Td>
                                 {project ? (
@@ -593,7 +593,7 @@ export default async function FinancePage({
                                 payment.fxRateToProject != null &&
                                 isCurrency(project.currency) ? (
                                   <div className="text-xs tabular text-muted">
-                                    курс {payment.fxRateToProject} →{" "}
+                                    {t.fxRatePrefix} {payment.fxRateToProject} →{" "}
                                     <Money
                                       minor={Math.round(
                                         payment.amountMinor * payment.fxRateToProject,
@@ -604,11 +604,11 @@ export default async function FinancePage({
                                 ) : null}
                               </Td>
                               <Td className="text-muted">
-                                {PAYMENT_METHOD_LABEL[payment.method] ?? payment.method}
+                                {getPaymentMethodLabel(payment.method, locale)}
                               </Td>
                               <Td className="text-muted">{payment.note ?? "—"}</Td>
                               <Td className="text-right">
-                                <div className="flex items-center justify-end gap-0.5 opacity-80 transition-opacity sm:opacity-45 sm:group-hover:opacity-100 focus-within:opacity-100">
+                                <div className="flex items-center justify-end gap-0.5 opacity-80 transition-opacity focus-within:opacity-100 sm:opacity-45 sm:group-hover:opacity-100">
                                   <PaymentDialog
                                     projects={
                                       paymentProjectIds.has(payment.projectId) ||
@@ -624,18 +624,18 @@ export default async function FinancePage({
                                   <ConfirmButton
                                     action={deletePayment}
                                     fields={{ id: payment.id, projectId: payment.projectId }}
-                                    label="Удалить"
-                                    title="Удалить платёж"
-                                    ariaLabel="Удалить платёж"
+                                    label={dict.common.delete}
+                                    title={pd.paymentDeleteTitle}
+                                    ariaLabel={pd.paymentDeleteTitle}
                                     icon={<Trash2 className="h-3.5 w-3.5" />}
                                     iconOnly
-                                    confirmTitle="Удалить платёж?"
+                                    confirmTitle={pd.paymentDeleteTitle}
                                     details={[
                                       {
                                         key: "amount",
                                         label: (
                                           <>
-                                            Сумма:{" "}
+                                            {pd.amountLabel}{" "}
                                             <Money
                                               minor={payment.amountMinor}
                                               currency={
@@ -651,20 +651,20 @@ export default async function FinancePage({
                                         ? [
                                             {
                                               key: "project",
-                                              label: `Проект: ${project.title}`,
+                                              label: `${pd.projectLabel} ${project.title}`,
                                               muted: true,
                                             },
                                           ]
                                         : []),
                                       {
                                         key: "date",
-                                        label: `Дата: ${formatDateSmart(payment.paidAt)}`,
+                                        label: `${pd.dateLabel} ${formatDateSmart(payment.paidAt, undefined, locale)}`,
                                         muted: true,
                                       },
                                     ]}
                                     destructive
                                     variant="ghost"
-                                    successText="Платёж удалён"
+                                    successText={dict.time.deletedToast}
                                   />
                                 </div>
                               </Td>

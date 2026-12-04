@@ -8,16 +8,13 @@ import { Button } from "@/components/ui/button";
 import { Dialog } from "@/components/ui/dialog";
 import type { ConfirmDetail } from "@/components/confirm-button";
 import {
-  isAuthExpiredMessage,
+  isAuthExpiredResult,
   redirectIfUnauthenticated,
   redirectToLogin,
 } from "@/lib/actions/client";
 import { archiveProject, deleteProject, duplicateProject } from "@/lib/actions/projects";
+import { useI18n } from "@/lib/i18n/client";
 
-/**
- * Компактное меню «•••» в шапке карточки проекта для второстепенных и
- * необратимых действий («В архив», «Удалить»), чтобы они не перегружали шапку.
- */
 export function ProjectMoreMenu({
   projectId,
   projectTitle,
@@ -32,6 +29,8 @@ export function ProjectMoreMenu({
   redirectAfterDelete: string;
 }) {
   const router = useRouter();
+  const { locale, dict } = useI18n();
+  const p = dict.projectDetail;
   const [menuOpen, setMenuOpen] = useState(false);
   const [confirmKind, setConfirmKind] = useState<"archive" | "delete" | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -76,18 +75,18 @@ export function ProjectMoreMenu({
       try {
         const result = await duplicateProject(formData);
         if (result.ok && result.data) {
-          toast.success("Копия проекта создана");
+          toast.success(p.duplicatedToast);
           router.push(`/projects/${result.data}`);
           router.refresh();
-        } else if (!result.ok && isAuthExpiredMessage(result.error)) {
+        } else if (!result.ok && isAuthExpiredResult(result)) {
           toast.error(result.error);
           redirectToLogin();
         } else if (!result.ok) {
           toast.error(result.error);
         }
       } catch {
-        if (await redirectIfUnauthenticated()) return;
-        toast.error("Не удалось дублировать проект");
+        if (await redirectIfUnauthenticated(locale)) return;
+        toast.error(p.duplicateError);
       }
     });
   }
@@ -107,10 +106,10 @@ export function ProjectMoreMenu({
         if (result.ok) {
           const kind = confirmKind;
           setConfirmKind(null);
-          toast.success(kind === "archive" ? "Проект в архиве" : "Проект удалён");
+          toast.success(kind === "archive" ? p.archivedToast : p.deletedToast);
           if (kind === "delete") router.push(redirectAfterDelete);
           router.refresh();
-        } else if (isAuthExpiredMessage(result.error)) {
+        } else if (isAuthExpiredResult(result)) {
           toast.error(result.error);
           redirectToLogin();
         } else {
@@ -118,8 +117,8 @@ export function ProjectMoreMenu({
           toast.error(result.error);
         }
       } catch {
-        if (await redirectIfUnauthenticated()) return;
-        const message = "Произошла ошибка. Попробуйте ещё раз.";
+        if (await redirectIfUnauthenticated(locale)) return;
+        const message = dict.errors.genericRetry;
         setError(message);
         toast.error(message);
       }
@@ -137,8 +136,8 @@ export function ProjectMoreMenu({
           onClick={() => setMenuOpen((prev) => !prev)}
           aria-haspopup="menu"
           aria-expanded={menuOpen}
-          aria-label="Дополнительные действия"
-          title="Ещё"
+          aria-label={p.moreActions}
+          title={p.moreActions}
         >
           <MoreHorizontal className="h-4 w-4" />
         </Button>
@@ -146,36 +145,37 @@ export function ProjectMoreMenu({
         {menuOpen ? (
           <div
             role="menu"
-            className="absolute right-0 z-30 mt-1.5 w-48 rounded-md border border-border bg-surface p-1 shadow-xl"
+            className="absolute right-0 z-30 mt-2 w-48 animate-[dialog-in_120ms_ease-out] rounded-xl border border-border-strong bg-surface p-1.5 shadow-2xl"
           >
             <button
               type="button"
               role="menuitem"
               disabled={pending}
               onClick={onDuplicate}
-              className="flex w-full items-center gap-2 rounded px-2.5 py-1.5 text-left text-sm text-text transition-colors hover:bg-surface-2 disabled:opacity-50"
+              className="flex w-full items-center gap-2 rounded-lg px-2.5 py-2 text-left text-sm text-text transition-colors hover:bg-surface-2 disabled:opacity-50"
             >
               <Copy className="h-3.5 w-3.5 text-muted" />
-              Дублировать
+              {dict.common.duplicate}
             </button>
             {!archived ? (
               <button
                 type="button"
                 role="menuitem"
                 onClick={() => openConfirm("archive")}
-                className="flex w-full items-center gap-2 rounded px-2.5 py-1.5 text-left text-sm text-text transition-colors hover:bg-surface-2"
+                className="flex w-full items-center gap-2 rounded-lg px-2.5 py-2 text-left text-sm text-text transition-colors hover:bg-surface-2"
               >
-                <Archive className="h-3.5 w-3.5 text-muted" />В архив
+                <Archive className="h-3.5 w-3.5 text-muted" />
+                {dict.common.archive}
               </button>
             ) : null}
             <button
               type="button"
               role="menuitem"
               onClick={() => openConfirm("delete")}
-              className="flex w-full items-center gap-2 rounded px-2.5 py-1.5 text-left text-sm text-danger transition-colors hover:bg-danger/10"
+              className="flex w-full items-center gap-2 rounded-lg px-2.5 py-2 text-left text-sm text-danger transition-colors hover:bg-danger/10"
             >
               <Trash2 className="h-3.5 w-3.5" />
-              Удалить
+              {dict.common.delete}
             </button>
           </div>
         ) : null}
@@ -189,13 +189,10 @@ export function ProjectMoreMenu({
             setError(null);
           }
         }}
-        title="Убрать проект в архив?"
+        title={p.archiveTitle(projectTitle)}
       >
         <div className="space-y-4 text-sm">
-          <p className="text-muted">
-            Отменённый или отложенный проект уйдёт во вкладку «Архив» и не попадёт в дебиторку. Его
-            можно будет вернуть в работу позже.
-          </p>
+          <p className="text-muted">{p.archiveDescription}</p>
           {error ? <p className="text-sm text-danger">{error}</p> : null}
           <div className="flex justify-end gap-2">
             <Button
@@ -205,10 +202,10 @@ export function ProjectMoreMenu({
               autoFocus
               disabled={pending}
             >
-              Отмена
+              {dict.common.cancel}
             </Button>
             <Button type="button" onClick={runAction} disabled={pending}>
-              {pending ? "…" : "В архив"}
+              {pending ? "…" : p.archiveConfirm}
             </Button>
           </div>
         </div>
@@ -222,19 +219,17 @@ export function ProjectMoreMenu({
             setError(null);
           }
         }}
-        title={`Удалить «${projectTitle}»?`}
+        title={p.deleteTitle(projectTitle)}
       >
         <div className="space-y-4 text-sm">
-          <p className="text-muted">
-            Вместе с проектом исчезнет всё перечисленное. Отменить это будет нельзя.
-          </p>
+          <p className="text-muted">{p.deleteDescription}</p>
 
           {deleteDetails.length > 0 ? (
-            <ul className="space-y-1 rounded-md bg-surface-2 px-3 py-2">
+            <ul className="space-y-1 rounded-xl border border-border bg-surface-2/80 px-3.5 py-2.5">
               {deleteDetails.map((item, index) => (
                 <li
                   key={item.key ?? (typeof item.label === "string" ? item.label : index)}
-                  className={item.muted ? "text-xs text-muted" : "text-xs"}
+                  className={item.muted ? "text-xs text-muted" : "text-xs text-text"}
                 >
                   {item.label}
                 </li>
@@ -252,10 +247,10 @@ export function ProjectMoreMenu({
               autoFocus
               disabled={pending}
             >
-              Отмена
+              {dict.common.cancel}
             </Button>
             <Button type="button" variant="danger" onClick={runAction} disabled={pending}>
-              {pending ? "…" : "Удалить"}
+              {pending ? "…" : dict.common.delete}
             </Button>
           </div>
         </div>

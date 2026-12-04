@@ -9,13 +9,16 @@ import {
   SESSION_MAX_AGE_SECONDS,
 } from "@/lib/auth";
 import { getServerAuthStatus } from "@/lib/auth-server";
+import { getDictionary, getLocaleFromRequest } from "@/lib/i18n";
 
 export const dynamic = "force-dynamic";
 
 export async function POST(request: Request) {
+  const dict = getDictionary(getLocaleFromRequest(request));
+
   if (!isSameOriginRequest(request.headers, request.url)) {
     return NextResponse.json(
-      { ok: false, error: "Запрос отклонён политикой источника" },
+      { ok: false, error: dict.errors.crossOriginRejected },
       { status: 403, headers: { "Cache-Control": "no-store" } },
     );
   }
@@ -23,13 +26,13 @@ export async function POST(request: Request) {
   const status = await getServerAuthStatus();
   if (status === "misconfigured") {
     return NextResponse.json(
-      { ok: false, error: "Сервер не настроен: не задан CRM_PASSWORD" },
+      { ok: false, error: dict.errors.serverMisconfigured },
       { status: 503, headers: { "Cache-Control": "no-store" } },
     );
   }
   if (status === "unauthenticated") {
     return NextResponse.json(
-      { ok: false, error: "Требуется авторизация" },
+      { ok: false, error: dict.errors.authRequired },
       { status: 401, headers: { "Cache-Control": "no-store" } },
     );
   }
@@ -37,7 +40,7 @@ export async function POST(request: Request) {
   const auth = getAuthConfig();
   if (auth.mode !== "enabled") {
     return NextResponse.json(
-      { ok: false, error: "Авторизация отключена в режиме разработки" },
+      { ok: false, error: dict.errors.authDisabledInDev },
       { status: 400, headers: { "Cache-Control": "no-store" } },
     );
   }

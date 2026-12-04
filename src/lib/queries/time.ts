@@ -11,7 +11,7 @@ export type TimeRow = {
 
 export type TimeByProject = {
   projectId: string;
-  title: string;
+  title: string | null;
   hours: number;
   currency: string | null;
   hourlyEarnedMinor: number | null;
@@ -38,7 +38,7 @@ export function getTime(month?: string, projectId?: string): TimeData {
 
   const byProjectMap = new Map<
     string,
-    { projectId: string; title: string; hours: number; project: Project | null }
+    { projectId: string; title: string | null; hours: number; project: Project | null }
   >();
   for (const entry of monthEntries) {
     const project = projectsById.get(entry.projectId) ?? null;
@@ -48,7 +48,7 @@ export function getTime(month?: string, projectId?: string): TimeData {
     } else {
       byProjectMap.set(entry.projectId, {
         projectId: entry.projectId,
-        title: project?.title ?? "Без проекта",
+        title: project?.title ?? null,
         hours: entry.hours,
         project,
       });

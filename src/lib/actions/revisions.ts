@@ -6,7 +6,9 @@ import { eq } from "drizzle-orm";
 import { assertActionAuth } from "@/lib/auth-server";
 import { db } from "@/lib/db";
 import { projects, revisions } from "@/lib/db/schema";
-import { fieldErrors, formToObject, revisionSchema, updateRevisionSchema } from "@/lib/validation";
+import { getDictionary } from "@/lib/i18n";
+import { getServerLocale } from "@/lib/i18n/server";
+import { fieldErrors, formToObject, getValidationSchemas } from "@/lib/validation";
 import { handleActionError } from "./errors";
 import type { ActionResult } from "./types";
 
@@ -16,13 +18,16 @@ function revalidateRevision(projectId: string) {
 }
 
 export async function createRevision(formData: FormData): Promise<ActionResult> {
+  const locale = await getServerLocale();
+  const { errors } = getDictionary(locale);
   try {
-    const authError = await assertActionAuth();
+    const authError = await assertActionAuth(locale);
     if (authError) return authError;
 
+    const { revisionSchema } = getValidationSchemas(locale);
     const parsed = revisionSchema.safeParse(formToObject(formData));
     if (!parsed.success) {
-      return { ok: false, error: "Проверьте поля", fieldErrors: fieldErrors(parsed.error) };
+      return { ok: false, error: errors.checkFields, fieldErrors: fieldErrors(parsed.error) };
     }
 
     const now = Date.now();
@@ -47,23 +52,26 @@ export async function createRevision(formData: FormData): Promise<ActionResult> 
     revalidateRevision(parsed.data.projectId);
     return { ok: true };
   } catch (err) {
-    return handleActionError(err, "Не удалось добавить круг правок");
+    return handleActionError(err, errors.revisionCreateFailed, locale);
   }
 }
 
 export async function updateRevision(id: string, formData: FormData): Promise<ActionResult> {
+  const locale = await getServerLocale();
+  const { errors } = getDictionary(locale);
   try {
-    const authError = await assertActionAuth();
+    const authError = await assertActionAuth(locale);
     if (authError) return authError;
 
+    const { updateRevisionSchema } = getValidationSchemas(locale);
     const parsed = updateRevisionSchema.safeParse({ ...formToObject(formData), id });
     if (!parsed.success) {
-      return { ok: false, error: "Проверьте поля", fieldErrors: fieldErrors(parsed.error) };
+      return { ok: false, error: errors.checkFields, fieldErrors: fieldErrors(parsed.error) };
     }
 
     const existing = db.select().from(revisions).where(eq(revisions.id, parsed.data.id)).get();
     if (!existing || existing.projectId !== parsed.data.projectId) {
-      return { ok: false, error: "Круг не найден" };
+      return { ok: false, error: errors.revisionNotFound };
     }
 
     db.transaction((tx) => {
@@ -85,22 +93,24 @@ export async function updateRevision(id: string, formData: FormData): Promise<Ac
     revalidateRevision(existing.projectId);
     return { ok: true };
   } catch (err) {
-    return handleActionError(err, "Не удалось обновить круг правок");
+    return handleActionError(err, errors.revisionUpdateFailed, locale);
   }
 }
 
 export async function deleteRevision(formData: FormData): Promise<ActionResult> {
+  const locale = await getServerLocale();
+  const { errors } = getDictionary(locale);
   try {
-    const authError = await assertActionAuth();
+    const authError = await assertActionAuth(locale);
     if (authError) return authError;
 
     const id = String(formData.get("id") ?? "");
     const projectId = String(formData.get("projectId") ?? "");
-    if (!id || !projectId) return { ok: false, error: "Круг не найден" };
+    if (!id || !projectId) return { ok: false, error: errors.revisionNotFound };
 
     const revision = db.select().from(revisions).where(eq(revisions.id, id)).get();
     if (!revision || revision.projectId !== projectId) {
-      return { ok: false, error: "Круг не найден" };
+      return { ok: false, error: errors.revisionNotFound };
     }
 
     db.transaction((tx) => {
@@ -110,6 +120,6 @@ export async function deleteRevision(formData: FormData): Promise<ActionResult> 
     revalidateRevision(projectId);
     return { ok: true };
   } catch (err) {
-    return handleActionError(err, "Не удалось удалить круг правок");
+    return handleActionError(err, errors.revisionDeleteFailed, locale);
   }
 }

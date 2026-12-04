@@ -2,59 +2,45 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { CalendarDays, FolderKanban, LayoutDashboard, Settings, Wallet, X } from "lucide-react";
+import { CalendarDays, FolderKanban, LayoutDashboard, Settings, Wallet } from "lucide-react";
 import { ColorCrmLogo } from "@/components/logo";
 import { LogoutButton } from "@/components/logout-button";
 import { ShortcutsHelpDialog } from "@/components/shortcuts-help-dialog";
+import { useI18n } from "@/lib/i18n/client";
 import type { SidebarIndicators } from "@/lib/queries/projects";
 import { cn } from "@/lib/utils";
-
-const ITEMS = [
-  { href: "/", label: "Сегодня", icon: LayoutDashboard },
-  { href: "/projects", label: "Проекты", icon: FolderKanban },
-  { href: "/finance", label: "Финансы", icon: Wallet },
-  { href: "/time", label: "Часы", icon: CalendarDays },
-];
 
 export function AppSidebar({
   authEnabled = false,
   indicators,
   className,
-  onNavigate,
-  onCloseMobile,
 }: {
   authEnabled?: boolean;
   indicators?: SidebarIndicators;
   className?: string;
-  onNavigate?: () => void;
-  onCloseMobile?: () => void;
 }) {
   const pathname = usePathname();
+  const { dict } = useI18n();
   const settingsActive = pathname.startsWith("/settings");
 
+  const items = [
+    { href: "/", label: dict.nav.today, icon: LayoutDashboard },
+    { href: "/projects", label: dict.nav.projects, icon: FolderKanban },
+    { href: "/finance", label: dict.nav.finance, icon: Wallet },
+    { href: "/time", label: dict.nav.time, icon: CalendarDays },
+  ];
+
   return (
-    <aside
-      className={cn("flex w-56 shrink-0 flex-col border-r border-border bg-surface", className)}
-    >
-      <div className="flex min-h-14 items-center justify-between gap-2 border-b border-border px-5 pt-[env(safe-area-inset-top)]">
-        <Link href="/" onClick={onNavigate} className="flex items-center gap-2">
-          <ColorCrmLogo />
-          <span className="text-sm font-semibold tracking-wide">ColorCRM</span>
+    <aside className={cn("flex w-60 shrink-0 flex-col bg-chrome", className)}>
+      <div className="flex h-14 items-center gap-2.5 px-5">
+        <Link href="/" className="flex items-center gap-2.5 transition-opacity hover:opacity-90">
+          <ColorCrmLogo className="h-5 w-5" />
+          <span className="text-sm font-semibold tracking-tight text-text">ColorCRM</span>
         </Link>
-        {onCloseMobile ? (
-          <button
-            type="button"
-            onClick={onCloseMobile}
-            aria-label="Закрыть меню"
-            className="rounded p-1 text-muted transition-colors hover:bg-surface-2 hover:text-text md:hidden"
-          >
-            <X className="h-4 w-4" />
-          </button>
-        ) : null}
       </div>
 
-      <nav className="flex-1 space-y-1 p-3">
-        {ITEMS.map((item) => {
+      <nav className="flex-1 space-y-0.5 px-3 py-2">
+        {items.map((item) => {
           const active = item.href === "/" ? pathname === "/" : pathname.startsWith(item.href);
           const Icon = item.icon;
           const overdueCount = item.href === "/" ? (indicators?.overdueCount ?? 0) : 0;
@@ -67,16 +53,20 @@ export function AppSidebar({
               key={item.href}
               href={item.href}
               aria-current={active ? "page" : undefined}
-              onClick={onNavigate}
               className={cn(
-                "relative flex items-center justify-between gap-2 rounded-md px-3 py-2 text-sm transition-colors",
+                "group relative flex items-center justify-between gap-2 rounded-lg px-3 py-2 text-sm transition-colors",
                 active
-                  ? "bg-surface-2 font-medium text-text before:absolute before:inset-y-1.5 before:left-0 before:w-0.5 before:rounded-full before:bg-accent"
-                  : "text-muted hover:bg-surface-2/70 hover:text-text",
+                  ? "bg-surface-2 font-medium text-text shadow-[inset_0_1px_0_rgba(255,255,255,0.05)]"
+                  : "text-muted hover:bg-surface/80 hover:text-text",
               )}
             >
-              <span className="flex items-center gap-3">
-                <Icon className={cn("h-4 w-4", active && "text-accent")} />
+              <span className="flex items-center gap-2.5">
+                <Icon
+                  className={cn(
+                    "h-4 w-4 transition-colors",
+                    active ? "text-accent" : "text-muted group-hover:text-text",
+                  )}
+                />
                 {item.label}
               </span>
               {showUrgentDot ? (
@@ -87,40 +77,46 @@ export function AppSidebar({
                   )}
                   title={
                     overdueCount > 0
-                      ? `Просрочек: ${overdueCount}`
-                      : `Ближайших дедлайнов: ${burningCount}`
+                      ? dict.nav.overdueCount(overdueCount)
+                      : dict.nav.burningCount(burningCount)
                   }
                   aria-label={
                     overdueCount > 0
-                      ? `Просрочек: ${overdueCount}`
-                      : `Ближайших дедлайнов: ${burningCount}`
+                      ? dict.nav.overdueCount(overdueCount)
+                      : dict.nav.burningCount(burningCount)
                   }
                 />
               ) : activeProjects > 0 ? (
-                <span className="text-xs tabular text-muted">{activeProjects}</span>
+                <span className="rounded-full bg-surface px-1.5 py-0.5 text-[11px] font-medium leading-none tabular text-muted">
+                  {activeProjects}
+                </span>
               ) : null}
             </Link>
           );
         })}
       </nav>
 
-      <div className="space-y-1 border-t border-border p-3 pb-[max(0.75rem,env(safe-area-inset-bottom))]">
+      <div className="space-y-0.5 border-t border-border/60 p-3">
         <Link
           href="/settings"
           aria-current={settingsActive ? "page" : undefined}
-          onClick={onNavigate}
           className={cn(
-            "relative flex items-center gap-3 rounded-md px-3 py-2 text-sm transition-colors",
+            "group relative flex items-center gap-2.5 rounded-lg px-3 py-2 text-sm transition-colors",
             settingsActive
-              ? "bg-surface-2 font-medium text-text before:absolute before:inset-y-1.5 before:left-0 before:w-0.5 before:rounded-full before:bg-accent"
-              : "text-muted hover:bg-surface-2/70 hover:text-text",
+              ? "bg-surface-2 font-medium text-text shadow-[inset_0_1px_0_rgba(255,255,255,0.05)]"
+              : "text-muted hover:bg-surface/80 hover:text-text",
           )}
         >
-          <Settings className={cn("h-4 w-4", settingsActive && "text-accent")} />
-          Настройки
+          <Settings
+            className={cn(
+              "h-4 w-4 transition-colors",
+              settingsActive ? "text-accent" : "text-muted group-hover:text-text",
+            )}
+          />
+          {dict.nav.settings}
         </Link>
-        <ShortcutsHelpDialog onBeforeOpen={onNavigate} />
-        {authEnabled ? <LogoutButton variant="sidebar" onBeforeLogout={onNavigate} /> : null}
+        <ShortcutsHelpDialog />
+        {authEnabled ? <LogoutButton variant="sidebar" /> : null}
       </div>
     </aside>
   );

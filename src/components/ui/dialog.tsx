@@ -3,6 +3,7 @@
 import * as React from "react";
 import { createPortal } from "react-dom";
 import { X } from "lucide-react";
+import { useI18n } from "@/lib/i18n/client";
 import { cn } from "@/lib/utils";
 
 const FOCUSABLE_SELECTOR = [
@@ -38,6 +39,7 @@ export function Dialog({
   children,
   className,
 }: DialogProps) {
+  const { dict } = useI18n();
   const descriptionId = React.useId();
   const dialogRef = React.useRef<HTMLDivElement>(null);
   const onOpenChangeRef = React.useRef(onOpenChange);
@@ -53,8 +55,6 @@ export function Dialog({
     if (!open) return;
 
     const previousFocus = document.activeElement as HTMLElement | null;
-    const previousOverflow = document.body.style.overflow;
-    document.body.style.overflow = "hidden";
 
     const container = dialogRef.current;
     if (container && !container.contains(document.activeElement)) {
@@ -103,7 +103,6 @@ export function Dialog({
     document.addEventListener("keydown", onKey);
     return () => {
       document.removeEventListener("keydown", onKey);
-      document.body.style.overflow = previousOverflow;
       if (previousFocus && typeof previousFocus.focus === "function" && previousFocus.isConnected) {
         previousFocus.focus();
       }
@@ -113,9 +112,9 @@ export function Dialog({
   if (!open || !mounted) return null;
 
   return createPortal(
-    <div className="fixed inset-0 z-50 flex items-start justify-center overflow-y-auto p-3 sm:items-center sm:p-4">
+    <div className="fixed inset-0 z-50 flex items-start justify-center overflow-y-auto px-3 pt-[max(0.75rem,env(safe-area-inset-top))] pb-[max(0.75rem,env(safe-area-inset-bottom))] sm:items-center sm:p-4">
       <div
-        className="absolute inset-0 animate-[fade-in_150ms_ease-out] bg-black/70"
+        className="fixed inset-0 animate-[fade-in_150ms_ease-out] bg-black/75 backdrop-blur-sm"
         onClick={() => onOpenChange(false)}
         aria-hidden="true"
       />
@@ -127,13 +126,13 @@ export function Dialog({
         aria-describedby={description ? descriptionId : undefined}
         tabIndex={-1}
         className={cn(
-          "relative z-10 my-4 w-full max-w-lg animate-[dialog-in_150ms_cubic-bezier(0.16,1,0.3,1)] rounded-lg border border-border bg-surface shadow-2xl focus:outline-none sm:my-8",
+          "relative z-10 my-3 w-full max-w-lg animate-[dialog-in_150ms_cubic-bezier(0.16,1,0.3,1)] rounded-2xl border border-border-strong bg-surface shadow-[0_24px_80px_-16px_rgba(0,0,0,0.85),inset_0_1px_0_rgba(255,255,255,0.06)] focus:outline-none sm:my-6",
           className,
         )}
       >
-        <div className="flex items-start justify-between gap-4 border-b border-border px-4 py-3.5 sm:px-5 sm:py-4">
-          <div>
-            <h2 className="text-base font-semibold">{title}</h2>
+        <div className="flex items-start justify-between gap-4 border-b border-border/80 px-4 py-3.5 sm:px-5 sm:py-4">
+          <div className="min-w-0">
+            <h2 className="text-base font-semibold tracking-tight">{title}</h2>
             {description ? (
               <p id={descriptionId} className="mt-1 text-xs text-muted">
                 {description}
@@ -143,8 +142,8 @@ export function Dialog({
           <button
             type="button"
             onClick={() => onOpenChange(false)}
-            className="rounded p-1.5 text-muted transition-colors hover:bg-surface-2 hover:text-text"
-            aria-label="Закрыть"
+            className="shrink-0 rounded-lg p-1.5 text-muted transition-colors hover:bg-surface-2 hover:text-text"
+            aria-label={dict.common.close}
           >
             <X className="h-4 w-4" />
           </button>

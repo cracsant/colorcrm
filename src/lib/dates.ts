@@ -1,5 +1,6 @@
 import { differenceInCalendarDays, format, parseISO, startOfDay } from "date-fns";
-import { ru } from "date-fns/locale";
+import { enUS, ru } from "date-fns/locale";
+import type { Locale } from "@/lib/i18n";
 
 export function todayISO(): string {
   return format(new Date(), "yyyy-MM-dd");
@@ -14,19 +15,28 @@ export function daysUntil(iso: string, from: Date = new Date()): number {
   return differenceInCalendarDays(parseISO(iso), startOfDay(from));
 }
 
-export function formatDate(iso: string): string {
+export function formatDate(iso: string, locale: Locale = "ru"): string {
+  if (locale === "en") {
+    return format(parseISO(iso), "MMM d", { locale: enUS });
+  }
   return format(parseISO(iso), "d MMM", { locale: ru });
 }
 
 /**
  * Единый читаемый формат даты для журналов и карточки проекта:
- * для текущего года — «5 нояб.», для других лет — «5 нояб. 2025».
+ * для текущего года — «5 нояб.» / «Nov 5», для других лет — «5 нояб. 2025» / «Nov 5, 2025».
  */
 export function formatDateSmart(
   iso: string,
   currentYear: number = new Date().getFullYear(),
+  locale: Locale = "ru",
 ): string {
   const date = parseISO(iso);
+  if (locale === "en") {
+    return date.getFullYear() === currentYear
+      ? format(date, "MMM d", { locale: enUS })
+      : format(date, "MMM d, yyyy", { locale: enUS });
+  }
   return date.getFullYear() === currentYear
     ? format(date, "d MMM", { locale: ru })
     : format(date, "d MMM yyyy", { locale: ru });
@@ -42,12 +52,12 @@ export function shiftMonthIso(monthIso: string, delta: number): string {
   return format(shifted, "yyyy-MM");
 }
 
-/** «Ноябрь 2026» из `YYYY-MM`. */
-export function formatMonthLabel(monthIso: string): string {
+/** «Ноябрь 2026» / «November 2026» из `YYYY-MM`. */
+export function formatMonthLabel(monthIso: string, locale: Locale = "ru"): string {
   const match = /^(\d{4})-(\d{2})$/.exec(monthIso);
   if (!match) return monthIso;
   const monthNum = Number(match[2]);
-  return `${monthName(monthNum)} ${match[1]}`;
+  return `${monthName(monthNum, locale)} ${match[1]}`;
 }
 
 /** Названия месяцев для сводок: январь…декабрь. */
@@ -66,9 +76,29 @@ export const MONTH_NAMES = [
   "Декабрь",
 ] as const;
 
-/** «Ноябрь» по номеру 11. */
-export function monthName(month: number): string {
-  return MONTH_NAMES[month - 1] ?? String(month);
+export const MONTH_NAMES_EN = [
+  "January",
+  "February",
+  "March",
+  "April",
+  "May",
+  "June",
+  "July",
+  "August",
+  "September",
+  "October",
+  "November",
+  "December",
+] as const;
+
+export function getMonthNames(locale: Locale = "ru"): readonly string[] {
+  return locale === "en" ? MONTH_NAMES_EN : MONTH_NAMES;
+}
+
+/** «Ноябрь» / «November» по номеру 11. */
+export function monthName(month: number, locale: Locale = "ru"): string {
+  const names = getMonthNames(locale);
+  return names[month - 1] ?? String(month);
 }
 
 /** Сколько календарных дней прошло с момента метки (Unix ms). */
@@ -81,11 +111,8 @@ export function daysSince(timestampMs: number, from: Date = new Date()): number 
 /**
  * Русское склонение по числу: "1 день", "3 дня", "5 дней".
  * Формы передаются в порядке: один, два, много.
- *
- * Не экспортируется: наружу нужны конкретные формы (`pluralPayments` и т.п.),
- * иначе каждый вызов тащит три строки с формами в место использования.
  */
-function plural(count: number, one: string, few: string, many: string): string {
+function pluralRu(count: number, one: string, few: string, many: string): string {
   const abs = Math.abs(count) % 100;
   const last = abs % 10;
   if (abs > 10 && abs < 20) return `${count} ${many}`;
@@ -94,39 +121,61 @@ function plural(count: number, one: string, few: string, many: string): string {
   return `${count} ${many}`;
 }
 
-/** "3 дня", "1 день", "5 дней" */
-export function pluralDays(days: number): string {
-  return plural(days, "день", "дня", "дней");
+function pluralEn(count: number, singular: string, pluralForm: string): string {
+  return Math.abs(count) === 1 ? `${count} ${singular}` : `${count} ${pluralForm}`;
+}
+
+/** "3 дня", "1 день", "5 дней" / "3 days", "1 day" */
+export function pluralDays(days: number, locale: Locale = "ru"): string {
+  return locale === "en" ? pluralEn(days, "day", "days") : pluralRu(days, "день", "дня", "дней");
 }
 
 /** Склонения для частей проекта — нужны в подтверждении удаления. */
-export function pluralPayments(count: number): string {
-  return plural(count, "платёж", "платежа", "платежей");
+export function pluralPayments(count: number, locale: Locale = "ru"): string {
+  return locale === "en"
+    ? pluralEn(count, "payment", "payments")
+    : pluralRu(count, "платёж", "платежа", "платежей");
 }
 
-export function pluralEntries(count: number): string {
-  return plural(count, "запись", "записи", "записей");
+export function pluralEntries(count: number, locale: Locale = "ru"): string {
+  return locale === "en"
+    ? pluralEn(count, "entry", "entries")
+    : pluralRu(count, "запись", "записи", "записей");
 }
 
-export function pluralExtras(count: number): string {
-  return plural(count, "доплата", "доплаты", "доплат");
+export function pluralExtras(count: number, locale: Locale = "ru"): string {
+  return locale === "en"
+    ? pluralEn(count, "extra", "extras")
+    : pluralRu(count, "доплата", "доплаты", "доплат");
 }
 
-export function pluralRevisions(count: number): string {
-  return plural(count, "круг", "круга", "кругов");
+export function pluralRevisions(count: number, locale: Locale = "ru"): string {
+  return locale === "en"
+    ? pluralEn(count, "round", "rounds")
+    : pluralRu(count, "круг", "круга", "кругов");
 }
 
-export function pluralHours(hours: number): string {
-  // Часы бывают дробные: «0,25 часа», «0,5 часа», «12 часов».
+export function pluralProjects(count: number, locale: Locale = "ru"): string {
+  return locale === "en"
+    ? pluralEn(count, "project", "projects")
+    : pluralRu(count, "проект", "проекта", "проектов");
+}
+
+export function pluralHours(hours: number, locale: Locale = "ru"): string {
   const rounded = Math.round(hours * 100) / 100;
-  if (Number.isInteger(rounded)) return plural(rounded, "час", "часа", "часов");
+  if (locale === "en") {
+    if (Math.abs(rounded) === 1) return `${rounded} hr`;
+    return `${rounded} hrs`;
+  }
+  if (Number.isInteger(rounded)) return pluralRu(rounded, "час", "часа", "часов");
   return `${String(rounded).replace(".", ",")} часа`;
 }
 
 /** Форматирует часы без IEEE-754 хвостов (до 2 знаков после запятой). */
-export function formatHours(hours: number): string {
+export function formatHours(hours: number, locale: Locale = "ru"): string {
   const rounded = Math.round(hours * 100) / 100;
-  return String(rounded).replace(".", ",");
+  const raw = String(rounded);
+  return locale === "en" ? raw : raw.replace(".", ",");
 }
 
 /** Локальная метка времени (по TZ процесса) для имён резервных копий. */

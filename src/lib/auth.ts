@@ -337,6 +337,7 @@ const PUBLIC_EXACT_PATHS = new Set([
   "/icon-96.png",
   "/icon-192.png",
   "/ColorCRM-512.png",
+  "/icon-maskable-512.png",
   "/ColorCRM.ico",
   "/ColorCRM.svg",
 ]);

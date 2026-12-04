@@ -1,0 +1,112 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 1024 1024">
+  <defs>
+    <linearGradient id="bg" x1="512" y1="0" x2="512" y2="1024" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#17171c"/>
+      <stop offset="0.55" stop-color="#0c0c10"/>
+      <stop offset="1" stop-color="#060608"/>
+    </linearGradient>
+    <radialGradient id="top-sheen" cx="512" cy="40" r="640" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#ffffff" stop-opacity="0.09"/>
+      <stop offset="1" stop-color="#ffffff" stop-opacity="0"/>
+    </radialGradient>
+    <radialGradient id="glow-r" cx="512" cy="390" r="350" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#FF4D6D" stop-opacity="0.24"/>
+      <stop offset="1" stop-color="#FF4D6D" stop-opacity="0"/>
+    </radialGradient>
+    <radialGradient id="glow-g" cx="370" cy="630" r="350" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#10B981" stop-opacity="0.22"/>
+      <stop offset="1" stop-color="#10B981" stop-opacity="0"/>
+    </radialGradient>
+    <radialGradient id="glow-b" cx="654" cy="630" r="350" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#5B8CFF" stop-opacity="0.26"/>
+      <stop offset="1" stop-color="#5B8CFF" stop-opacity="0"/>
+    </radialGradient>
+
+    <radialGradient id="lens-r" cx="468" cy="340" r="275" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#FF9580"/>
+      <stop offset="0.52" stop-color="#F43F5E"/>
+      <stop offset="1" stop-color="#9F1239"/>
+    </radialGradient>
+    <radialGradient id="lens-g" cx="348" cy="542" r="275" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#6EE7B7"/>
+      <stop offset="0.52" stop-color="#10B981"/>
+      <stop offset="1" stop-color="#0F5F5A"/>
+    </radialGradient>
+    <radialGradient id="lens-b" cx="584" cy="542" r="275" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#93C5FD"/>
+      <stop offset="0.52" stop-color="#5B8CFF"/>
+      <stop offset="1" stop-color="#312E81"/>
+    </radialGradient>
+
+    <linearGradient id="ov-rg" x1="370" y1="430" x2="495" y2="560" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#FEF08A"/>
+      <stop offset="0.55" stop-color="#FBBF24"/>
+      <stop offset="1" stop-color="#F97316"/>
+    </linearGradient>
+    <linearGradient id="ov-rb" x1="530" y1="430" x2="650" y2="560" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#F5D0FE"/>
+      <stop offset="0.55" stop-color="#E879F9"/>
+      <stop offset="1" stop-color="#9333EA"/>
+    </linearGradient>
+    <linearGradient id="ov-gb" x1="512" y1="530" x2="512" y2="740" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#A5F3FC"/>
+      <stop offset="0.55" stop-color="#38BDF8"/>
+      <stop offset="1" stop-color="#0284C7"/>
+    </linearGradient>
+    <radialGradient id="core-w" cx="512" cy="532" r="102" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#FFFFFF"/>
+      <stop offset="0.72" stop-color="#F8FAFC"/>
+      <stop offset="1" stop-color="#CBD5E1"/>
+    </radialGradient>
+
+    <radialGradient id="spec-r" cx="448" cy="316" r="120" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#FFFFFF" stop-opacity="0.28"/>
+      <stop offset="1" stop-color="#FFFFFF" stop-opacity="0"/>
+    </radialGradient>
+    <radialGradient id="spec-g" cx="330" cy="522" r="120" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#FFFFFF" stop-opacity="0.22"/>
+      <stop offset="1" stop-color="#FFFFFF" stop-opacity="0"/>
+    </radialGradient>
+    <radialGradient id="spec-b" cx="566" cy="522" r="120" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#FFFFFF" stop-opacity="0.22"/>
+      <stop offset="1" stop-color="#FFFFFF" stop-opacity="0"/>
+    </radialGradient>
+
+    <linearGradient id="rim" x1="250" y1="200" x2="780" y2="820" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#FFFFFF" stop-opacity="0.58"/>
+      <stop offset="0.45" stop-color="#FFFFFF" stop-opacity="0.14"/>
+      <stop offset="1" stop-color="#FFFFFF" stop-opacity="0.03"/>
+    </linearGradient>
+
+    <clipPath id="clip-r"><circle cx="512" cy="408" r="216"/></clipPath>
+    <clipPath id="clip-g"><circle cx="398" cy="606" r="216"/></clipPath>
+    <clipPath id="clip-b"><circle cx="626" cy="606" r="216"/></clipPath>
+  </defs>
+
+  <rect width="1024" height="1024" fill="url(#bg)"/>
+  <rect width="1024" height="1024" fill="url(#top-sheen)"/>
+  <rect width="1024" height="1024" fill="url(#glow-r)"/>
+  <rect width="1024" height="1024" fill="url(#glow-g)"/>
+  <rect width="1024" height="1024" fill="url(#glow-b)"/>
+
+  <circle cx="512" cy="408" r="216" fill="url(#lens-r)"/>
+  <circle cx="398" cy="606" r="216" fill="url(#lens-g)"/>
+  <circle cx="626" cy="606" r="216" fill="url(#lens-b)"/>
+
+  <g clip-path="url(#clip-r)"><circle cx="398" cy="606" r="216" fill="url(#ov-rg)"/></g>
+  <g clip-path="url(#clip-r)"><circle cx="626" cy="606" r="216" fill="url(#ov-rb)"/></g>
+  <g clip-path="url(#clip-g)"><circle cx="626" cy="606" r="216" fill="url(#ov-gb)"/></g>
+  <g clip-path="url(#clip-r)">
+    <g clip-path="url(#clip-g)">
+      <circle cx="626" cy="606" r="216" fill="url(#core-w)"/>
+    </g>
+  </g>
+
+  <g clip-path="url(#clip-r)"><circle cx="448" cy="316" r="120" fill="url(#spec-r)"/></g>
+  <g clip-path="url(#clip-g)"><circle cx="330" cy="522" r="120" fill="url(#spec-g)"/></g>
+  <g clip-path="url(#clip-b)"><circle cx="566" cy="522" r="120" fill="url(#spec-b)"/></g>
+
+  <circle cx="512" cy="408" r="213" fill="none" stroke="url(#rim)" stroke-width="6"/>
+  <circle cx="398" cy="606" r="213" fill="none" stroke="url(#rim)" stroke-width="6"/>
+  <circle cx="626" cy="606" r="213" fill="none" stroke="url(#rim)" stroke-width="6"/>
+</svg>

@@ -90,7 +90,7 @@ export function TopBar({
             aria-label="ColorCRM"
             className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-border bg-surface md:hidden"
           >
-            <ColorCrmLogo className="h-4.5 w-4.5" seamColor="var(--color-surface)" />
+            <ColorCrmLogo className="h-4.5 w-4.5" />
           </Link>
 
           <Suspense fallback={<div className="h-9 w-full max-w-xs" />}>

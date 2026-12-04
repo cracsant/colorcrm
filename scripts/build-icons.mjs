@@ -7,6 +7,7 @@ const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const iconDir = path.join(root, "assets", "icon");
 const big = path.join(iconDir, "colorcrm.svg");
 const small = path.join(iconDir, "colorcrm-small.svg");
+const apple = path.join(iconDir, "colorcrm-apple.svg");
 
 // До 48 px включительно берём упрощённую версию: тонкий шов и ромб
 // на маленьком размере превращаются в грязь.
@@ -106,7 +107,8 @@ fs.copyFileSync(big, path.join(root, "public", "ColorCRM.svg"));
 
 await sharp(big).resize(512, 512).png().toFile(path.join(root, "public", "ColorCRM-512.png"));
 await sharp(big).resize(256, 256).png().toFile(path.join(root, "src", "app", "icon.png"));
-await sharp(big).resize(180, 180).png().toFile(path.join(root, "src", "app", "apple-icon.png"));
+await sharp(apple).resize(180, 180).png().toFile(path.join(root, "src", "app", "apple-icon.png"));
+await sharp(apple).resize(512, 512).png().toFile(path.join(root, "public", "icon-maskable-512.png"));
 
 // Отдельные PNG для панели задач: Chromium охотнее берёт точный размер,
 // чем масштабирует кадр из .ico.
@@ -117,5 +119,7 @@ for (const size of [32, 48, 96, 192]) {
 }
 
 console.log(
-  "✔ Иконки: favicon.ico, ColorCRM.ico (" + sizes.join(", ") + "), PNG 512/256/180/32/48/96/192",
+  "✔ Иконки: favicon.ico, ColorCRM.ico (" +
+    sizes.join(", ") +
+    "), PNG 512/maskable 512/256/180/32/48/96/192",
 );

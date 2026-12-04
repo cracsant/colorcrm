@@ -42,7 +42,7 @@ export default async function LoginPage({
       <div className="relative z-10 w-full max-w-sm rounded-2xl border border-border-strong bg-surface p-6 shadow-[0_24px_80px_-16px_rgba(0,0,0,0.85),inset_0_1px_0_rgba(255,255,255,0.06)]">
         <div className="mb-6 flex items-center gap-3">
           <div className="flex h-10 w-10 items-center justify-center rounded-xl border border-border bg-surface-2 shadow-[inset_0_1px_0_rgba(255,255,255,0.05)]">
-            <ColorCrmLogo className="h-6 w-6" seamColor="var(--color-surface-2)" />
+            <ColorCrmLogo className="h-6 w-6" />
           </div>
           <div>
             <h1 className="text-base font-semibold tracking-tight">ColorCRM</h1>

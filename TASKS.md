@@ -1,6 +1,6 @@
 # Задачи
 
-**Текущая версия:** `v4.4.0` · **Статус:** все запланированные вехи закрыты.
+**Текущая версия:** `v4.4.1` · **Статус:** все запланированные вехи закрыты.
 
 ---
 
@@ -11,6 +11,12 @@
 ---
 
 ## Закрытые вехи (ветка v4)
+
+### Редизайн иконки Colorist Triad — Liquid Glass (`v4.4.1`)
+
+- [x] Векторные исходники `assets/icon/colorcrm.svg`, `colorcrm-small.svg` и полноразмерный квадрат `colorcrm-apple.svg` без скруглённых углов в эстетике **Colorist Triad — Liquid Glass** на нейтральном обсидиане `#09090b`
+- [x] Пересобран полный комплект `.ico`, PNG 16–512, full-bleed `apple-icon.png` (180×180) и Android `icon-maskable-512.png` (`purpose: "maskable"`) в `scripts/build-icons.mjs` и `src/app/manifest.ts`
+- [x] Обновлён прозрачный векторный знак `ColorCrmLogo` (сайдбар, мобильный `TopBar` и `/login`) с изоляцией SVG ID через `useId()`
 
 ### M21 — Редизайн Linear / Grading Suite, iOS PWA и английская локализация (`v4.4.0`)
 

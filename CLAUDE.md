@@ -105,10 +105,9 @@ docker-compose.example.yml  # образец конфигурации для с�
 
 ## Текущий этап
 
-**Релиз v4.4.0 (M21 — Редизайн Linear / Grading Suite, iOS PWA и английская локализация)** поверх **v4.3.0 (M20)**:
-- **Дизайн Linear / Grading Suite:** калиброванная тёмная палитра (`#09090b / #0d0d10 / #131317`, `R≈G≈B`), скруглённая рабочая область `<main>` внутри каркаса `bg-chrome`, обновлённые карточки, таблицы, диалоги и тосты.
-- **iOS PWA safe-area и мобильный tab bar:** фиксированный `h-dvh overflow-hidden` каркас, скролл строго внутри `<main>`, непрозрачный `TopBar` с `env(safe-area-inset-top)` и нативный нижний 5-кнопочный `MobileTabBar` (`< md`) вместо бургер-меню; мобильные тосты подняты над tab bar.
-- **Локализация RU / EN (`src/lib/i18n/`, cookie `crm_locale`):** полное переключение интерфейса, доменных лейблов, валидации Zod, Server Actions, API/middleware, дат/валют/склонений и CSV-экспорта между русским (по умолчанию) и английским языками прямо в «Настройках» и на `/login`. Документация ведётся на русском.
+**Релиз v4.4.1 (новая иконка Colorist Triad — Liquid Glass и PWA-иконки)** поверх **v4.4.0 (M21)**:
+- **Иконка Colorist Triad (Liquid Glass):** три оптические линзы (*Lift · Gamma · Gain*) с аддитивными пересечениями, точкой белого D65 и бликами Френеля на нейтральном обсидиане `#09090b`; полноценная квадратная (full-bleed) `apple-icon.png` без скруглённых углов для iOS Home Screen, `icon-maskable-512.png` для Android PWA, пересобранный комплект `.ico` / PNG 16–512 (`scripts/build-icons.mjs`) и обновлённый прозрачный векторный знак `ColorCrmLogo`.
+- **База v4.4.0 (M21):** дизайн-система **Linear / Grading Suite** (`#09090b / #0d0d10 / #131317`, `R≈G≈B`), жёсткий `h-dvh overflow-hidden` каркас для iOS PWA, нативный нижний 5-кнопочный `MobileTabBar` (`< md`) и полная локализация **RU / EN** (`src/lib/i18n/`, cookie `crm_locale`).
 
 Что дальше — `TASKS.md` и `docs/ROADMAP.md`, журнал изменений — `docs/JOURNAL.md`.
 

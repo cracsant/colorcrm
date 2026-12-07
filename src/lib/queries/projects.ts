@@ -20,6 +20,7 @@ import {
   type PaymentState,
 } from "@/lib/derived";
 import { daysUntil, todayISO } from "@/lib/dates";
+import { sortDebtors } from "@/lib/dashboard-logic";
 import { getAllPaymentsCached, getAllProjectsCached, groupBy } from "./helpers";
 
 export { effectiveDueDate };
@@ -86,6 +87,8 @@ type ProjectOptionGroup = "active" | "debt" | "other";
 export type ProjectOption = {
   id: string;
   title: string;
+  clientName: string | null;
+  status: string;
   currency: string;
   archivedAt: number | null;
   archiveReason: string | null;
@@ -118,6 +121,8 @@ export function getProjectOptions(
       return {
         id: project.id,
         title: project.title,
+        clientName: project.clientName,
+        status: project.status,
         currency: project.currency,
         archivedAt: project.archivedAt,
         archiveReason: project.archiveReason,
@@ -285,12 +290,13 @@ export function countSearchMatchesByTab(q: string): {
 
 /** Проекты с долгом, которые уже заработаны: от «В работе» и дальше либо завершённые. */
 export function listDebtors(): ProjectSummary[] {
-  return getProjectSummaries()
-    .filter((row) => row.debtMinor > 0)
-    .filter((row) =>
-      isBillable(row.project.status, row.project.archivedAt, row.project.archiveReason),
-    )
-    .sort((a, b) => b.overdueDays - a.overdueDays);
+  return sortDebtors(
+    getProjectSummaries()
+      .filter((row) => row.debtMinor > 0)
+      .filter((row) =>
+        isBillable(row.project.status, row.project.archivedAt, row.project.archiveReason),
+      ),
+  );
 }
 
 export type ProjectDetail = {

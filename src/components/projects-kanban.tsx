@@ -8,7 +8,6 @@ import { CloseProjectDialog } from "@/components/close-project-dialog";
 import { DueDate } from "@/components/due-date";
 import { Money } from "@/components/money";
 import { QuickAddHourButton } from "@/components/quick-add-hour";
-import { StatusAge } from "@/components/status-age";
 import {
   isAuthExpiredResult,
   redirectIfUnauthenticated,
@@ -168,7 +167,7 @@ export function ProjectsKanban({
   const singleColumn = statuses.length === 1;
 
   return (
-    <div className="flex snap-x snap-mandatory gap-3 overflow-x-auto pb-2 sm:snap-none">
+    <div className="flex snap-x snap-mandatory gap-2.5 overflow-x-auto pb-2 sm:snap-none">
       {statuses.map((statusKey) => {
         const columnItems = items.filter((row) => row.project.status === statusKey);
         const isDragOver = enableDrag && dragOverStatus === statusKey;
@@ -184,16 +183,16 @@ export function ProjectsKanban({
               "flex snap-start flex-col rounded-xl border border-border transition-colors",
               singleColumn
                 ? "w-full sm:w-80 sm:shrink-0"
-                : "w-[82vw] max-w-[300px] shrink-0 sm:w-auto sm:max-w-none sm:min-w-[215px] sm:flex-1",
-              isClientHold ? "bg-surface/40" : "bg-surface/80",
+                : "w-[82vw] max-w-[300px] shrink-0 sm:w-[216px] sm:max-w-none xl:w-auto xl:min-w-0 xl:flex-1",
+              isClientHold ? "bg-surface/45" : "bg-surface/80",
               isDragOver && "border-accent/60 bg-accent/5 ring-1 ring-accent/40",
             )}
           >
-            <div className="flex items-center justify-between gap-2 border-b border-border/80 px-3.5 py-2.5">
-              <div className="flex min-w-0 items-center gap-2">
+            <div className="flex items-center justify-between gap-2 border-b border-border/80 px-3 py-2.5">
+              <div className="flex min-w-0 items-center gap-1.5">
                 <span
                   className={cn(
-                    "h-2 w-2 shrink-0 rounded-full",
+                    "h-1.5 w-1.5 shrink-0 rounded-full",
                     STATUS_DOT[statusKey] ?? "bg-muted",
                   )}
                   aria-hidden="true"
@@ -202,14 +201,7 @@ export function ProjectsKanban({
                   {getProjectStatusLabel(statusKey, locale)}
                 </span>
               </div>
-              <div className="flex shrink-0 items-center gap-1.5">
-                {isClientHold ? (
-                  <span className="rounded bg-warning/10 px-1.5 py-0.5 text-[10px] font-medium text-warning">
-                    {k.clientBadge}
-                  </span>
-                ) : null}
-                <span className="text-xs tabular text-muted">{columnItems.length}</span>
-              </div>
+              <span className="shrink-0 text-xs tabular text-muted">{columnItems.length}</span>
             </div>
 
             <div className="flex-1 space-y-2 p-2">
@@ -221,15 +213,18 @@ export function ProjectsKanban({
                       Math.round((row.project.unitsDone / row.project.unitsTotal!) * 100),
                     )
                   : 0;
-                const showDebt = row.billable && row.debtMinor > 0;
-                const showOverpay = row.debtMinor < 0;
-                const showMoneyRow = row.earnedMinor > 0 || showDebt || showOverpay || showUnits;
+                const showMoney = row.earnedMinor > 0 || row.debtMinor < 0;
+                const showMoneyRow = showMoney || showUnits;
+                const hasDeadline =
+                  row.project.deadlineMode === "FLOATING" ||
+                  (row.project.deadlineMode === "DATE" && Boolean(row.project.deadline));
                 const canClose =
                   row.project.archivedAt == null && row.project.status === "DELIVERY";
                 const canQuickHour =
                   row.project.archivedAt == null &&
                   row.project.billingType === "HOURLY" &&
                   (row.project.status === "IN_PROGRESS" || row.project.status === "REVISIONS");
+                const showFooter = hasDeadline || canQuickHour || canClose;
 
                 return (
                   <div
@@ -238,7 +233,7 @@ export function ProjectsKanban({
                     onDragStart={(event) => handleDragStart(event, row.project.id)}
                     onDragEnd={handleDragEnd}
                     className={cn(
-                      "rounded-lg border border-border bg-surface-2 px-3 py-2.5 shadow-[inset_0_1px_0_rgba(255,255,255,0.03)] transition-colors hover:border-border-strong hover:bg-surface-3/65",
+                      "rounded-lg border border-border bg-surface-2 px-2.5 py-2 shadow-[inset_0_1px_0_rgba(255,255,255,0.03)] transition-colors hover:border-border-strong hover:bg-surface-3/65",
                       enableDrag && "cursor-grab active:cursor-grabbing",
                       draggedId === row.project.id && "opacity-50",
                     )}
@@ -246,7 +241,8 @@ export function ProjectsKanban({
                     <Link
                       href={`/projects/${row.project.id}`}
                       draggable={false}
-                      className="block truncate text-sm font-medium text-text transition-colors hover:text-accent"
+                      className="block truncate text-sm font-medium leading-snug text-text transition-colors hover:text-accent"
+                      title={row.project.title}
                     >
                       {row.project.title}
                     </Link>
@@ -257,23 +253,45 @@ export function ProjectsKanban({
 
                     {showMoneyRow ? (
                       <div className="mt-2 space-y-1.5">
-                        <div className="flex items-center justify-between gap-2 text-xs">
-                          <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5">
+                        <div className="flex items-baseline justify-between gap-2 text-xs">
+                          <div className="flex min-w-0 flex-wrap items-baseline gap-x-1.5 gap-y-0.5">
                             {row.earnedMinor > 0 ? (
-                              <Money minor={row.earnedMinor} currency={row.project.currency} />
-                            ) : null}
-                            {showDebt ? (
-                              <span
-                                className={cn(
-                                  "font-medium",
-                                  row.overdue ? "text-danger" : "text-warning",
-                                )}
-                              >
-                                {k.debtPrefix}{" "}
-                                <Money minor={row.debtMinor} currency={row.project.currency} />
-                              </span>
-                            ) : showOverpay ? (
-                              <span className="font-medium text-success">
+                              <>
+                                <Money
+                                  minor={row.earnedMinor}
+                                  currency={row.project.currency}
+                                  className={cn(
+                                    "font-medium",
+                                    row.paidMinor === 0 && row.billable && row.overdue
+                                      ? "text-danger"
+                                      : "text-text",
+                                  )}
+                                />
+                                {row.paidMinor > 0 && row.debtMinor > 0 ? (
+                                  <span
+                                    className={cn(
+                                      row.billable && row.overdue
+                                        ? "font-medium text-danger"
+                                        : "text-muted",
+                                    )}
+                                  >
+                                    · {k.remainingShort}{" "}
+                                    <Money minor={row.debtMinor} currency={row.project.currency} />
+                                  </span>
+                                ) : row.debtMinor === 0 ? (
+                                  <span className="text-success">{k.paidShort}</span>
+                                ) : row.debtMinor < 0 ? (
+                                  <span className="text-success">
+                                    {k.advancePrefix}{" "}
+                                    <Money
+                                      minor={Math.abs(row.debtMinor)}
+                                      currency={row.project.currency}
+                                    />
+                                  </span>
+                                ) : null}
+                              </>
+                            ) : row.debtMinor < 0 ? (
+                              <span className="text-success">
                                 {k.advancePrefix}{" "}
                                 <Money
                                   minor={Math.abs(row.debtMinor)}
@@ -282,6 +300,7 @@ export function ProjectsKanban({
                               </span>
                             ) : null}
                           </div>
+
                           {showUnits ? (
                             <span className="shrink-0 tabular text-muted">
                               {row.project.unitsDone}/{row.project.unitsTotal}
@@ -300,29 +319,43 @@ export function ProjectsKanban({
                       </div>
                     ) : null}
 
-                    <div className="mt-2.5 flex items-center justify-between gap-2">
-                      <div className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-0.5">
-                        <DueDate iso={row.project.deadline} mode={row.project.deadlineMode} />
-                        <StatusAge since={row.project.statusChangedAt} />
-                      </div>
-                      <div className="flex shrink-0 items-center gap-1">
-                        {canQuickHour ? (
-                          <QuickAddHourButton
-                            projectId={row.project.id}
-                            projectTitle={row.project.title}
-                          />
+                    {showFooter ? (
+                      <div className="mt-2 flex flex-wrap items-center justify-between gap-x-2 gap-y-1.5">
+                        {hasDeadline ? (
+                          <div className="min-w-0">
+                            <DueDate
+                              iso={row.project.deadline}
+                              mode={row.project.deadlineMode}
+                              className="block"
+                            />
+                          </div>
                         ) : null}
-                        {canClose ? (
-                          <CloseProjectDialog
-                            projectId={row.project.id}
-                            projectTitle={row.project.title}
-                            currency={row.project.currency}
-                            debtMinor={row.debtMinor}
-                            compact
-                          />
+                        {canQuickHour || canClose ? (
+                          <div className="ml-auto flex shrink-0 items-center gap-1">
+                            {canQuickHour ? (
+                              <QuickAddHourButton
+                                projectId={row.project.id}
+                                projectTitle={row.project.title}
+                              />
+                            ) : null}
+                            {canClose ? (
+                              <CloseProjectDialog
+                                projectId={row.project.id}
+                                projectTitle={row.project.title}
+                                currency={row.project.currency}
+                                debtMinor={row.debtMinor}
+                                compact
+                                compactLabel={
+                                  row.debtMinor > 0
+                                    ? dict.dashboard.paymentButton
+                                    : dict.dashboard.closeButton
+                                }
+                              />
+                            ) : null}
+                          </div>
                         ) : null}
                       </div>
-                    </div>
+                    ) : null}
 
                     <div className="mt-2 border-t border-border/60 pt-1.5 sm:sr-only sm:focus-within:not-sr-only">
                       <select

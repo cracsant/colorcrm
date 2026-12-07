@@ -35,9 +35,10 @@ export function AppShell({
           initialHideMoney={initialHideMoney}
           canAddPayment={paymentProjects.length > 0}
           canAddTime={timeProjects.length > 0}
+          allProjects={allProjects}
         />
 
-        <main className="min-w-0 flex-1 overflow-y-auto overscroll-y-contain bg-bg px-4 py-4 sm:px-6 sm:py-6 md:rounded-tl-2xl md:border-l md:border-t md:border-border">
+        <main className="min-w-0 flex-1 overflow-y-auto overscroll-y-contain bg-bg px-4 py-4 sm:px-6 sm:py-6 md:rounded-tl-2xl md:border-l md:border-t md:border-border lg:px-8 lg:py-7">
           {children}
         </main>
 

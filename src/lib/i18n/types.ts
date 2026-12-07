@@ -60,6 +60,8 @@ export type Dictionary = {
     searchPlaceholder: string;
     searchAria: string;
     clearSearch: string;
+    searchAllResults: (query: string) => string;
+    searchNoResults: string;
     hideMoney: string;
     showMoney: string;
     quickAdd: string;
@@ -93,36 +95,31 @@ export type Dictionary = {
     emptyTitle: string;
     emptyDescription: string;
     addProject: string;
-    kpiAwaitingMe: string;
-    kpiAwaitingMeSub: string;
+    kpiInWork: string;
     kpiAwaitingClient: string;
-    kpiAwaitingClientSub: string;
-    kpiSchedule: string;
-    kpiScheduleOverdue: string;
-    kpiScheduleBurning: string;
-    kpiScheduleOnTrack: string;
-    kpiDebtors: string;
+    kpiAwaitingPayment: string;
+    kpiReceivables: string;
     kpiNoDebt: string;
-    kpiOverduePart: (amount: string) => string;
     urgentBannerTitle: string;
     burningOnlyTitle: string;
-    urgentBannerCount: (count: number) => string;
-    badgeOverdue: string;
     badgePaymentOverdue: (days: string) => string;
-    awaitingMeTitle: string;
-    awaitingMeEmpty: string;
+    inWorkTitle: string;
+    inWorkEmpty: string;
+    readyToCloseTitle: string;
+    discussionsTitle: string;
     awaitingClientTitle: string;
     awaitingClientEmpty: string;
-    debtorsTitle: string;
+    awaitingPaymentTitle: string;
+    awaitingPaymentEmpty: string;
     allReceivables: string;
-    debtorsEmpty: string;
-    debtorsFootnote: string;
+    allReceivablesCount: (count: number) => string;
     kpiOverduePrefix: string;
-    debtPrefix: string;
     advancePrefix: string;
-    moreDebtors: (count: number) => string;
+    paymentButton: string;
     paidButton: string;
     closeButton: string;
+    showMore: (count: number) => string;
+    collapseList: string;
   };
   projects: {
     title: string;
@@ -195,9 +192,9 @@ export type Dictionary = {
     sortDescArrowTitle: (label: string) => string;
   };
   kanban: {
-    clientBadge: string;
     emptyColumn: string;
-    debtPrefix: string;
+    remainingShort: string;
+    paidShort: string;
     advancePrefix: string;
     statusSelectLabel: (title: string) => string;
     statusUpdated: string;
@@ -225,9 +222,12 @@ export type Dictionary = {
     returnedToast: string;
     returnError: string;
     readyToCloseBanner: string;
+    awaitingPaymentBannerPrefix: string;
+    payAndCloseAction: string;
     statusSectionLabel: string;
     statusDisabledHint: string;
-    inStatusLabel: string;
+    createdAtLabel: (date: string) => string;
+    inStatusSinceLabel: (date: string) => string;
     statusAriaLabel: string;
     statusUpdated: string;
     statusUpdateError: string;
@@ -277,12 +277,14 @@ export type Dictionary = {
     effectiveRateLabel: string;
     effectiveRateUnit: string;
     hoursEmpty: string;
+    hoursEmptyShort: string;
     hourLabel: string;
     timeDeleteTitle: string;
     timeDeleteDescription: string;
     timeDeleteError: string;
     revisionsTitle: string;
     revisionsEmpty: string;
+    revisionsEmptyShort: string;
     revisionRound: (round: number) => string;
     revisionPaid: string;
     revisionFree: string;
@@ -337,6 +339,7 @@ export type Dictionary = {
     receivablesEmpty: string;
     colProject: string;
     colClient: string;
+    colStatus: string;
     colPaymentDue: string;
     colCost: string;
     colPaid: string;
@@ -594,10 +597,11 @@ export type Dictionary = {
     closeProject: {
       title: (title: string) => string;
       description: string;
-      debtInfoPrefix: string;
-      debtInfoSuffix: string;
+      debtHeading: string;
+      debtHint: string;
       noDebtInfo: string;
-      recordPaymentToggle: (amount: string) => string;
+      payAndCloseButton: (amount: string) => string;
+      closeWithDebtButton: string;
       methodLabel: string;
       paidAtLabel: string;
       noDebtConfirmButton: string;
@@ -692,6 +696,7 @@ export type Dictionary = {
   domain: {
     projectTypes: Record<string, string>;
     projectStatuses: Record<string, string>;
+    shortStatuses: Record<string, string>;
     billingTypes: Record<string, string>;
     paymentMethods: Record<string, string>;
     dateModes: Record<string, string>;
@@ -706,11 +711,6 @@ export type Dictionary = {
       overdue: (days: string) => string;
       today: string;
       inDays: (days: string) => string;
-    };
-    statusAge: {
-      today: string;
-      lessThanDay: string;
-      tooltip: (age: string) => string;
     };
   };
   errors: {

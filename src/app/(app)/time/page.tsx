@@ -14,7 +14,9 @@ import {
   formatDateSmart,
   formatHours,
   formatMonthLabel,
+  pluralEntries,
   pluralHours,
+  pluralProjects,
 } from "@/lib/dates";
 import { getServerDictionary } from "@/lib/i18n/server";
 import { getProjectOptions } from "@/lib/queries/projects";
@@ -51,7 +53,7 @@ export default async function TimePage({
   const maxProjectHours = Math.max(...byProject.map((item) => item.hours), 0);
 
   return (
-    <div className="max-w-6xl">
+    <div className="mx-auto max-w-6xl min-w-0">
       <PageHeader title={t.title} description={t.description} />
 
       <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
@@ -68,9 +70,13 @@ export default async function TimePage({
           </CardHeader>
           <CardContent>
             <p className="text-3xl font-semibold tracking-tight tabular">
-              {formatHours(totalHours, locale)}
+              {formatHours(totalHours, locale)}{" "}
+              <span className="text-xl font-medium text-muted">{t.hoursUnit}</span>
             </p>
-            <p className="mt-0.5 text-xs text-muted">{pluralHours(totalHours, locale)}</p>
+            <p className="mt-1 text-xs text-muted">
+              {pluralEntries(rows.length, locale)}
+              {!projectId ? ` · ${pluralProjects(byProject.length, locale)}` : ""}
+            </p>
           </CardContent>
         </Card>
 
@@ -174,6 +180,11 @@ export default async function TimePage({
           icon={CalendarDays}
           title={t.emptyMonthTitle}
           description={projectId ? t.emptyFilterDesc : t.emptyMonthDescription}
+          action={
+            activeProjects.length > 0 ? (
+              <TimeEntryDialog projects={activeProjects} projectId={projectId} />
+            ) : undefined
+          }
         />
       ) : (
         <>
@@ -247,7 +258,7 @@ export default async function TimePage({
           </div>
 
           <div className="hidden md:block">
-            <Table>
+            <Table constrainHeight={false}>
               <Thead>
                 <tr>
                   <Th>{t.colDate}</Th>

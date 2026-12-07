@@ -4,7 +4,6 @@ import { useEffect, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { Check } from "lucide-react";
 import { toast } from "sonner";
-import { StatusAge } from "@/components/status-age";
 import {
   isAuthExpiredResult,
   redirectIfUnauthenticated,
@@ -12,20 +11,12 @@ import {
 } from "@/lib/actions/client";
 import { updateProjectStatus } from "@/lib/actions/projects";
 import { getProjectStatusLabel, PROJECT_STATUSES } from "@/lib/constants";
+import { formatTimestampSmart } from "@/lib/dates";
 import { useI18n } from "@/lib/i18n/client";
 import { cn } from "@/lib/utils";
 
-const ACTIVE_TONE: Record<string, string> = {
-  DISCUSSION: "border-border-strong bg-surface-2 text-text",
-  AWAITING_MATERIAL: "border-warning/50 bg-warning/12 text-warning",
-  IN_PROGRESS: "border-accent/60 bg-accent/15 text-accent",
-  REVIEW: "border-warning/50 bg-warning/12 text-warning",
-  REVISIONS: "border-warning/50 bg-warning/12 text-warning",
-  DELIVERY: "border-success/50 bg-success/12 text-success",
-};
-
 const ACTIVE_DOT: Record<string, string> = {
-  DISCUSSION: "bg-text",
+  DISCUSSION: "bg-muted",
   AWAITING_MATERIAL: "bg-warning",
   IN_PROGRESS: "bg-accent",
   REVIEW: "bg-warning",
@@ -36,11 +27,13 @@ const ACTIVE_DOT: Record<string, string> = {
 export function ProjectStatusBar({
   projectId,
   status,
+  createdAt,
   statusChangedAt,
   disabled = false,
 }: {
   projectId: string;
   status: string;
+  createdAt: number;
   statusChangedAt: number;
   disabled?: boolean;
 }) {
@@ -95,16 +88,18 @@ export function ProjectStatusBar({
     });
   }
 
+  const createdDate = formatTimestampSmart(createdAt, undefined, locale);
+  const statusDate = formatTimestampSmart(changedAt, undefined, locale);
+
   return (
     <div className="rounded-xl border border-border bg-surface p-3.5 shadow-[inset_0_1px_0_rgba(255,255,255,0.04)]">
-      <div className="mb-2.5 flex items-center justify-between gap-2">
+      <div className="mb-2.5 flex flex-wrap items-center justify-between gap-x-3 gap-y-1">
         <span className="text-[11px] font-medium uppercase tracking-wider text-muted">
           {p.statusSectionLabel}
           {disabled ? p.statusDisabledHint : ""}
         </span>
-        <span className="flex items-center gap-1.5 text-xs text-muted">
-          <span>{p.inStatusLabel}</span>
-          <StatusAge since={changedAt} className="text-xs" />
+        <span className="text-xs text-muted">
+          {p.createdAtLabel(createdDate)} · {p.inStatusSinceLabel(statusDate)}
         </span>
       </div>
 
@@ -128,14 +123,11 @@ export function ProjectStatusBar({
               className={cn(
                 "flex items-center gap-2 rounded-lg border px-2.5 py-2 text-left text-xs transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent disabled:cursor-default disabled:opacity-70",
                 isCurrent
-                  ? cn(
-                      "font-medium shadow-xs",
-                      ACTIVE_TONE[item] ?? "border-accent bg-accent/15 text-accent",
-                    )
+                  ? "border-border-strong bg-surface-2 font-medium text-text shadow-[inset_0_1px_0_rgba(255,255,255,0.06)]"
                   : isPassed
                     ? cn(
-                        "border-border bg-surface-2/60 text-text/85",
-                        !disabled && "hover:border-border-strong hover:bg-surface-2",
+                        "border-border bg-surface-2/40 text-text/80",
+                        !disabled && "hover:border-border-strong hover:bg-surface-2/80",
                       )
                     : cn(
                         "border-border/70 bg-bg/50 text-muted",
@@ -148,7 +140,7 @@ export function ProjectStatusBar({
                 className={cn(
                   "flex h-4 w-4 shrink-0 items-center justify-center rounded-full text-[10px]",
                   isCurrent
-                    ? "bg-current/15"
+                    ? "bg-surface-3/80"
                     : isPassed
                       ? "bg-success/15 text-success"
                       : "border border-border text-muted",

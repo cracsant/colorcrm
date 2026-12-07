@@ -19,6 +19,7 @@ import { getPaymentMethodLabel, PAYMENT_METHODS } from "@/lib/constants";
 import { todayISO } from "@/lib/dates";
 import { useI18n } from "@/lib/i18n/client";
 import { formatMoney, isCurrency } from "@/lib/money";
+import { cn } from "@/lib/utils";
 
 const LAST_METHOD_STORAGE_KEY = "colorcrm:last-payment-method";
 
@@ -41,6 +42,7 @@ export function CloseProjectDialog({
   variant = "secondary",
   label,
   compact = false,
+  compactLabel,
   className,
 }: {
   projectId: string;
@@ -50,6 +52,7 @@ export function CloseProjectDialog({
   variant?: ButtonProps["variant"];
   label?: string;
   compact?: boolean;
+  compactLabel?: string;
   className?: string;
 }) {
   const router = useRouter();
@@ -103,7 +106,9 @@ export function CloseProjectDialog({
     });
   }
 
-  const buttonLabel = compact ? dict.dashboard.closeButton : (label ?? d.confirmButton);
+  const buttonLabel = compact
+    ? (compactLabel ?? (hasDebt ? dict.dashboard.paymentButton : dict.dashboard.closeButton))
+    : (label ?? d.confirmButton);
 
   return (
     <>
@@ -111,7 +116,7 @@ export function CloseProjectDialog({
         type="button"
         variant={variant}
         size="sm"
-        className={compact ? "h-6 px-2 text-[11px]" : className}
+        className={cn(compact ? "h-6 px-2 text-[11px]" : undefined, className)}
         onClick={() => handleOpenChange(true)}
         disabled={pending}
       >
@@ -124,19 +129,17 @@ export function CloseProjectDialog({
         onOpenChange={handleOpenChange}
         title={d.title(projectTitle)}
         description={d.description}
+        className={hasDebt ? "max-w-xl" : undefined}
       >
         <div className="space-y-4 text-sm">
           {hasDebt ? (
             <>
               <div className="rounded-xl border border-border bg-surface-2/80 px-3.5 py-3">
-                <p className="text-xs text-muted">{d.debtInfoPrefix}</p>
-                <p className="mt-0.5 text-base font-semibold tabular">
+                <p className="text-xs text-muted">{d.debtHeading}</p>
+                <p className="mt-0.5 text-lg font-semibold tabular text-text">
                   <Money minor={debtMinor} currency={safeCurrency} />
                 </p>
-                <p className="mt-1 text-xs text-muted">
-                  {d.debtInfoPrefix} <Money minor={debtMinor} currency={safeCurrency} />
-                  {d.debtInfoSuffix}
-                </p>
+                <p className="mt-1 text-xs text-muted">{d.debtHint}</p>
               </div>
 
               <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
@@ -162,7 +165,7 @@ export function CloseProjectDialog({
             <p className="text-muted">{d.noDebtInfo}</p>
           )}
 
-          <div className="flex flex-wrap justify-end gap-2 pt-1">
+          <div className="flex flex-col-reverse gap-2 pt-1 sm:flex-row sm:items-center sm:justify-between">
             <Button
               type="button"
               variant="ghost"
@@ -172,14 +175,14 @@ export function CloseProjectDialog({
               {dict.common.cancel}
             </Button>
             {hasDebt ? (
-              <>
+              <div className="flex flex-col-reverse gap-2 sm:flex-row sm:items-center">
                 <Button
                   type="button"
                   variant="secondary"
                   onClick={() => submit(false)}
                   disabled={pending}
                 >
-                  {d.confirmButton}
+                  {d.closeWithDebtButton}
                 </Button>
                 <Button
                   type="button"
@@ -187,9 +190,9 @@ export function CloseProjectDialog({
                   onClick={() => submit(true)}
                   disabled={pending}
                 >
-                  {pending ? d.closingButton : d.recordPaymentToggle(formattedDebt)}
+                  {pending ? d.closingButton : d.payAndCloseButton(formattedDebt)}
                 </Button>
-              </>
+              </div>
             ) : (
               <Button
                 type="button"

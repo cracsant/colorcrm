@@ -30,8 +30,8 @@ export const PROJECT_STATUS_LABEL: Record<string, string> = {
   DELIVERY: "Сдача",
 };
 
-/** Ждут меня — требуют действий. */
-export const AWAITING_ME_STATUSES = ["DISCUSSION", "IN_PROGRESS", "REVISIONS", "DELIVERY"] as const;
+/** Активное производство — моя текущая работа. */
+export const IN_WORK_STATUSES = ["IN_PROGRESS", "REVISIONS"] as const;
 
 /** Ждут заказчика — я в ожидании ответа или материала. */
 export const AWAITING_CLIENT_STATUSES = ["AWAITING_MATERIAL", "REVIEW"] as const;
@@ -79,6 +79,10 @@ export function getProjectTypeLabel(value: string, locale: Locale = "ru"): strin
 
 export function getProjectStatusLabel(value: string, locale: Locale = "ru"): string {
   return getDictionary(locale).domain.projectStatuses[value] ?? value;
+}
+
+export function getShortProjectStatusLabel(value: string, locale: Locale = "ru"): string {
+  return getDictionary(locale).domain.shortStatuses[value] ?? getProjectStatusLabel(value, locale);
 }
 
 export function getBillingTypeLabel(value: string, locale: Locale = "ru"): string {

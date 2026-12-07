@@ -6,6 +6,8 @@ import {
   formatHours,
   formatLocalStamp,
   formatMonthLabel,
+  formatTimestampSmart,
+  formatTodayHeader,
   pluralDays,
   pluralEntries,
   pluralExtras,
@@ -137,5 +139,17 @@ describe("форматирование и сдвиг дат", () => {
     expect(formatHours(1.5, "en")).toBe("1.5");
     expect(formatDateSmart("2026-11-05", 2026, "en")).toBe("Nov 5");
     expect(formatDateSmart("2025-11-05", 2026, "en")).toBe("Nov 5, 2025");
+  });
+
+  it("formatTimestampSmart и formatTodayHeader форматируют даты в RU и EN", () => {
+    const sample = new Date(2026, 11, 8, 10, 30); // вторник, 8 декабря 2026
+    expect(formatTimestampSmart(sample.getTime(), 2026, "ru")).toMatch(/^8 дек\.?$/);
+    expect(formatTimestampSmart(sample.getTime(), 2025, "ru")).toMatch(/^8 дек\.? 2026$/);
+    expect(formatTimestampSmart(sample.getTime(), 2026, "en")).toBe("Dec 8");
+    expect(formatTimestampSmart(sample.getTime(), 2025, "en")).toBe("Dec 8, 2026");
+    expect(formatTimestampSmart(0, 2026, "ru")).toBe("—");
+
+    expect(formatTodayHeader(sample, "ru")).toBe("Вторник, 8 декабря");
+    expect(formatTodayHeader(sample, "en")).toBe("Tuesday, Dec 8");
   });
 });

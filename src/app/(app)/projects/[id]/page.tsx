@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { ArrowLeft, CheckCircle2, Trash2 } from "lucide-react";
+import { ArrowLeft, CheckCircle2, Trash2, Wallet } from "lucide-react";
 import { CloseProjectDialog } from "@/components/close-project-dialog";
 import { ConfirmButton } from "@/components/confirm-button";
 import { DueDate } from "@/components/due-date";
@@ -106,6 +106,7 @@ export default async function ProjectDetailPage({ params }: { params: Promise<{ 
   const effectiveRate =
     project.billingType === "FIXED" ? effectiveHourlyRateMinor(earnedMinor, hours) : null;
   const readyToClose = !archived && project.status === "DELIVERY" && debtMinor <= 0;
+  const awaitingPaymentDelivery = !archived && project.status === "DELIVERY" && debtMinor > 0;
 
   const deleteDetails = [
     {
@@ -237,7 +238,7 @@ export default async function ProjectDetailPage({ params }: { params: Promise<{ 
   }
 
   return (
-    <div className="max-w-6xl min-w-0 space-y-4">
+    <div className="mx-auto max-w-6xl min-w-0 space-y-4">
       <Link
         href={backHref}
         className="inline-flex items-center gap-1 text-sm text-muted transition-colors hover:text-text"
@@ -305,7 +306,7 @@ export default async function ProjectDetailPage({ params }: { params: Promise<{ 
               projectTitle={project.title}
               currency={currency}
               debtMinor={debtMinor}
-              variant={project.status === "DELIVERY" ? "default" : "secondary"}
+              variant="secondary"
             />
           )}
           <ProjectMoreMenu
@@ -322,11 +323,12 @@ export default async function ProjectDetailPage({ params }: { params: Promise<{ 
       <ProjectStatusBar
         projectId={project.id}
         status={project.status}
+        createdAt={project.createdAt}
         statusChangedAt={project.statusChangedAt}
         disabled={archived}
       />
 
-      {/* Контекстная подсказка: проект на сдаче и оплачен */}
+      {/* Контекстная подсказка: проект на сдаче и оплачен / ждёт оплаты */}
       {readyToClose ? (
         <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-border border-l-2 border-l-success bg-surface px-4 py-3 text-sm">
           <div className="flex items-center gap-2">
@@ -341,6 +343,33 @@ export default async function ProjectDetailPage({ params }: { params: Promise<{ 
             variant="default"
           />
         </div>
+      ) : awaitingPaymentDelivery ? (
+        <div
+          className={cn(
+            "flex flex-wrap items-center justify-between gap-3 rounded-xl border border-border border-l-2 bg-surface px-4 py-3 text-sm",
+            overdue ? "border-l-danger" : "border-l-accent",
+          )}
+        >
+          <div className="flex flex-wrap items-center gap-2">
+            <Wallet className={cn("h-4 w-4 shrink-0", overdue ? "text-danger" : "text-muted")} />
+            <span>
+              {t.awaitingPaymentBannerPrefix}{" "}
+              <Money
+                minor={debtMinor}
+                currency={currency}
+                className={cn("font-semibold", overdue ? "text-danger" : "text-text")}
+              />
+            </span>
+          </div>
+          <CloseProjectDialog
+            projectId={project.id}
+            projectTitle={project.title}
+            currency={currency}
+            debtMinor={debtMinor}
+            variant="default"
+            label={t.payAndCloseAction}
+          />
+        </div>
       ) : null}
 
       {/* Двухколоночная рабочая сетка: слева Деньги (7/12), справа Производство (5/12) */}
@@ -348,7 +377,8 @@ export default async function ProjectDetailPage({ params }: { params: Promise<{ 
         <Card className="min-w-0 border-l-2 border-l-accent lg:col-span-7">
           <CardHeader className="flex flex-wrap items-center justify-between gap-2">
             <CardTitle className="flex items-center gap-2">
-              {t.moneyTitle} <PaymentStateBadge state={paymentState} />
+              {t.moneyTitle}{" "}
+              <PaymentStateBadge state={paymentState} overdue={overdue && billable} />
             </CardTitle>
             <div className="flex flex-wrap gap-2">
               <ExtraDialog projectId={project.id} />
@@ -357,7 +387,7 @@ export default async function ProjectDetailPage({ params }: { params: Promise<{ 
                 projectId={project.id}
                 prefillAmount={debtMinor > 0 ? debtMinor : undefined}
                 triggerLabel={debtMinor > 0 ? t.paidButton : dict.dialogs.payment.addButton}
-                triggerVariant={debtMinor > 0 ? "default" : "secondary"}
+                triggerVariant={debtMinor > 0 && !awaitingPaymentDelivery ? "default" : "secondary"}
               />
             </div>
           </CardHeader>
@@ -376,7 +406,7 @@ export default async function ProjectDetailPage({ params }: { params: Promise<{ 
                 <Money
                   minor={paidMinor}
                   currency={project.currency}
-                  className="font-semibold text-success"
+                  className={cn("font-semibold", paidMinor > 0 ? "text-success" : "text-muted")}
                 />
               </div>
               <div>
@@ -397,7 +427,9 @@ export default async function ProjectDetailPage({ params }: { params: Promise<{ 
                     debtMinor < 0
                       ? "text-success"
                       : debtMinor > 0 && billable
-                        ? "text-danger"
+                        ? overdue
+                          ? "text-danger"
+                          : "text-text"
                         : "text-muted",
                   )}
                 />
@@ -432,12 +464,12 @@ export default async function ProjectDetailPage({ params }: { params: Promise<{ 
               {billingLine}
             </div>
 
-            {/* Доплаты */}
-            <div className="space-y-1.5">
-              <p className="text-xs font-medium tracking-wide text-muted uppercase">
-                {t.extrasHeading}
-              </p>
-              {extras.length > 0 ? (
+            {/* Доплаты (показываем секцию только когда есть хотя бы одна доплата) */}
+            {extras.length > 0 ? (
+              <div className="space-y-1.5">
+                <p className="text-xs font-medium tracking-wide text-muted uppercase">
+                  {t.extrasHeading}
+                </p>
                 <div className="divide-y divide-border rounded-lg border border-border">
                   {extras.map((extra) => (
                     <div
@@ -476,10 +508,8 @@ export default async function ProjectDetailPage({ params }: { params: Promise<{ 
                     </div>
                   ))}
                 </div>
-              ) : (
-                <p className="text-sm text-muted">{t.extrasEmpty}.</p>
-              )}
-            </div>
+              </div>
+            ) : null}
 
             {/* Платежи */}
             <div className="space-y-1.5">
@@ -557,7 +587,7 @@ export default async function ProjectDetailPage({ params }: { params: Promise<{ 
               <CardTitle>{t.scheduleTitle}</CardTitle>
             </CardHeader>
             <CardContent className="space-y-3 text-sm">
-              <div className="grid grid-cols-2 gap-3">
+              <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2 sm:gap-3">
                 <div>
                   <p className="text-xs text-muted">{t.deadlineRow}</p>
                   <div className="mt-0.5">
@@ -611,27 +641,35 @@ export default async function ProjectDetailPage({ params }: { params: Promise<{ 
             </CardContent>
           </Card>
 
-          <Card>
-            <CardHeader className="flex items-center justify-between">
-              <CardTitle>{t.hoursTitle}</CardTitle>
-              <TimeEntryDialog projects={projectOptions} projectId={project.id} />
-            </CardHeader>
-            <CardContent>
-              <div className="mb-2 flex flex-wrap items-baseline justify-between gap-2 text-xs text-muted">
-                <span>
-                  {t.totalHoursLabel} {pluralHours(hours, locale)}
-                </span>
-                {effectiveRate != null ? (
-                  <span title={t.effectiveRateTitle}>
-                    ≈ <Money minor={effectiveRate} currency={currency} />
-                    {t.effectiveRateUnit}
-                  </span>
-                ) : null}
+          {timeEntries.length === 0 ? (
+            <Card>
+              <div className="flex items-center justify-between gap-3 px-4 py-3">
+                <div className="flex min-w-0 items-baseline gap-2">
+                  <h2 className="text-sm font-medium text-text">{t.hoursTitle}</h2>
+                  <span className="truncate text-xs text-muted">· {t.hoursEmptyShort}</span>
+                </div>
+                <TimeEntryDialog projects={projectOptions} projectId={project.id} />
               </div>
+            </Card>
+          ) : (
+            <Card>
+              <CardHeader className="flex items-center justify-between">
+                <CardTitle>{t.hoursTitle}</CardTitle>
+                <TimeEntryDialog projects={projectOptions} projectId={project.id} />
+              </CardHeader>
+              <CardContent>
+                <div className="mb-2 flex flex-wrap items-baseline justify-between gap-2 text-xs text-muted">
+                  <span>
+                    {t.totalHoursLabel} {pluralHours(hours, locale)}
+                  </span>
+                  {effectiveRate != null ? (
+                    <span title={t.effectiveRateTitle}>
+                      ≈ <Money minor={effectiveRate} currency={currency} />
+                      {t.effectiveRateUnit}
+                    </span>
+                  ) : null}
+                </div>
 
-              {timeEntries.length === 0 ? (
-                <p className="text-sm text-muted">{t.hoursEmpty}.</p>
-              ) : (
                 <div className="space-y-0.5">
                   {timeEntries.map((entry) => (
                     <div
@@ -680,19 +718,27 @@ export default async function ProjectDetailPage({ params }: { params: Promise<{ 
                     </div>
                   ))}
                 </div>
-              )}
-            </CardContent>
-          </Card>
+              </CardContent>
+            </Card>
+          )}
 
-          <Card>
-            <CardHeader className="flex items-center justify-between">
-              <CardTitle>{t.revisionsTitle}</CardTitle>
-              <RevisionDialog projectId={project.id} nextRound={nextRound} />
-            </CardHeader>
-            <CardContent>
-              {revisions.length === 0 ? (
-                <p className="text-sm text-muted">{t.revisionsEmpty}.</p>
-              ) : (
+          {revisions.length === 0 ? (
+            <Card>
+              <div className="flex items-center justify-between gap-3 px-4 py-3">
+                <div className="flex min-w-0 items-baseline gap-2">
+                  <h2 className="text-sm font-medium text-text">{t.revisionsTitle}</h2>
+                  <span className="truncate text-xs text-muted">· {t.revisionsEmptyShort}</span>
+                </div>
+                <RevisionDialog projectId={project.id} nextRound={nextRound} />
+              </div>
+            </Card>
+          ) : (
+            <Card>
+              <CardHeader className="flex items-center justify-between">
+                <CardTitle>{t.revisionsTitle}</CardTitle>
+                <RevisionDialog projectId={project.id} nextRound={nextRound} />
+              </CardHeader>
+              <CardContent>
                 <div className="space-y-0.5">
                   {revisions.map((revision) => (
                     <div
@@ -739,9 +785,9 @@ export default async function ProjectDetailPage({ params }: { params: Promise<{ 
                     </div>
                   ))}
                 </div>
-              )}
-            </CardContent>
-          </Card>
+              </CardContent>
+            </Card>
+          )}
 
           <ProjectNotesCard projectId={project.id} initialNotes={project.notes} />
         </div>

@@ -1,6 +1,6 @@
 "use client";
 
-import { useRef, useState, useTransition } from "react";
+import { useEffect, useRef, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { Minus, Plus } from "lucide-react";
 import { toast } from "sonner";
@@ -27,32 +27,50 @@ export function ProjectUnits({
   const router = useRouter();
   const { locale, dict } = useI18n();
   const p = dict.projectDetail;
+  const [optimisticDone, setOptimisticDone] = useState(done);
   const [editing, setEditing] = useState(false);
   const [draft, setDraft] = useState(String(done));
-  const [pending, startTransition] = useTransition();
+  const [, startTransition] = useTransition();
   const skipBlurRef = useRef(false);
+  const seqRef = useRef(0);
+
+  useEffect(() => {
+    setOptimisticDone(done);
+  }, [done]);
 
   if (total == null || total <= 0) return null;
 
   const totalCount = total;
-  const percent = Math.min(100, Math.round((done / totalCount) * 100));
+  const percent = Math.min(100, Math.round((optimisticDone / totalCount) * 100));
 
   function set(next: number) {
+    const clamped = Math.max(0, Math.min(next, totalCount));
+    if (clamped === optimisticDone) return;
+
+    const seq = ++seqRef.current;
+    setOptimisticDone(clamped);
+
     const formData = new FormData();
     formData.set("projectId", projectId);
-    formData.set("unitsDone", String(next));
+    formData.set("unitsDone", String(clamped));
 
     startTransition(async () => {
       try {
         const result = await setProjectUnitsDone(formData);
-        if (result.ok) router.refresh();
-        else if (isAuthExpiredResult(result)) {
+        if (seq !== seqRef.current) return;
+        if (result.ok) {
+          router.refresh();
+        } else if (isAuthExpiredResult(result)) {
+          setOptimisticDone(done);
           toast.error(result.error);
           redirectToLogin();
         } else {
+          setOptimisticDone(done);
           toast.error(result.error);
         }
       } catch {
+        if (seq !== seqRef.current) return;
+        setOptimisticDone(done);
         if (await redirectIfUnauthenticated(locale)) return;
         toast.error(p.unitsError);
       }
@@ -60,8 +78,7 @@ export function ProjectUnits({
   }
 
   function startEdit() {
-    if (pending) return;
-    setDraft(String(done));
+    setDraft(String(optimisticDone));
     setEditing(true);
   }
 
@@ -70,7 +87,7 @@ export function ProjectUnits({
     setEditing(false);
     if (!/^\d+$/.test(trimmed)) return;
     const next = Math.max(0, Math.min(Number(trimmed), totalCount));
-    if (next !== done) set(next);
+    if (next !== optimisticDone) set(next);
   }
 
   return (
@@ -116,11 +133,10 @@ export function ProjectUnits({
               <button
                 type="button"
                 onClick={startEdit}
-                disabled={pending}
                 title={p.unitsClickToEdit}
                 className="rounded px-1 tabular text-text hover:bg-surface-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
               >
-                {done}
+                {optimisticDone}
               </button>
               {p.unitsOf(totalCount)}
             </span>
@@ -130,8 +146,8 @@ export function ProjectUnits({
           <Button
             variant="ghost"
             size="sm"
-            onClick={() => set(done - 1)}
-            disabled={pending || done <= 0}
+            onClick={() => set(optimisticDone - 1)}
+            disabled={optimisticDone <= 0}
             aria-label={p.unitsDecreaseLabel}
             title="−1"
           >
@@ -140,8 +156,8 @@ export function ProjectUnits({
           <Button
             variant="ghost"
             size="sm"
-            onClick={() => set(done + 1)}
-            disabled={pending || done >= totalCount}
+            onClick={() => set(optimisticDone + 1)}
+            disabled={optimisticDone >= totalCount}
             aria-label={p.unitsIncreaseLabel}
             title="+1"
           >

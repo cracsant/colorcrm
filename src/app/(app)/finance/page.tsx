@@ -1,20 +1,20 @@
 import Link from "next/link";
 import { BarChart3, Download, Trash2, Wallet } from "lucide-react";
 import { AutoSubmitForm } from "@/components/auto-submit-form";
+import { CloseProjectDialog } from "@/components/close-project-dialog";
 import { ConfirmButton } from "@/components/confirm-button";
 import { EmptyState } from "@/components/empty-state";
 import { PaymentDialog } from "@/components/forms/payment-dialog";
 import { Money } from "@/components/money";
 import { MonthSwitcher } from "@/components/month-switcher";
 import { PageHeader } from "@/components/page-header";
-import { Badge } from "@/components/ui/badge";
 import { buttonVariants } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Select } from "@/components/ui/input";
 import { Table, Td, Th, Thead, Tr } from "@/components/ui/table";
 import { YearSummary } from "@/components/year-summary";
 import { deletePayment } from "@/lib/actions/payments";
-import { getPaymentMethodLabel } from "@/lib/constants";
+import { getPaymentMethodLabel, getShortProjectStatusLabel } from "@/lib/constants";
 import {
   currentMonthIso,
   formatDateSmart,
@@ -28,6 +28,15 @@ import { getFinance, getPaymentYears, getYearTotals } from "@/lib/queries/financ
 import { getProjectOptions } from "@/lib/queries/projects";
 import { buildQuery } from "@/lib/url";
 import { cn } from "@/lib/utils";
+
+const STATUS_DOT: Record<string, string> = {
+  DISCUSSION: "bg-muted",
+  AWAITING_MATERIAL: "bg-warning",
+  IN_PROGRESS: "bg-accent",
+  REVIEW: "bg-warning",
+  REVISIONS: "bg-warning",
+  DELIVERY: "bg-success",
+};
 
 export default async function FinancePage({
   searchParams,
@@ -80,7 +89,7 @@ export default async function FinancePage({
   const monthLabel = formatMonthLabel(month, locale);
 
   return (
-    <div className="max-w-6xl">
+    <div className="mx-auto max-w-6xl min-w-0">
       <PageHeader
         title={t.title}
         description={t.description}
@@ -156,9 +165,12 @@ export default async function FinancePage({
       </div>
 
       {tab === "year" ? (
-        <div className="space-y-4">
-          <div className="flex items-center justify-between gap-2">
-            <h2 className="text-sm font-semibold">{t.yearSummaryCardTitle}</h2>
+        <YearSummary
+          year={year}
+          totals={yearRows}
+          currentMonth={highlightMonth}
+          currencyFilter={currency}
+          headerAction={
             <AutoSubmitForm
               key={`year:${year}:${currency ?? ""}`}
               className="flex items-center gap-2"
@@ -169,7 +181,7 @@ export default async function FinancePage({
                 name="year"
                 defaultValue={String(year)}
                 aria-label={t.yearSelectLabel}
-                className="w-28"
+                className="h-8 w-28 text-xs"
               >
                 {years.map((item) => (
                   <option key={item} value={item}>
@@ -178,15 +190,8 @@ export default async function FinancePage({
                 ))}
               </Select>
             </AutoSubmitForm>
-          </div>
-
-          <YearSummary
-            year={year}
-            totals={yearRows}
-            currentMonth={highlightMonth}
-            currencyFilter={currency}
-          />
-        </div>
+          }
+        />
       ) : (
         <div className="space-y-6">
           {/* 1. Сводка месяца с локальным переключением месяца */}
@@ -198,61 +203,127 @@ export default async function FinancePage({
 
             {currencies.length > 0 ? (
               <>
-                <div className="grid gap-3 md:grid-cols-3">
-                  {currencies.map((item) => (
-                    <Card key={item}>
-                      <CardHeader className="pt-3 pb-2">
-                        <CardTitle className="text-xs tracking-wide text-muted uppercase">
-                          {item}
-                        </CardTitle>
-                      </CardHeader>
-                      <CardContent className="space-y-3 pt-2">
-                        <div>
-                          <p className="text-xs text-muted">{t.receivedLabel}</p>
-                          <Money
-                            minor={received[item] ?? 0}
-                            currency={item}
-                            className="mt-0.5 block text-xl font-semibold text-success"
-                          />
-                        </div>
-                        <div className="space-y-1.5 border-t border-border pt-2.5 text-sm">
-                          <div className="flex items-baseline justify-between">
-                            <span className="text-muted">{t.taxNpdLabel}</span>
-                            <Money minor={tax[item] ?? 0} currency={item} className="font-medium" />
-                          </div>
-                          <div className="flex items-baseline justify-between">
-                            <span className="text-muted">{t.expectedDebtLabel}</span>
+                {currencies.length === 1 ? (
+                  (() => {
+                    const item = currencies[0];
+                    const rec = received[item] ?? 0;
+                    const expected = (debts[item]?.total ?? 0) - (debts[item]?.overdue ?? 0);
+                    const ov = debts[item]?.overdue ?? 0;
+                    return (
+                      <div className="overflow-hidden rounded-xl border border-border bg-surface shadow-[inset_0_1px_0_rgba(255,255,255,0.03)]">
+                        <div className="grid grid-cols-2 divide-y divide-border/70 max-lg:[&>*:nth-child(odd)]:border-r max-lg:[&>*:nth-child(odd)]:border-border/70 lg:grid-cols-4 lg:divide-x lg:divide-y-0">
+                          <div className="min-w-0 px-4 py-3.5">
+                            <p className="text-xs text-muted">{t.receivedLabel}</p>
                             <Money
-                              minor={(debts[item]?.total ?? 0) - (debts[item]?.overdue ?? 0)}
-                              currency={item}
-                            />
-                          </div>
-                          <div className="flex items-baseline justify-between">
-                            <span className="text-muted">{t.overdueLabel}</span>
-                            <Money
-                              minor={debts[item]?.overdue ?? 0}
+                              minor={rec}
                               currency={item}
                               className={cn(
-                                "font-medium",
-                                (debts[item]?.overdue ?? 0) > 0 ? "text-danger" : "text-muted",
+                                "mt-1 block text-xl font-semibold tracking-tight",
+                                rec > 0 ? "text-success" : "text-muted",
                               )}
                             />
                           </div>
-                          {(debts[item]?.total ?? 0) > 0 ? (
-                            <div className="flex items-baseline justify-between border-t border-border/60 pt-1.5">
-                              <span className="text-muted">{t.totalDebtRow}</span>
+                          <div className="min-w-0 px-4 py-3.5">
+                            <p className="text-xs text-muted">{t.taxNpdLabel}</p>
+                            <Money
+                              minor={tax[item] ?? 0}
+                              currency={item}
+                              className="mt-1 block text-xl font-semibold tracking-tight text-text"
+                            />
+                          </div>
+                          <div className="min-w-0 px-4 py-3.5">
+                            <p className="text-xs text-muted">{t.expectedDebtLabel}</p>
+                            <Money
+                              minor={expected}
+                              currency={item}
+                              className={cn(
+                                "mt-1 block text-xl font-semibold tracking-tight",
+                                expected > 0 ? "text-text" : "text-muted",
+                              )}
+                            />
+                          </div>
+                          <div className="min-w-0 px-4 py-3.5">
+                            <p className="text-xs text-muted">{t.overdueLabel}</p>
+                            <Money
+                              minor={ov}
+                              currency={item}
+                              className={cn(
+                                "mt-1 block text-xl font-semibold tracking-tight",
+                                ov > 0 ? "text-danger" : "text-muted",
+                              )}
+                            />
+                          </div>
+                        </div>
+                      </div>
+                    );
+                  })()
+                ) : (
+                  <div className="grid gap-3 md:grid-cols-2 lg:grid-cols-3">
+                    {currencies.map((item) => {
+                      const rec = received[item] ?? 0;
+                      return (
+                        <Card key={item}>
+                          <CardHeader className="pt-3 pb-2">
+                            <CardTitle className="text-xs tracking-wide text-muted uppercase">
+                              {item}
+                            </CardTitle>
+                          </CardHeader>
+                          <CardContent className="space-y-3 pt-2">
+                            <div>
+                              <p className="text-xs text-muted">{t.receivedLabel}</p>
                               <Money
-                                minor={debts[item]?.total ?? 0}
+                                minor={rec}
                                 currency={item}
-                                className="font-medium"
+                                className={cn(
+                                  "mt-0.5 block text-xl font-semibold",
+                                  rec > 0 ? "text-success" : "text-muted",
+                                )}
                               />
                             </div>
-                          ) : null}
-                        </div>
-                      </CardContent>
-                    </Card>
-                  ))}
-                </div>
+                            <div className="space-y-1.5 border-t border-border pt-2.5 text-sm">
+                              <div className="flex items-baseline justify-between">
+                                <span className="text-muted">{t.taxNpdLabel}</span>
+                                <Money
+                                  minor={tax[item] ?? 0}
+                                  currency={item}
+                                  className="font-medium"
+                                />
+                              </div>
+                              <div className="flex items-baseline justify-between">
+                                <span className="text-muted">{t.expectedDebtLabel}</span>
+                                <Money
+                                  minor={(debts[item]?.total ?? 0) - (debts[item]?.overdue ?? 0)}
+                                  currency={item}
+                                />
+                              </div>
+                              <div className="flex items-baseline justify-between">
+                                <span className="text-muted">{t.overdueLabel}</span>
+                                <Money
+                                  minor={debts[item]?.overdue ?? 0}
+                                  currency={item}
+                                  className={cn(
+                                    "font-medium",
+                                    (debts[item]?.overdue ?? 0) > 0 ? "text-danger" : "text-muted",
+                                  )}
+                                />
+                              </div>
+                              {(debts[item]?.total ?? 0) > 0 ? (
+                                <div className="flex items-baseline justify-between border-t border-border/60 pt-1.5">
+                                  <span className="text-muted">{t.totalDebtRow}</span>
+                                  <Money
+                                    minor={debts[item]?.total ?? 0}
+                                    currency={item}
+                                    className="font-medium"
+                                  />
+                                </div>
+                              ) : null}
+                            </div>
+                          </CardContent>
+                        </Card>
+                      );
+                    })}
+                  </div>
+                )}
 
                 <p className="text-xs text-muted">{t.monthSummaryFootnote}</p>
               </>
@@ -290,6 +361,8 @@ export default async function FinancePage({
                   <>
                     <div className="space-y-2.5 md:hidden">
                       {debtors.map((row) => {
+                        const isDelivery =
+                          row.project.archivedAt == null && row.project.status === "DELIVERY";
                         const dialogProjects = paymentProjectIds.has(row.project.id)
                           ? paymentProjects
                           : [
@@ -301,6 +374,14 @@ export default async function FinancePage({
                                 debtMinor: row.debtMinor,
                               },
                             ];
+                        const statusLabel =
+                          row.project.archivedAt != null
+                            ? pd.badgeCompleted
+                            : getShortProjectStatusLabel(row.project.status, locale);
+                        const statusDot =
+                          row.project.archivedAt != null
+                            ? "bg-success/70"
+                            : (STATUS_DOT[row.project.status] ?? "bg-muted");
                         return (
                           <div
                             key={row.project.id}
@@ -308,26 +389,32 @@ export default async function FinancePage({
                           >
                             <div className="flex items-start justify-between gap-2.5">
                               <div className="min-w-0 flex-1">
-                                <div className="flex flex-wrap items-center gap-1.5">
-                                  <Link
-                                    href={`/projects/${row.project.id}`}
-                                    className="break-words text-sm font-medium leading-snug hover:text-accent"
-                                  >
-                                    {row.project.title}
-                                  </Link>
-                                  {row.project.archivedAt != null ? (
-                                    <Badge variant="default">{pd.badgeCompleted}</Badge>
-                                  ) : null}
-                                </div>
-                                <p className="mt-0.5 text-xs text-muted">
-                                  {row.project.clientName ?? dict.common.noClient}
+                                <Link
+                                  href={`/projects/${row.project.id}`}
+                                  className="block break-words text-sm font-medium leading-snug hover:text-accent"
+                                >
+                                  {row.project.title}
+                                </Link>
+                                <p className="mt-0.5 flex flex-wrap items-center gap-x-1.5 text-xs text-muted">
+                                  <span>{row.project.clientName ?? dict.common.noClient}</span>
+                                  <span>·</span>
+                                  <span className="inline-flex items-center gap-1">
+                                    <span
+                                      aria-hidden="true"
+                                      className={cn("h-1.5 w-1.5 rounded-full", statusDot)}
+                                    />
+                                    {statusLabel}
+                                  </span>
                                 </p>
                               </div>
 
                               <Money
                                 minor={row.debtMinor}
                                 currency={row.project.currency}
-                                className="shrink-0 whitespace-nowrap text-sm font-semibold text-danger"
+                                className={cn(
+                                  "shrink-0 whitespace-nowrap text-sm font-semibold",
+                                  row.overdue ? "text-danger" : "text-text",
+                                )}
                               />
                             </div>
 
@@ -342,13 +429,25 @@ export default async function FinancePage({
                                   ? `${t.overduePrefix} ${pluralDays(row.overdueDays, locale)}`
                                   : t.noDelayLabel}
                               </span>
-                              <PaymentDialog
-                                projects={dialogProjects}
-                                defaultProjectId={row.project.id}
-                                defaultCurrency={row.project.currency}
-                                prefillAmount={row.debtMinor}
-                                triggerLabel={dict.dashboard.paidButton}
-                              />
+                              {isDelivery ? (
+                                <CloseProjectDialog
+                                  projectId={row.project.id}
+                                  projectTitle={row.project.title}
+                                  currency={row.project.currency}
+                                  debtMinor={row.debtMinor}
+                                  compact
+                                  compactLabel={dict.dashboard.paymentButton}
+                                  className="h-8 px-3 text-xs"
+                                />
+                              ) : (
+                                <PaymentDialog
+                                  projects={dialogProjects}
+                                  defaultProjectId={row.project.id}
+                                  defaultCurrency={row.project.currency}
+                                  prefillAmount={row.debtMinor}
+                                  triggerLabel={dict.dashboard.paymentButton}
+                                />
+                              )}
                             </div>
                           </div>
                         );
@@ -361,6 +460,7 @@ export default async function FinancePage({
                           <tr>
                             <Th>{t.colProject}</Th>
                             <Th>{t.colClient}</Th>
+                            <Th>{t.colStatus}</Th>
                             <Th>{dict.dialogs.project.currencyLabel}</Th>
                             <Th className="text-right">{t.colDebt}</Th>
                             <Th className="text-right">{t.overdueDaysCol}</Th>
@@ -368,61 +468,92 @@ export default async function FinancePage({
                           </tr>
                         </Thead>
                         <tbody>
-                          {debtors.map((row) => (
-                            <Tr key={row.project.id}>
-                              <Td>
-                                <Link
-                                  href={`/projects/${row.project.id}`}
-                                  className="font-medium hover:text-accent"
+                          {debtors.map((row) => {
+                            const isDelivery =
+                              row.project.archivedAt == null && row.project.status === "DELIVERY";
+                            const statusLabel =
+                              row.project.archivedAt != null
+                                ? pd.badgeCompleted
+                                : getShortProjectStatusLabel(row.project.status, locale);
+                            const statusDot =
+                              row.project.archivedAt != null
+                                ? "bg-success/70"
+                                : (STATUS_DOT[row.project.status] ?? "bg-muted");
+                            return (
+                              <Tr key={row.project.id}>
+                                <Td>
+                                  <Link
+                                    href={`/projects/${row.project.id}`}
+                                    className="font-medium hover:text-accent"
+                                  >
+                                    {row.project.title}
+                                  </Link>
+                                </Td>
+                                <Td className="text-muted">{row.project.clientName ?? "—"}</Td>
+                                <Td className="whitespace-nowrap">
+                                  <span className="inline-flex items-center gap-1.5 text-xs text-muted">
+                                    <span
+                                      aria-hidden="true"
+                                      className={cn("h-1.5 w-1.5 shrink-0 rounded-full", statusDot)}
+                                    />
+                                    <span>{statusLabel}</span>
+                                  </span>
+                                </Td>
+                                <Td className="text-muted">{row.project.currency}</Td>
+                                <Td className="text-right">
+                                  <Money
+                                    minor={row.debtMinor}
+                                    currency={row.project.currency}
+                                    className={cn(
+                                      "font-medium",
+                                      row.overdue ? "text-danger" : "text-text",
+                                    )}
+                                  />
+                                </Td>
+                                <Td
+                                  className={cn(
+                                    "text-right",
+                                    row.overdue ? "font-medium text-danger" : "text-muted",
+                                  )}
                                 >
-                                  {row.project.title}
-                                </Link>
-                                {row.project.archivedAt != null ? (
-                                  <Badge variant="default" className="ml-2">
-                                    {pd.badgeCompleted}
-                                  </Badge>
-                                ) : null}
-                              </Td>
-                              <Td className="text-muted">{row.project.clientName ?? "—"}</Td>
-                              <Td className="text-muted">{row.project.currency}</Td>
-                              <Td className="text-right">
-                                <Money
-                                  minor={row.debtMinor}
-                                  currency={row.project.currency}
-                                  className="font-medium text-danger"
-                                />
-                              </Td>
-                              <Td
-                                className={cn(
-                                  "text-right",
-                                  row.overdue ? "font-medium text-danger" : "text-muted",
-                                )}
-                              >
-                                {row.overdue ? pluralDays(row.overdueDays, locale) : "—"}
-                              </Td>
-                              <Td className="text-right">
-                                <PaymentDialog
-                                  projects={
-                                    paymentProjectIds.has(row.project.id)
-                                      ? paymentProjects
-                                      : [
-                                          ...paymentProjects,
-                                          {
-                                            id: row.project.id,
-                                            title: row.project.title,
-                                            currency: row.project.currency,
-                                            debtMinor: row.debtMinor,
-                                          },
-                                        ]
-                                  }
-                                  defaultProjectId={row.project.id}
-                                  defaultCurrency={row.project.currency}
-                                  prefillAmount={row.debtMinor}
-                                  triggerLabel={dict.dashboard.paidButton}
-                                />
-                              </Td>
-                            </Tr>
-                          ))}
+                                  {row.overdue ? pluralDays(row.overdueDays, locale) : "—"}
+                                </Td>
+                                <Td className="text-right">
+                                  {isDelivery ? (
+                                    <CloseProjectDialog
+                                      projectId={row.project.id}
+                                      projectTitle={row.project.title}
+                                      currency={row.project.currency}
+                                      debtMinor={row.debtMinor}
+                                      compact
+                                      compactLabel={dict.dashboard.paymentButton}
+                                      className="h-8 px-3 text-xs"
+                                    />
+                                  ) : (
+                                    <PaymentDialog
+                                      projects={
+                                        paymentProjectIds.has(row.project.id)
+                                          ? paymentProjects
+                                          : [
+                                              ...paymentProjects,
+                                              {
+                                                id: row.project.id,
+                                                title: row.project.title,
+                                                currency: row.project.currency,
+                                                debtMinor: row.debtMinor,
+                                              },
+                                            ]
+                                      }
+                                      defaultProjectId={row.project.id}
+                                      defaultCurrency={row.project.currency}
+                                      prefillAmount={row.debtMinor}
+                                      triggerLabel={dict.dashboard.paymentButton}
+                                    />
+                                  )}
+                                </Td>
+                              </Tr>
+                            );
+                          })}
                         </tbody>
                       </Table>
                     </div>

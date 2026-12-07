@@ -80,12 +80,12 @@ function ProjectForm({
   const placeholderMoney = locale === "en" ? "0.00" : "0,00";
 
   return (
-    <form onSubmit={onSubmit} className="space-y-5">
+    <form onSubmit={onSubmit} className="space-y-4">
       {project ? <input type="hidden" name="id" value={project.id} /> : null}
 
-      <div className="space-y-3">
+      <div className="space-y-2.5">
         <SectionTitle>{d.sectionMain}</SectionTitle>
-        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
           <Field label={d.titleLabel} error={fieldErrors.title}>
             <Input
               name="title"
@@ -113,7 +113,7 @@ function ProjectForm({
           </Field>
         </div>
 
-        <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
           <Field label={d.typeLabel} error={fieldErrors.type}>
             <Select name="type" defaultValue={project?.type ?? "AD"}>
               {PROJECT_TYPES.map((type) => (
@@ -148,9 +148,9 @@ function ProjectForm({
         </div>
       </div>
 
-      <div className="space-y-3">
+      <div className="space-y-2.5">
         <SectionTitle>{d.sectionBilling}</SectionTitle>
-        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
           <Field label={d.billingLabel} error={fieldErrors.billingType}>
             <Select
               name="billingType"
@@ -200,9 +200,7 @@ function ProjectForm({
           ) : (
             <input type="hidden" name="fixedAmount" value="" />
           )}
-        </div>
 
-        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
           <Field label={d.entityTypeLabel} error={fieldErrors.entityType} hint={d.entityTaxHint}>
             <Select name="entityType" defaultValue={project?.entityType ?? "INDIVIDUAL"}>
               {ENTITY_TYPES.map((entity) => (
@@ -212,21 +210,12 @@ function ProjectForm({
               ))}
             </Select>
           </Field>
-          <Field label={d.durationLabel} error={fieldErrors.durationMinutes}>
-            <Input
-              name="durationMinutes"
-              type="number"
-              min={0}
-              placeholder={d.durationPlaceholder}
-              defaultValue={project?.durationMinutes ?? ""}
-            />
-          </Field>
         </div>
       </div>
 
-      <div className="space-y-3">
+      <div className="space-y-2.5">
         <SectionTitle>{d.sectionSchedule}</SectionTitle>
-        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
           <Field as="div" label={d.deadlineLabel} error={fieldErrors.deadline}>
             <div className="flex flex-col gap-2 sm:flex-row">
               <Select
@@ -234,7 +223,7 @@ function ProjectForm({
                 aria-label={d.deadlineModeAria}
                 value={deadlineMode}
                 onChange={(event) => setDeadlineMode(event.target.value)}
-                className="w-full shrink-0 sm:w-36"
+                className="w-full shrink-0 sm:w-32"
               >
                 {DATE_MODES.map((mode) => (
                   <option key={mode} value={mode}>
@@ -264,7 +253,7 @@ function ProjectForm({
                 aria-label={d.paymentModeAria}
                 value={paymentMode}
                 onChange={(event) => setPaymentMode(event.target.value)}
-                className="w-full shrink-0 sm:w-36"
+                className="w-full shrink-0 sm:w-32"
               >
                 {DATE_MODES.map((mode) => (
                   <option key={mode} value={mode}>
@@ -284,9 +273,9 @@ function ProjectForm({
         </div>
       </div>
 
-      <div className="space-y-3">
+      <div className="space-y-2.5">
         <SectionTitle>{d.sectionUnits}</SectionTitle>
-        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
           <Field label={d.unitsLabelLabel} error={fieldErrors.unitsLabel} hint={d.unitsLabelHint}>
             <Input
               name="unitsLabel"
@@ -303,12 +292,23 @@ function ProjectForm({
               defaultValue={project?.unitsTotal ?? ""}
             />
           </Field>
+          <Field label={d.durationLabel} error={fieldErrors.durationMinutes}>
+            <Input
+              name="durationMinutes"
+              type="number"
+              min={0}
+              placeholder={d.durationPlaceholder}
+              defaultValue={project?.durationMinutes ?? ""}
+            />
+          </Field>
         </div>
       </div>
 
       <Field label={d.notesLabel} error={fieldErrors.notes}>
         <Textarea
           name="notes"
+          rows={2}
+          className="min-h-16"
           defaultValue={project?.notes ?? ""}
           placeholder={d.notesPlaceholder}
         />
@@ -316,7 +316,7 @@ function ProjectForm({
 
       {error ? <p className="text-sm text-danger">{error}</p> : null}
 
-      <div className="flex justify-end gap-2 pt-2">
+      <div className="flex justify-end gap-2 pt-1">
         <Button type="button" variant="ghost" onClick={onClose}>
           {dict.common.cancel}
         </Button>

@@ -17,9 +17,7 @@ export function DueDate({
 
   if (mode === "FLOATING") {
     return (
-      <span className={cn("whitespace-nowrap text-xs text-muted", className)}>
-        {dict.domain.dueDate.floating}
-      </span>
+      <span className={cn("text-xs text-muted", className)}>{dict.domain.dueDate.floating}</span>
     );
   }
   if (mode !== "DATE" || !iso) return <span className="text-muted">{dict.common.none}</span>;
@@ -34,7 +32,7 @@ export function DueDate({
         : dict.domain.dueDate.inDays(pluralDays(days, locale));
 
   return (
-    <span className={cn("whitespace-nowrap text-xs", tone, className)}>
+    <span className={cn("text-xs leading-snug", tone, className)}>
       {formatDate(iso, locale)} · {suffix}
     </span>
   );

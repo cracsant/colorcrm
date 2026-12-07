@@ -11,7 +11,6 @@ import { Money } from "@/components/money";
 import { PageHeader } from "@/components/page-header";
 import { ProjectsKanban } from "@/components/projects-kanban";
 import { SortableTh } from "@/components/sortable-th";
-import { StatusAge } from "@/components/status-age";
 import { StatusBadge } from "@/components/status-badge";
 import { Badge } from "@/components/ui/badge";
 import { buttonVariants } from "@/components/ui/button";
@@ -172,12 +171,12 @@ export default async function ProjectsPage({
 
       {/* Единый тулбар: вкладки слева, переключатель вида справа (только для активных) */}
       <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
-        <div className="flex max-w-full gap-1 overflow-x-auto rounded-lg border border-border bg-surface p-1">
+        <div className="flex max-w-full gap-1 overflow-x-auto rounded-lg border border-border bg-surface p-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
           <Link
             href={`/projects${buildQuery({ q })}`}
             aria-current={tab === "active" ? "page" : undefined}
             className={cn(
-              "whitespace-nowrap rounded-md px-3 py-1 text-xs transition-colors",
+              "whitespace-nowrap rounded-md px-2.5 py-1 text-xs transition-colors sm:px-3",
               tab === "active"
                 ? "bg-surface-2 font-medium text-text shadow-[inset_0_1px_0_rgba(255,255,255,0.06)]"
                 : "text-muted hover:text-text",
@@ -189,7 +188,7 @@ export default async function ProjectsPage({
             href={`/projects${buildQuery({ tab: "completed", q })}`}
             aria-current={tab === "completed" ? "page" : undefined}
             className={cn(
-              "flex items-center gap-1 whitespace-nowrap rounded-md px-3 py-1 text-xs transition-colors",
+              "flex items-center gap-1 whitespace-nowrap rounded-md px-2.5 py-1 text-xs transition-colors sm:px-3",
               tab === "completed"
                 ? "bg-surface-2 font-medium text-text shadow-[inset_0_1px_0_rgba(255,255,255,0.06)]"
                 : "text-muted hover:text-text",
@@ -202,7 +201,7 @@ export default async function ProjectsPage({
             href={`/projects${buildQuery({ tab: "archive", q })}`}
             aria-current={tab === "archive" ? "page" : undefined}
             className={cn(
-              "flex items-center gap-1 whitespace-nowrap rounded-md px-3 py-1 text-xs transition-colors",
+              "flex items-center gap-1 whitespace-nowrap rounded-md px-2.5 py-1 text-xs transition-colors sm:px-3",
               tab === "archive"
                 ? "bg-surface-2 font-medium text-text shadow-[inset_0_1px_0_rgba(255,255,255,0.06)]"
                 : "text-muted hover:text-text",
@@ -421,11 +420,10 @@ export default async function ProjectsPage({
                     </div>
 
                     <div className="flex shrink-0 flex-col items-end gap-1">
-                      <StatusBadge status={row.project.status} />
                       {tab === "active" ? (
-                        <StatusAge since={row.project.statusChangedAt} />
+                        <StatusBadge status={row.project.status} />
                       ) : row.billable && row.debtMinor > 0 ? (
-                        <Badge variant="danger">{t.debtBadge}</Badge>
+                        <Badge variant={row.overdue ? "danger" : "default"}>{t.debtBadge}</Badge>
                       ) : null}
                     </div>
                   </div>
@@ -458,7 +456,13 @@ export default async function ProjectsPage({
                           <Money
                             minor={row.debtMinor}
                             currency={row.project.currency}
-                            className={row.billable ? "font-medium text-danger" : "text-muted"}
+                            className={
+                              row.billable
+                                ? row.overdue
+                                  ? "font-medium text-danger"
+                                  : "font-medium text-text"
+                                : "text-muted"
+                            }
                           />
                         </div>
                       ) : row.debtMinor < 0 ? (
@@ -524,7 +528,7 @@ export default async function ProjectsPage({
 
           {/* Десктопная таблица */}
           <div className="hidden md:block">
-            <Table>
+            <Table constrainHeight={false}>
               <Thead>
                 <tr>
                   <SortableTh
@@ -541,13 +545,15 @@ export default async function ProjectsPage({
                     activeDir={sortDir}
                     baseHref={sortBase}
                   />
-                  <SortableTh
-                    sortKey="status"
-                    label={t.colStatus}
-                    activeKey={sortKey}
-                    activeDir={sortDir}
-                    baseHref={sortBase}
-                  />
+                  {tab === "active" ? (
+                    <SortableTh
+                      sortKey="status"
+                      label={t.colStatus}
+                      activeKey={sortKey}
+                      activeDir={sortDir}
+                      baseHref={sortBase}
+                    />
+                  ) : null}
                   {tab === "active" ? (
                     <SortableTh
                       sortKey="deadline"
@@ -605,7 +611,7 @@ export default async function ProjectsPage({
                         {row.project.title}
                       </Link>
                       {tab !== "active" && row.billable && row.debtMinor > 0 ? (
-                        <Badge variant="danger" className="ml-2">
+                        <Badge variant={row.overdue ? "danger" : "default"} className="ml-2">
                           {t.debtBadge}
                         </Badge>
                       ) : null}
@@ -623,15 +629,18 @@ export default async function ProjectsPage({
                         "—"
                       )}
                     </Td>
-                    <Td>
-                      <StatusBadge status={row.project.status} />
-                      {tab === "active" ? (
-                        <StatusAge since={row.project.statusChangedAt} className="ml-2" />
-                      ) : null}
-                    </Td>
+                    {tab === "active" ? (
+                      <Td>
+                        <StatusBadge status={row.project.status} />
+                      </Td>
+                    ) : null}
                     <Td className="text-muted">
                       {tab === "active" ? (
-                        <DueDate iso={row.project.deadline} mode={row.project.deadlineMode} />
+                        <DueDate
+                          iso={row.project.deadline}
+                          mode={row.project.deadlineMode}
+                          className="whitespace-nowrap"
+                        />
                       ) : (
                         formatArchivedDate(row.project.archivedAt, locale)
                       )}
@@ -652,7 +661,13 @@ export default async function ProjectsPage({
                         <Money
                           minor={row.debtMinor}
                           currency={row.project.currency}
-                          className={row.billable ? "font-medium text-danger" : "text-muted"}
+                          className={
+                            row.billable
+                              ? row.overdue
+                                ? "font-medium text-danger"
+                                : "font-medium text-text"
+                              : "text-muted"
+                          }
                         />
                       ) : row.debtMinor < 0 ? (
                         <Money

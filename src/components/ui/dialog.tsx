@@ -112,7 +112,7 @@ export function Dialog({
   if (!open || !mounted) return null;
 
   return createPortal(
-    <div className="fixed inset-0 z-50 flex items-start justify-center overflow-y-auto px-3 pt-[max(0.75rem,env(safe-area-inset-top))] pb-[max(0.75rem,env(safe-area-inset-bottom))] sm:items-center sm:p-4">
+    <div className="fixed inset-0 z-50 flex items-center justify-center px-3 pt-[max(0.75rem,env(safe-area-inset-top))] pb-[max(0.75rem,env(safe-area-inset-bottom))] sm:p-4">
       <div
         className="fixed inset-0 animate-[fade-in_150ms_ease-out] bg-black/75 backdrop-blur-sm"
         onClick={() => onOpenChange(false)}
@@ -126,11 +126,11 @@ export function Dialog({
         aria-describedby={description ? descriptionId : undefined}
         tabIndex={-1}
         className={cn(
-          "relative z-10 my-3 w-full max-w-lg animate-[dialog-in_150ms_cubic-bezier(0.16,1,0.3,1)] rounded-2xl border border-border-strong bg-surface shadow-[0_24px_80px_-16px_rgba(0,0,0,0.85),inset_0_1px_0_rgba(255,255,255,0.06)] focus:outline-none sm:my-6",
+          "relative z-10 flex max-h-[calc(100dvh-1.5rem)] w-full max-w-lg flex-col overflow-hidden animate-[dialog-in_150ms_cubic-bezier(0.16,1,0.3,1)] rounded-2xl border border-border-strong bg-surface shadow-[0_24px_80px_-16px_rgba(0,0,0,0.85),inset_0_1px_0_rgba(255,255,255,0.06)] focus:outline-none sm:max-h-[calc(100dvh-2rem)]",
           className,
         )}
       >
-        <div className="flex items-start justify-between gap-4 border-b border-border/80 px-4 py-3.5 sm:px-5 sm:py-4">
+        <div className="flex shrink-0 items-start justify-between gap-4 border-b border-border/80 px-4 py-3 sm:px-5 sm:py-3.5">
           <div className="min-w-0">
             <h2 className="text-base font-semibold tracking-tight">{title}</h2>
             {description ? (
@@ -148,7 +148,9 @@ export function Dialog({
             <X className="h-4 w-4" />
           </button>
         </div>
-        <div className="px-4 py-3.5 sm:px-5 sm:py-4">{children}</div>
+        <div className="flex-1 overflow-y-auto overscroll-contain px-4 py-3.5 sm:px-5 sm:py-4">
+          {children}
+        </div>
       </div>
     </div>,
     document.body,

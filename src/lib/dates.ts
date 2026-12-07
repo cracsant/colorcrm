@@ -42,6 +42,34 @@ export function formatDateSmart(
     : format(date, "d MMM yyyy", { locale: ru });
 }
 
+/** Форматирует Unix ms в тот же короткий вид даты («8 дек.» / «Dec 8»). */
+export function formatTimestampSmart(
+  timestampMs: number,
+  currentYear: number = new Date().getFullYear(),
+  locale: Locale = "ru",
+): string {
+  if (!timestampMs) return "—";
+  const date = new Date(timestampMs);
+  if (Number.isNaN(date.getTime())) return "—";
+  if (locale === "en") {
+    return date.getFullYear() === currentYear
+      ? format(date, "MMM d", { locale: enUS })
+      : format(date, "MMM d, yyyy", { locale: enUS });
+  }
+  return date.getFullYear() === currentYear
+    ? format(date, "d MMM", { locale: ru })
+    : format(date, "d MMM yyyy", { locale: ru });
+}
+
+/** Живая дата для заголовка экрана «Сегодня»: «Вторник, 8 декабря» / «Tuesday, Dec 8». */
+export function formatTodayHeader(date: Date = new Date(), locale: Locale = "ru"): string {
+  if (locale === "en") {
+    return format(date, "EEEE, MMM d", { locale: enUS });
+  }
+  const raw = format(date, "EEEE, d MMMM", { locale: ru });
+  return raw.charAt(0).toUpperCase() + raw.slice(1);
+}
+
 /** Сдвиг месяца `YYYY-MM` на `delta` месяцев (например, -1 или +1). */
 export function shiftMonthIso(monthIso: string, delta: number): string {
   const match = /^(\d{4})-(\d{2})$/.exec(monthIso);

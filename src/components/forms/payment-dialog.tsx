@@ -46,6 +46,10 @@ function saveLastPaymentMethod(method: string): void {
 export type ProjectOption = {
   id: string;
   title: string;
+  clientName?: string | null;
+  status?: string;
+  archivedAt?: number | null;
+  archiveReason?: string | null;
   currency: string;
   group?: "active" | "debt" | "other";
   debtMinor?: number;

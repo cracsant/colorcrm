@@ -14,7 +14,7 @@ type BackupItem = {
   safety: boolean;
 };
 
-const INITIAL_VISIBLE = 10;
+const INITIAL_VISIBLE = 5;
 
 export function BackupList({ items }: { items: BackupItem[] }) {
   const { locale, dict } = useI18n();

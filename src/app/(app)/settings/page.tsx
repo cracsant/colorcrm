@@ -54,7 +54,7 @@ export default async function SettingsPage() {
   }));
 
   return (
-    <div className="max-w-4xl space-y-5">
+    <div className="mx-auto max-w-4xl min-w-0 space-y-5">
       <PageHeader title={t.title} description={t.description} />
 
       <div className="space-y-4">
@@ -84,7 +84,7 @@ export default async function SettingsPage() {
         <Card>
           <CardHeader>
             <CardTitle className="flex items-center gap-2">
-              <Languages className="h-4 w-4 text-accent" /> {t.languageCardTitle}
+              <Languages className="h-4 w-4 text-muted" /> {t.languageCardTitle}
             </CardTitle>
           </CardHeader>
           <CardContent className="flex flex-col gap-3 text-sm sm:flex-row sm:items-center sm:justify-between">
@@ -99,7 +99,7 @@ export default async function SettingsPage() {
         <Card>
           <CardHeader>
             <CardTitle className="flex items-center gap-2">
-              <Database className="h-4 w-4 text-accent" /> {t.dataCardTitle}
+              <Database className="h-4 w-4 text-muted" /> {t.dataCardTitle}
             </CardTitle>
           </CardHeader>
           <CardContent className="space-y-3 text-sm">
@@ -147,7 +147,7 @@ export default async function SettingsPage() {
           <Card>
             <CardHeader>
               <CardTitle className="flex items-center gap-2">
-                <ShieldCheck className="h-4 w-4 text-success" /> {t.securityCardTitle}
+                <ShieldCheck className="h-4 w-4 text-muted" /> {t.securityCardTitle}
               </CardTitle>
             </CardHeader>
             <CardContent className="space-y-3 text-sm">

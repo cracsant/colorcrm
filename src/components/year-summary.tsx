@@ -14,11 +14,13 @@ export function YearSummary({
   totals,
   currentMonth,
   currencyFilter,
+  headerAction,
 }: {
   year: number;
   totals: YearTotals[];
   currentMonth?: number;
   currencyFilter?: string;
+  headerAction?: React.ReactNode;
 }) {
   const { locale, dict } = useI18n();
   const f = dict.finance;
@@ -26,8 +28,9 @@ export function YearSummary({
   if (totals.length === 0) {
     return (
       <Card>
-        <CardHeader>
+        <CardHeader className="flex flex-wrap items-center justify-between gap-2">
           <CardTitle>{f.yearSummaryHeading(year)}</CardTitle>
+          {headerAction}
         </CardHeader>
         <CardContent>
           <p className="text-sm text-muted">{f.yearNoIncome(year)}</p>
@@ -38,8 +41,9 @@ export function YearSummary({
 
   return (
     <Card>
-      <CardHeader>
+      <CardHeader className="flex flex-wrap items-center justify-between gap-2">
         <CardTitle>{f.yearSummaryHeading(year)}</CardTitle>
+        {headerAction}
       </CardHeader>
       <CardContent className="space-y-6">
         {totals.map((row) => {

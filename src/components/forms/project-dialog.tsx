@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useId, useState } from "react";
+import { useId, useState } from "react";
 import { usePathname, useRouter } from "next/navigation";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
@@ -85,8 +85,8 @@ function ProjectForm({
 
       <div className="space-y-2.5">
         <SectionTitle>{d.sectionMain}</SectionTitle>
-        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-          <Field label={d.titleLabel} error={fieldErrors.title}>
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+          <Field label={d.titleLabel} error={fieldErrors.title} className="sm:col-span-2">
             <Input
               name="title"
               defaultValue={project?.title ?? ""}
@@ -331,7 +331,6 @@ function ProjectForm({
 export function ProjectDialog({
   project,
   clientSuggestions = [],
-  defaultOpen = false,
   open: controlledOpen,
   onOpenChange: controlledOnOpenChange,
   hideTrigger = false,
@@ -339,7 +338,6 @@ export function ProjectDialog({
 }: {
   project?: Project;
   clientSuggestions?: string[];
-  defaultOpen?: boolean;
   open?: boolean;
   onOpenChange?: (open: boolean) => void;
   hideTrigger?: boolean;
@@ -349,13 +347,9 @@ export function ProjectDialog({
   const pathname = usePathname();
   const { dict } = useI18n();
   const d = dict.dialogs.project;
-  const [uncontrolledOpen, setUncontrolledOpen] = useState(defaultOpen);
+  const [uncontrolledOpen, setUncontrolledOpen] = useState(false);
   const isControlled = controlledOpen !== undefined;
   const open = isControlled ? controlledOpen : uncontrolledOpen;
-
-  useEffect(() => {
-    if (defaultOpen && !isControlled) setUncontrolledOpen(true);
-  }, [defaultOpen, isControlled]);
 
   function handleOpenChange(nextOpen: boolean) {
     if (isControlled) {

@@ -23,8 +23,6 @@ import { daysUntil, todayISO } from "@/lib/dates";
 import { sortDebtors } from "@/lib/dashboard-logic";
 import { getAllPaymentsCached, getAllProjectsCached, groupBy } from "./helpers";
 
-export { effectiveDueDate };
-
 export type ProjectSummary = {
   project: Project;
   baseMinor: number;
@@ -201,7 +199,7 @@ export function getSidebarIndicators(): SidebarIndicators {
   return { activeProjects, urgentCount, overdueCount, burningCount };
 }
 
-export type ProjectFilters = {
+type ProjectFilters = {
   q?: string;
   status?: string;
   currency?: string;
@@ -299,7 +297,7 @@ export function listDebtors(): ProjectSummary[] {
   );
 }
 
-export type ProjectDetail = {
+type ProjectDetail = {
   project: Project;
   extras: ProjectExtra[];
   payments: Payment[];

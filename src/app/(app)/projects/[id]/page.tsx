@@ -232,6 +232,7 @@ export default async function ProjectDetailPage({ params }: { params: Promise<{ 
           ]}
           destructive
           variant="ghost"
+          successText={t.paymentDeletedToast}
         />
       </>
     );
@@ -605,9 +606,14 @@ export default async function ProjectDetailPage({ params }: { params: Promise<{ 
                         )}
                       >
                         {formatDateSmart(project.paymentDueDate, undefined, locale)}
-                        {overdue && billable
-                          ? ` · ${t.overdueBy(pluralDays(overdueDays, locale))}`
-                          : ""}
+                        {overdue && billable ? (
+                          <>
+                            {" · "}
+                            <span className="whitespace-nowrap">
+                              {t.overdueBy(pluralDays(overdueDays, locale))}
+                            </span>
+                          </>
+                        ) : null}
                       </span>
                     ) : project.paymentMode === "FLOATING" ? (
                       <span className="text-muted">{getDateModeLabel("FLOATING", locale)}</span>
@@ -621,9 +627,14 @@ export default async function ProjectDetailPage({ params }: { params: Promise<{ 
                         {t.paymentDueAsDeadline(
                           formatDateSmart(project.deadline, undefined, locale),
                         )}
-                        {overdue && billable
-                          ? ` · ${t.overdueBy(pluralDays(overdueDays, locale))}`
-                          : ""}
+                        {overdue && billable ? (
+                          <>
+                            {" · "}
+                            <span className="whitespace-nowrap">
+                              {t.overdueBy(pluralDays(overdueDays, locale))}
+                            </span>
+                          </>
+                        ) : null}
                       </span>
                     ) : (
                       <span className="text-muted">{t.paymentDueUnknown}</span>

@@ -11,6 +11,7 @@ import {
   verifyCredentials,
 } from "@/lib/auth";
 import { logMisconfiguredAuthOnce } from "@/lib/auth-server";
+import { readRequestBufferWithLimit } from "@/lib/http";
 import { getDictionary, getLocaleFromRequest, type Dictionary } from "@/lib/i18n";
 
 export const dynamic = "force-dynamic";
@@ -27,33 +28,54 @@ function formatRetryMessage(retryAfterSec: number, dict: Dictionary): string {
 async function parseCredentials(
   request: Request,
   dict: Dictionary,
-): Promise<{ ok: true; username: string; password: string } | { ok: false; error: string }> {
+): Promise<
+  { ok: true; username: string; password: string } | { ok: false; status: 400 | 413; error: string }
+> {
   const contentType = request.headers.get("content-type") ?? "";
+  const isJson = contentType.includes("application/json");
+  const isUrlEncoded = contentType.includes("application/x-www-form-urlencoded");
+  const isMultipart = contentType.includes("multipart/form-data");
+  if (!isJson && !isUrlEncoded && !isMultipart) {
+    return { ok: false, status: 400, error: dict.errors.invalidRequestFormat };
+  }
+
+  const read = await readRequestBufferWithLimit(request, MAX_LOGIN_BODY_BYTES);
+  if (!read.ok) {
+    if (read.reason === "too_large") {
+      return { ok: false, status: 413, error: dict.errors.bodyTooLarge };
+    }
+    return { ok: false, status: 400, error: dict.errors.invalidRequestFormat };
+  }
+
   try {
     let username = "";
     let password = "";
 
-    if (contentType.includes("application/json")) {
-      const body = (await request.json()) as Record<string, unknown>;
-      username = typeof body.username === "string" ? body.username : "";
-      password = typeof body.password === "string" ? body.password : "";
-    } else if (
-      contentType.includes("application/x-www-form-urlencoded") ||
-      contentType.includes("multipart/form-data")
-    ) {
-      const form = await request.formData();
+    if (isJson) {
+      const body = JSON.parse(read.buffer.toString("utf8")) as Record<string, unknown>;
+      username = typeof body?.username === "string" ? body.username : "";
+      password = typeof body?.password === "string" ? body.password : "";
+    } else if (isUrlEncoded) {
+      const params = new URLSearchParams(read.buffer.toString("utf8"));
+      username = params.get("username") ?? "";
+      password = params.get("password") ?? "";
+    } else {
+      const boundedRequest = new Request(request.url, {
+        method: "POST",
+        headers: { "content-type": contentType },
+        body: new Uint8Array(read.buffer),
+      });
+      const form = await boundedRequest.formData();
       username = String(form.get("username") ?? "");
       password = String(form.get("password") ?? "");
-    } else {
-      return { ok: false, error: dict.errors.invalidRequestFormat };
     }
 
     if (username.length > MAX_USERNAME_LEN || password.length > MAX_PASSWORD_LEN) {
-      return { ok: false, error: dict.errors.credentialsTooLong };
+      return { ok: false, status: 400, error: dict.errors.credentialsTooLong };
     }
     return { ok: true, username, password };
   } catch {
-    return { ok: false, error: dict.errors.invalidRequestFormat };
+    return { ok: false, status: 400, error: dict.errors.invalidRequestFormat };
   }
 }
 
@@ -78,7 +100,7 @@ export async function POST(request: Request) {
   const auth = getAuthConfig();
 
   if (auth.mode === "disabled") {
-    return NextResponse.json({ ok: true });
+    return NextResponse.json({ ok: true }, { headers: { "Cache-Control": "no-store" } });
   }
 
   if (auth.mode === "misconfigured") {
@@ -109,7 +131,7 @@ export async function POST(request: Request) {
   if (!parsed.ok) {
     return NextResponse.json(
       { ok: false, error: parsed.error },
-      { status: 400, headers: { "Cache-Control": "no-store" } },
+      { status: parsed.status, headers: { "Cache-Control": "no-store" } },
     );
   }
 

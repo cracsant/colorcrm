@@ -21,27 +21,15 @@ export type Dictionary = {
     add: string;
     edit: string;
     delete: string;
-    deleting: string;
     reset: string;
     back: string;
     open: string;
-    confirm: string;
-    yes: string;
-    no: string;
     noClient: string;
-    copy: string;
-    copied: string;
-    download: string;
-    restore: string;
     duplicate: string;
-    duplicating: string;
     archive: string;
-    archiving: string;
-    returnToWork: string;
-    returning: string;
     done: string;
     none: string;
-    loading: string;
+    currentMonth: string;
   };
   nav: {
     today: string;
@@ -91,7 +79,6 @@ export type Dictionary = {
   };
   dashboard: {
     title: string;
-    description: string;
     emptyTitle: string;
     emptyDescription: string;
     addProject: string;
@@ -114,22 +101,18 @@ export type Dictionary = {
     allReceivables: string;
     allReceivablesCount: (count: number) => string;
     kpiOverduePrefix: string;
-    advancePrefix: string;
     paymentButton: string;
-    paidButton: string;
     closeButton: string;
     showMore: (count: number) => string;
     collapseList: string;
   };
   projects: {
     title: string;
-    description: string;
     tabActive: string;
     tabCompleted: string;
     tabArchive: string;
     viewKanban: string;
     viewTable: string;
-    searchPlaceholder: string;
     allStatuses: string;
     allCurrencies: string;
     onlyDebt: string;
@@ -147,13 +130,8 @@ export type Dictionary = {
     sortByHint: (label: string) => string;
     sortFlipHint: (label: string) => string;
     sortResetHint: (label: string) => string;
-    hourlyPending: string;
-    overpaid: (amount: string) => string;
-    advance: (amount: string) => string;
     debtBadge: string;
     deleteConfirmTitle: (title: string) => string;
-    deleteConfirmDescription: string;
-    noEarned: string;
     noDebt: string;
     noPayments: string;
     noExtras: string;
@@ -165,24 +143,19 @@ export type Dictionary = {
     labelExtras: string;
     labelTime: string;
     labelRevisions: string;
-    noProjectsTab: string;
     noMatchingTitle: string;
     noMatchingDescription: string;
-    noMatchingInOtherTabs: string;
     matchesInCompleted: (count: number) => string;
     matchesInArchive: (count: number) => string;
     matchesInActive: (count: number) => string;
-    noProjectsYetTitle: string;
     noProjectsYetDescription: string;
     addProject: string;
-    deleteError: string;
     selectedCount: (count: number) => string;
     emptyCompletedTitle: string;
     emptyCompletedDesc: string;
     emptyArchiveTitle: string;
     emptyArchiveDesc: string;
     emptySearchTitle: (query: string) => string;
-    showTabMatch: (label: string, count: number) => string;
     sortDefaultOption: string;
     paidShort: string;
     remainingPrefix: string;
@@ -201,10 +174,8 @@ export type Dictionary = {
     statusUpdateError: string;
   };
   projectDetail: {
-    notFound: string;
     badgeCompleted: string;
     badgeArchived: string;
-    taxLabel: (rate: number) => string;
     durationMinutes: (minutes: number) => string;
     moreActions: string;
     duplicatedToast: string;
@@ -213,14 +184,11 @@ export type Dictionary = {
     archiveDescription: string;
     archiveConfirm: string;
     archivedToast: string;
-    archiveError: string;
     deleteTitle: (title: string) => string;
     deleteDescription: string;
     deletedToast: string;
-    deleteError: string;
     unarchiveButton: string;
     returnedToast: string;
-    returnError: string;
     readyToCloseBanner: string;
     awaitingPaymentBannerPrefix: string;
     payAndCloseAction: string;
@@ -232,41 +200,24 @@ export type Dictionary = {
     statusUpdated: string;
     statusUpdateError: string;
     moneyTitle: string;
-    billableLabel: string;
-    notBillableLabel: string;
     paidButton: string;
     costTile: string;
-    hourlyNoHoursHint: string;
     paidTile: string;
     overpayTile: string;
     advanceTile: string;
     debtTile: string;
-    debtWillAppearAtInProgress: string;
     taxTile: (rate: number) => string;
-    baseLabel: string;
-    baseFixed: (amount: string) => string;
-    baseHourly: (rate: string, hours: string) => string;
     extrasHeading: string;
-    extrasEmpty: string;
     extraDeleteTitle: (title: string) => string;
-    extraDeleteDescription: string;
-    extraDeleteError: string;
     paymentsHeading: string;
     paymentsEmpty: string;
-    paymentInProjectCurrency: (amount: string, rate: string) => string;
     paymentDeleteTitle: string;
-    paymentDeleteDescription: string;
-    paymentDeleteError: string;
+    paymentDeletedToast: string;
     scheduleTitle: string;
     deadlineRow: string;
     paymentDueRow: string;
     overdueBy: (days: string) => string;
-    closedAtRow: string;
-    archivedAtRow: string;
     unitsTitle: string;
-    unitsSave: string;
-    unitsEmptyHint: string;
-    unitsUpdated: string;
     unitsError: string;
     unitsOf: (total: number) => string;
     unitsInputLabel: string;
@@ -274,28 +225,20 @@ export type Dictionary = {
     unitsDecreaseLabel: string;
     unitsIncreaseLabel: string;
     hoursTitle: string;
-    effectiveRateLabel: string;
     effectiveRateUnit: string;
-    hoursEmpty: string;
     hoursEmptyShort: string;
     hourLabel: string;
     timeDeleteTitle: string;
-    timeDeleteDescription: string;
-    timeDeleteError: string;
     revisionsTitle: string;
-    revisionsEmpty: string;
     revisionsEmptyShort: string;
     revisionRound: (round: number) => string;
     revisionPaid: string;
     revisionFree: string;
     revisionDeleteTitle: (round: number) => string;
-    revisionDeleteDescription: string;
-    revisionDeleteError: string;
     notesTitle: string;
-    notesEditButton: string;
+    notesEditAria: string;
     notesPlaceholder: string;
     notesEmpty: string;
-    notesHint: string;
     notesCtrlEnterHint: string;
     notesDoubleClickHint: string;
     notesSaved: string;
@@ -314,7 +257,6 @@ export type Dictionary = {
     paymentDueAsDeadline: (date: string) => string;
     paymentDueUnknown: string;
     effectiveRateTitle: string;
-    effectiveRateTooltip: string;
     totalHoursLabel: string;
     paidRoundLabel: string;
     freeRoundLabel: string;
@@ -329,7 +271,6 @@ export type Dictionary = {
     exportCsvTitle: string;
     exportYearCsv: string;
     exportYearCsvTitle: string;
-    monthSummaryTitle: string;
     emptyMonthIncome: string;
     receivedLabel: string;
     taxNpdLabel: string;
@@ -340,13 +281,7 @@ export type Dictionary = {
     colProject: string;
     colClient: string;
     colStatus: string;
-    colPaymentDue: string;
-    colCost: string;
-    colPaid: string;
     colDebt: string;
-    sortByHint: (label: string) => string;
-    sortFlipHint: (label: string) => string;
-    sortResetHint: (label: string) => string;
     totalDebtRow: string;
     journalTitle: string;
     journalEmpty: string;
@@ -355,7 +290,6 @@ export type Dictionary = {
     colMethod: string;
     colNote: string;
     yearSelectLabel: string;
-    yearEmpty: string;
     yearSummaryHeading: (year: number) => string;
     yearNoIncome: (year: number) => string;
     yearReceivedInline: string;
@@ -365,10 +299,7 @@ export type Dictionary = {
     colTotal: string;
     openMonthLogHint: (month: string, year: number) => string;
     yearFootnote: string;
-    yearTotal: string;
     yearTax: string;
-    yearMonthTotalSuffix: (count: string) => string;
-    yearSummaryCardTitle: string;
     monthSummaryCardTitle: (month: string) => string;
     noCurrencyIncome: string;
     noDelayLabel: string;
@@ -380,14 +311,9 @@ export type Dictionary = {
   time: {
     title: string;
     description: string;
-    monthTotalTitle: string;
-    entriesCount: (count: string) => string;
     emptyMonthTitle: string;
     emptyMonthDescription: string;
-    addTimeButton: string;
     byProjectsTitle: string;
-    recordsTitle: string;
-    hourlyUnit: string;
     colDate: string;
     colProject: string;
     colHours: string;
@@ -438,7 +364,6 @@ export type Dictionary = {
     backupsRestoreHint: string;
     securityCardTitle: string;
     securityProtected: string;
-    securityDev: string;
     revokeSessionsButton: string;
     revokeDialogTitle: string;
     revokeDialogDescription: string;
@@ -447,7 +372,6 @@ export type Dictionary = {
     revokeSuccess: string;
     revokeError: string;
     aboutCardTitle: string;
-    aboutVersion: string;
     aboutCurrencyNote: string;
     aboutTaxNote: string;
     securityLoginHintPrefix: string;
@@ -504,7 +428,6 @@ export type Dictionary = {
     payment: {
       newTitle: string;
       editTitle: string;
-      newTrigger: string;
       editAria: string;
       addButton: string;
       projectLabel: string;
@@ -522,10 +445,8 @@ export type Dictionary = {
       fxPlaceholderExample: (example: string) => string;
       noteLabel: string;
       notePlaceholder: string;
-      remainingDebtHint: (amount: string) => string;
       overpaymentWarningPrefix: string;
       overpaymentWarningSuffix: string;
-      paidOnTimePrefix: string;
       createdToast: string;
       updatedToast: string;
       submitAdd: string;
@@ -538,7 +459,6 @@ export type Dictionary = {
       newTitle: string;
       editTitle: string;
       dialogDescription: string;
-      newTrigger: string;
       addButton: string;
       editAria: string;
       titleLabel: string;
@@ -555,7 +475,6 @@ export type Dictionary = {
     timeEntry: {
       newTitle: string;
       editTitle: string;
-      newTrigger: string;
       addButton: string;
       editAria: string;
       projectLabel: string;
@@ -564,7 +483,6 @@ export type Dictionary = {
       completedGroup: string;
       dateLabel: string;
       hoursLabel: string;
-      estimatedCost: (amount: string) => string;
       noteLabel: string;
       notePlaceholder: string;
       createdToast: string;
@@ -579,7 +497,6 @@ export type Dictionary = {
     revision: {
       newTitle: string;
       editTitle: (round: number) => string;
-      newTrigger: string;
       addButton: string;
       editAria: (round: number) => string;
       roundLabel: string;
@@ -620,14 +537,11 @@ export type Dictionary = {
       windowsHintBody: string;
       dropzoneSelectTitle: string;
       dropzoneTapChange: string;
-      dropzoneTitle: string;
-      dropzoneBrowse: string;
       dropzoneHint: string;
       uploading: string;
       inspectButton: string;
       cancelUpload: string;
       verifiedHeader: string;
-      fileLabel: string;
       statsProjects: string;
       statsPayments: string;
       statsHours: string;
@@ -636,10 +550,7 @@ export type Dictionary = {
       emptyProjectsWarning: string;
       safetyBackupWarning: string;
       confirmWord: string;
-      confirmInstruction: (word: string) => string;
       confirmFieldLabel: (word: string) => string;
-      autoRestartNote: string;
-      manualRestartNote: string;
       confirmButton: string;
       confirming: string;
       restartQueuedToast: string;
@@ -650,9 +561,6 @@ export type Dictionary = {
     };
     restoreBackup: {
       dialogTitle: string;
-      dialogDescription: string;
-      copyLabel: string;
-      safetyNote: string;
       warningBanner: string;
       autoRestartParagraph: string;
       confirmWord: string;
@@ -676,8 +584,6 @@ export type Dictionary = {
       dismissNoticeError: string;
       restartingOverlayTitle: string;
       restartingOverlaySubtitle: string;
-      restartingElapsed: (seconds: number) => string;
-      restartingDoneToast: string;
       restartingTimeoutWarning: string;
     };
     shortcuts: {

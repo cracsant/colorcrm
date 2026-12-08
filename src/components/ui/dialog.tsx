@@ -40,6 +40,7 @@ export function Dialog({
   className,
 }: DialogProps) {
   const { dict } = useI18n();
+  const titleId = React.useId();
   const descriptionId = React.useId();
   const dialogRef = React.useRef<HTMLDivElement>(null);
   const onOpenChangeRef = React.useRef(onOpenChange);
@@ -122,7 +123,7 @@ export function Dialog({
         ref={dialogRef}
         role="dialog"
         aria-modal="true"
-        aria-label={title}
+        aria-labelledby={titleId}
         aria-describedby={description ? descriptionId : undefined}
         tabIndex={-1}
         className={cn(
@@ -132,7 +133,9 @@ export function Dialog({
       >
         <div className="flex shrink-0 items-start justify-between gap-4 border-b border-border/80 px-4 py-3 sm:px-5 sm:py-3.5">
           <div className="min-w-0">
-            <h2 className="text-base font-semibold tracking-tight">{title}</h2>
+            <h2 id={titleId} className="text-base font-semibold tracking-tight">
+              {title}
+            </h2>
             {description ? (
               <p id={descriptionId} className="mt-1 text-xs text-muted">
                 {description}

@@ -9,7 +9,7 @@ import { ProjectDialog } from "@/components/forms/project-dialog";
 import { Money } from "@/components/money";
 import { PageHeader } from "@/components/page-header";
 import { QuickAddHourButton } from "@/components/quick-add-hour";
-import { getShortProjectStatusLabel } from "@/lib/constants";
+import { getShortProjectStatusLabel, STATUS_DOT_CLASS } from "@/lib/constants";
 import { formatTodayHeader, pluralDays } from "@/lib/dates";
 import { getServerDictionary } from "@/lib/i18n/server";
 import { getDashboard } from "@/lib/queries/dashboard";
@@ -19,15 +19,6 @@ import {
   type ProjectSummary,
 } from "@/lib/queries/projects";
 import { cn } from "@/lib/utils";
-
-const STATUS_DOT: Record<string, string> = {
-  DISCUSSION: "bg-muted",
-  AWAITING_MATERIAL: "bg-warning",
-  IN_PROGRESS: "bg-accent",
-  REVIEW: "bg-warning",
-  REVISIONS: "bg-warning",
-  DELIVERY: "bg-success",
-};
 
 function SectionCard({
   title,
@@ -59,11 +50,13 @@ function DashboardRow({
   inlineBadge,
   meta,
   actions,
+  stackClient = false,
 }: {
   row: ProjectSummary;
   inlineBadge?: React.ReactNode;
   meta?: React.ReactNode;
   actions?: React.ReactNode;
+  stackClient?: boolean;
 }) {
   const href = `/projects/${row.project.id}`;
   const hasRight = Boolean(meta || actions);
@@ -79,7 +72,7 @@ function DashboardRow({
             {row.project.title}
           </span>
           {inlineBadge}
-          {row.project.clientName ? (
+          {!stackClient && row.project.clientName ? (
             <span
               className="hidden min-w-0 shrink-[5] truncate text-xs text-muted sm:inline"
               title={row.project.clientName}
@@ -89,7 +82,12 @@ function DashboardRow({
           ) : null}
         </div>
         {row.project.clientName ? (
-          <p className="mt-0.5 truncate text-xs text-muted sm:hidden">{row.project.clientName}</p>
+          <p
+            className={cn("mt-0.5 truncate text-xs text-muted", !stackClient && "sm:hidden")}
+            title={row.project.clientName}
+          >
+            {row.project.clientName}
+          </p>
         ) : null}
       </Link>
 
@@ -394,7 +392,7 @@ export default async function DashboardPage() {
                                 aria-hidden="true"
                                 className={cn(
                                   "h-1.5 w-1.5 shrink-0 rounded-full",
-                                  STATUS_DOT[row.project.status] ?? "bg-muted",
+                                  STATUS_DOT_CLASS[row.project.status] ?? "bg-muted",
                                 )}
                               />
                               <span>{getShortProjectStatusLabel(row.project.status, locale)}</span>
@@ -499,6 +497,7 @@ export default async function DashboardPage() {
                       <DashboardRow
                         key={row.project.id}
                         row={row}
+                        stackClient
                         meta={
                           <>
                             <span className="inline-flex items-center gap-1.5 text-muted">
@@ -544,6 +543,7 @@ export default async function DashboardPage() {
                         <DashboardRow
                           key={row.project.id}
                           row={row}
+                          stackClient
                           inlineBadge={
                             row.project.archivedAt != null ? (
                               <span className="shrink-0 rounded border border-border bg-surface-2 px-1.5 py-px text-[10px] text-muted">

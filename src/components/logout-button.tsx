@@ -6,20 +6,13 @@ import { Button } from "@/components/ui/button";
 import { useI18n } from "@/lib/i18n/client";
 import { cn } from "@/lib/utils";
 
-export function LogoutButton({
-  variant = "sidebar",
-  onBeforeLogout,
-}: {
-  variant?: "sidebar" | "button";
-  onBeforeLogout?: () => void;
-}) {
+export function LogoutButton({ variant = "sidebar" }: { variant?: "sidebar" | "button" }) {
   const { dict } = useI18n();
   const [pending, setPending] = useState(false);
 
   async function onLogout() {
     if (pending) return;
     setPending(true);
-    onBeforeLogout?.();
     try {
       await fetch("/api/auth/logout", { method: "POST" });
     } finally {

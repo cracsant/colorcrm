@@ -89,7 +89,7 @@ export function formatMonthLabel(monthIso: string, locale: Locale = "ru"): strin
 }
 
 /** Названия месяцев для сводок: январь…декабрь. */
-export const MONTH_NAMES = [
+const MONTH_NAMES = [
   "Январь",
   "Февраль",
   "Март",
@@ -104,7 +104,7 @@ export const MONTH_NAMES = [
   "Декабрь",
 ] as const;
 
-export const MONTH_NAMES_EN = [
+const MONTH_NAMES_EN = [
   "January",
   "February",
   "March",
@@ -127,13 +127,6 @@ export function getMonthNames(locale: Locale = "ru"): readonly string[] {
 export function monthName(month: number, locale: Locale = "ru"): string {
   const names = getMonthNames(locale);
   return names[month - 1] ?? String(month);
-}
-
-/** Сколько календарных дней прошло с момента метки (Unix ms). */
-export function daysSince(timestampMs: number, from: Date = new Date()): number {
-  if (!timestampMs) return 0;
-  const then = startOfDay(new Date(timestampMs));
-  return Math.max(0, differenceInCalendarDays(startOfDay(from), then));
 }
 
 /**

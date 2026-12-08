@@ -279,9 +279,8 @@ export function getPublicOrigin(headers: Pick<Headers, "get">, fallbackOrigin: s
 }
 
 export function extractClientIp(headers: Pick<Headers, "get">): string {
-  const realIp = headers.get("x-real-ip")?.trim();
-  if (realIp) return realIp;
-
+  // Крайний правый элемент X-Forwarded-For выставляет ближайший reverse proxy
+  // (Caddy / Nginx), поэтому он приоритетнее X-Real-Ip, который Caddy не перезаписывает.
   const forwardedFor = headers.get("x-forwarded-for");
   if (forwardedFor) {
     const parts = forwardedFor
@@ -291,12 +290,17 @@ export function extractClientIp(headers: Pick<Headers, "get">): string {
     const rightmost = parts.at(-1);
     if (rightmost) return rightmost;
   }
+
+  const realIp = headers.get("x-real-ip")?.trim();
+  if (realIp) return realIp;
+
   return "local";
 }
 
 /**
- * Защита от CSRF на мутирующих API-маршрутах: проверяет `Sec-Fetch-Site` и `Origin`
- * (если браузер их прислал). Запросы без этих заголовков (curl/CLI) не блокируются.
+ * Защита от CSRF на мутирующих API-маршрутах: проверяет `Sec-Fetch-Site`, `Origin`
+ * и (как запасной вариант при отсутствии `Origin`) `Referer`.
+ * Запросы без этих заголовков (curl/CLI) не блокируются.
  */
 export function isSameOriginRequest(
   headers: Pick<Headers, "get">,
@@ -319,6 +323,17 @@ export function isSameOriginRequest(
     }
   }
 
+  const referer = headers.get("referer")?.trim();
+  if (referer) {
+    try {
+      const refererOrigin = new URL(referer).origin;
+      const expectedOrigin = getPublicOrigin(headers, fallbackOrigin);
+      return refererOrigin === expectedOrigin;
+    } catch {
+      return false;
+    }
+  }
+
   return true;
 }
 
@@ -328,7 +343,6 @@ const PUBLIC_EXACT_PATHS = new Set([
   "/api/auth/login",
   "/api/auth/logout",
   "/manifest.webmanifest",
-  "/manifest.json",
   "/favicon.ico",
   "/icon.png",
   "/apple-icon.png",

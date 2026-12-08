@@ -26,7 +26,7 @@ const MAX_BACKUPS = 30;
 /** Копии «до восстановления» нужны редко и только на случай отката. */
 const MAX_SAFETY_BACKUPS = 5;
 
-export type PendingRestore = {
+type PendingRestore = {
   /** Имя файла копии, из которой восстанавливаем. */
   source: string;
   /** Когда пользователь нажал «Восстановить», Unix ms. */
@@ -208,6 +208,8 @@ export function cancelRestore(): void {
  */
 async function copyCurrentDatabase(destination: string): Promise<void> {
   const { default: Database } = await import("better-sqlite3");
+  fs.writeFileSync(destination, "", { mode: 0o600 });
+  setRestrictedMode(destination);
   const source = new Database(getDbPath(), { fileMustExist: true });
   try {
     source.pragma("busy_timeout = 5000");
@@ -224,6 +226,8 @@ async function verifyDatabaseFile(filePath: string): Promise<boolean> {
   let checkDb: InstanceType<typeof Database> | null = null;
   try {
     checkDb = new Database(filePath, { readonly: true, fileMustExist: true });
+    checkDb.pragma("query_only = ON");
+    checkDb.pragma("trusted_schema = OFF");
     const rows = checkDb.pragma("quick_check") as Array<{ quick_check: string }>;
     return rows.length === 1 && rows[0]?.quick_check === "ok";
   } catch (error) {

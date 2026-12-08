@@ -2,6 +2,7 @@
 
 import { Fragment, useEffect, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
+import { Pencil } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -18,12 +19,24 @@ import { MAX_NOTE_LENGTH } from "@/lib/validation";
 
 const URL_RE = /(https?:\/\/[^\s<>"']+)/g;
 
+function isValidHttpUrl(raw: string): boolean {
+  try {
+    const parsed = new URL(raw);
+    return parsed.protocol === "http:" || parsed.protocol === "https:";
+  } catch {
+    return false;
+  }
+}
+
 function renderNotesWithLinks(text: string): React.ReactNode[] {
   return text.split(URL_RE).map((part, index) => {
     if (part.startsWith("http://") || part.startsWith("https://")) {
       const trailingMatch = /[.,;:!?)]+$/.exec(part);
       const cleanUrl = trailingMatch ? part.slice(0, -trailingMatch[0].length) : part;
       const trailing = trailingMatch ? trailingMatch[0] : "";
+      if (!isValidHttpUrl(cleanUrl)) {
+        return <Fragment key={index}>{part}</Fragment>;
+      }
       return (
         <Fragment key={index}>
           <a
@@ -106,9 +119,23 @@ export function ProjectNotesCard({
       <CardHeader className="flex items-center justify-between">
         <CardTitle>{p.notesTitle}</CardTitle>
         {!editing ? (
-          <Button type="button" variant="ghost" size="sm" onClick={startEdit}>
-            {initialNotes ? p.notesEditButton : dict.common.add}
-          </Button>
+          initialNotes ? (
+            <Button
+              type="button"
+              variant="ghost"
+              size="sm"
+              className="h-8 w-8 px-0"
+              onClick={startEdit}
+              aria-label={p.notesEditAria}
+              title={p.notesEditAria}
+            >
+              <Pencil className="h-3.5 w-3.5" />
+            </Button>
+          ) : (
+            <Button type="button" variant="ghost" size="sm" onClick={startEdit}>
+              {dict.common.add}
+            </Button>
+          )
         ) : null}
       </CardHeader>
       <CardContent>

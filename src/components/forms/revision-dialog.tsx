@@ -81,17 +81,15 @@ export function RevisionDialog({
   projectId,
   nextRound = 1,
   revision,
-  defaultOpen = false,
 }: {
   projectId: string;
   nextRound?: number;
   revision?: Revision;
-  defaultOpen?: boolean;
 }) {
   const { dict } = useI18n();
   const d = dict.dialogs.revision;
   const isEdit = revision != null;
-  const [open, setOpen] = useState(defaultOpen);
+  const [open, setOpen] = useState(false);
 
   return (
     <>

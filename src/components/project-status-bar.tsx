@@ -10,19 +10,10 @@ import {
   redirectToLogin,
 } from "@/lib/actions/client";
 import { updateProjectStatus } from "@/lib/actions/projects";
-import { getProjectStatusLabel, PROJECT_STATUSES } from "@/lib/constants";
+import { getProjectStatusLabel, PROJECT_STATUSES, STATUS_DOT_CLASS } from "@/lib/constants";
 import { formatTimestampSmart } from "@/lib/dates";
 import { useI18n } from "@/lib/i18n/client";
 import { cn } from "@/lib/utils";
-
-const ACTIVE_DOT: Record<string, string> = {
-  DISCUSSION: "bg-muted",
-  AWAITING_MATERIAL: "bg-warning",
-  IN_PROGRESS: "bg-accent",
-  REVIEW: "bg-warning",
-  REVISIONS: "bg-warning",
-  DELIVERY: "bg-success",
-};
 
 export function ProjectStatusBar({
   projectId,
@@ -151,7 +142,10 @@ export function ProjectStatusBar({
                   <Check className="h-2.5 w-2.5" />
                 ) : isCurrent ? (
                   <span
-                    className={cn("h-1.5 w-1.5 rounded-full", ACTIVE_DOT[item] ?? "bg-accent")}
+                    className={cn(
+                      "h-1.5 w-1.5 rounded-full",
+                      STATUS_DOT_CLASS[item] ?? "bg-accent",
+                    )}
                   />
                 ) : (
                   index + 1

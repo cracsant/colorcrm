@@ -8,7 +8,7 @@ const AUTH_EXPIRED_MESSAGES = new Set([
   getDictionary("en").errors.sessionExpired,
 ]);
 
-export function isAuthExpiredMessage(error?: string): boolean {
+function isAuthExpiredMessage(error?: string): boolean {
   return error != null && AUTH_EXPIRED_MESSAGES.has(error);
 }
 

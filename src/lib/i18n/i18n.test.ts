@@ -73,6 +73,15 @@ describe("i18n dictionaries", () => {
     expect(getDictionary("en")).toBe(en);
     expect(getDictionary()).toBe(ru);
   });
+
+  it("avoids nested double quotes when formatting project titles", () => {
+    expect(ru.dialogs.closeProject.title("Клип «Ночной трамвай»")).toBe(
+      "Закрыть проект «Клип „Ночной трамвай“»?",
+    );
+    expect(en.dialogs.closeProject.title('Short Film "Mirage"')).toBe(
+      "Close “Short Film 'Mirage'”?",
+    );
+  });
 });
 
 describe("locale parsing", () => {

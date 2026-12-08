@@ -342,17 +342,18 @@ describe("helpers", () => {
     expect(getPublicOrigin(new Headers(), "http://localhost:3000")).toBe("http://localhost:3000");
   });
 
-  it("extracts client IP from proxy headers without trusting spoofed left XFF", () => {
+  it("extracts client IP prioritizing rightmost X-Forwarded-For over spoofable X-Real-Ip", () => {
     expect(extractClientIp(new Headers({ "x-forwarded-for": "9.9.9.9, 1.2.3.4" }))).toBe("1.2.3.4");
     expect(
       extractClientIp(
         new Headers({ "x-forwarded-for": "9.9.9.9, 1.2.3.4", "x-real-ip": "5.6.7.8" }),
       ),
-    ).toBe("5.6.7.8");
+    ).toBe("1.2.3.4");
+    expect(extractClientIp(new Headers({ "x-real-ip": "5.6.7.8" }))).toBe("5.6.7.8");
     expect(extractClientIp(new Headers())).toBe("local");
   });
 
-  it("validates same-origin requests via Sec-Fetch-Site and Origin", () => {
+  it("validates same-origin requests via Sec-Fetch-Site, Origin, and Referer fallback", () => {
     expect(
       isSameOriginRequest(
         new Headers({ host: "crm.example.com", "x-forwarded-proto": "https" }),
@@ -390,12 +391,33 @@ describe("helpers", () => {
         "http://0.0.0.0:3000/api/auth/login",
       ),
     ).toBe(false);
+    expect(
+      isSameOriginRequest(
+        new Headers({
+          host: "crm.example.com",
+          "x-forwarded-proto": "https",
+          referer: "https://crm.example.com/settings",
+        }),
+        "http://0.0.0.0:3000/api/auth/revoke-all",
+      ),
+    ).toBe(true);
+    expect(
+      isSameOriginRequest(
+        new Headers({
+          host: "crm.example.com",
+          "x-forwarded-proto": "https",
+          referer: "https://evil.example.com/attack",
+        }),
+        "http://0.0.0.0:3000/api/auth/revoke-all",
+      ),
+    ).toBe(false);
   });
 
   it("classifies public vs protected paths", () => {
     expect(isPublicPath("/api/health")).toBe(true);
     expect(isPublicPath("/login")).toBe(true);
     expect(isPublicPath("/manifest.webmanifest")).toBe(true);
+    expect(isPublicPath("/manifest.json")).toBe(false);
     expect(isPublicPath("/_next/static/chunks/app.js")).toBe(true);
     expect(isPublicPath("/")).toBe(false);
     expect(isPublicPath("/projects")).toBe(false);

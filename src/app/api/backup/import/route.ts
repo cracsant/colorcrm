@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { isSameOriginRequest } from "@/lib/auth";
 import { getServerAuthStatus } from "@/lib/auth-server";
 import { clearImportStaging, MAX_IMPORT_BYTES, stageUploadedDatabase } from "@/lib/backup-transfer";
+import { readRequestBufferWithLimit } from "@/lib/http";
 import { getDictionary, getLocaleFromRequest, type Dictionary } from "@/lib/i18n";
 
 export const dynamic = "force-dynamic";
@@ -39,20 +40,33 @@ export async function POST(request: Request) {
   const authError = await checkAuth(dict);
   if (authError) return authError;
 
-  const contentLength = Number(request.headers.get("content-length") ?? "0");
-  if (Number.isFinite(contentLength) && contentLength > MAX_IMPORT_BYTES + MAX_MULTIPART_OVERHEAD) {
+  const maxBodyBytes = MAX_IMPORT_BYTES + MAX_MULTIPART_OVERHEAD;
+  const bodyRead = await readRequestBufferWithLimit(request, maxBodyBytes);
+  if (!bodyRead.ok) {
+    if (bodyRead.reason === "too_large") {
+      return NextResponse.json(
+        {
+          ok: false,
+          error: dict.errors.importExceedsMax(Math.round(MAX_IMPORT_BYTES / (1024 * 1024))),
+        },
+        { status: 413, headers: { "Cache-Control": "no-store" } },
+      );
+    }
     return NextResponse.json(
-      {
-        ok: false,
-        error: dict.errors.importExceedsMax(Math.round(MAX_IMPORT_BYTES / (1024 * 1024))),
-      },
-      { status: 413, headers: { "Cache-Control": "no-store" } },
+      { ok: false, error: dict.errors.importReadBodyFailed },
+      { status: 400, headers: { "Cache-Control": "no-store" } },
     );
   }
 
+  const contentType = request.headers.get("content-type") ?? "";
   let formData: FormData;
   try {
-    formData = await request.formData();
+    const boundedRequest = new Request(request.url, {
+      method: "POST",
+      headers: { "content-type": contentType },
+      body: new Uint8Array(bodyRead.buffer),
+    });
+    formData = await boundedRequest.formData();
   } catch {
     return NextResponse.json(
       { ok: false, error: dict.errors.importReadBodyFailed },

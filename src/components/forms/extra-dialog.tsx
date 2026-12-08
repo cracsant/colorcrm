@@ -86,18 +86,10 @@ function ExtraForm({
   );
 }
 
-export function ExtraDialog({
-  projectId,
-  extra,
-  defaultOpen = false,
-}: {
-  projectId: string;
-  extra?: ProjectExtra;
-  defaultOpen?: boolean;
-}) {
+export function ExtraDialog({ projectId, extra }: { projectId: string; extra?: ProjectExtra }) {
   const { dict } = useI18n();
   const d = dict.dialogs.extra;
-  const [open, setOpen] = useState(defaultOpen);
+  const [open, setOpen] = useState(false);
   const isEdit = extra != null;
 
   return (

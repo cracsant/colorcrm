@@ -4,12 +4,12 @@ import type { Project, TimeEntry } from "@/lib/db/schema";
 import { hoursTotal } from "@/lib/derived";
 import { getAllProjectsCached } from "./helpers";
 
-export type TimeRow = {
+type TimeRow = {
   entry: TimeEntry;
   project: Project | null;
 };
 
-export type TimeByProject = {
+type TimeByProject = {
   projectId: string;
   title: string | null;
   hours: number;
@@ -17,7 +17,7 @@ export type TimeByProject = {
   hourlyEarnedMinor: number | null;
 };
 
-export type TimeData = {
+type TimeData = {
   rows: TimeRow[];
   totalHours: number;
   byProject: TimeByProject[];

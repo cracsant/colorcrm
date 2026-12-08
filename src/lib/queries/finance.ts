@@ -3,12 +3,12 @@ import type { Payment, Project } from "@/lib/db/schema";
 import { getAllPaymentsCached, getAllProjectsCached } from "./helpers";
 import { getProjectSummaries, listDebtors, type ProjectSummary } from "./projects";
 
-export type JournalRow = {
+type JournalRow = {
   payment: Payment;
   project: Project | null;
 };
 
-export type FinanceData = {
+type FinanceData = {
   journal: JournalRow[];
   received: Record<string, number>;
   tax: Record<string, number>;

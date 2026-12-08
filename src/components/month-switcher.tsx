@@ -59,7 +59,7 @@ export function MonthSwitcher({
         aria-label={dict.finance.colMonth}
         value={String(selectedMonth)}
         onChange={(event) => navigateTo(selectedYear, Number(event.target.value))}
-        className="w-34"
+        className="w-36"
       >
         {monthNames.map((name, index) => (
           <option key={name} value={index + 1}>
@@ -95,7 +95,7 @@ export function MonthSwitcher({
           href={currentHref}
           className={cn(buttonVariants({ variant: "ghost", size: "sm" }), "text-xs")}
         >
-          {dict.common.done === "Done" ? "Today" : "Текущий"}
+          {dict.common.currentMonth}
         </Link>
       ) : null}
     </div>

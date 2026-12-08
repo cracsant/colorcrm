@@ -88,6 +88,12 @@ export function ImportBackupDialog() {
         body: formData,
       });
 
+      if (response.status === 401) {
+        toast.error(dict.errors.sessionExpired);
+        redirectToLogin();
+        return;
+      }
+
       const data = (await response.json().catch(() => null)) as
         { ok: true; preview: ImportPreview } | { ok: false; error?: string } | null;
 

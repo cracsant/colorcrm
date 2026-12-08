@@ -41,7 +41,7 @@ npm run audit:exports # поиск неиспользуемых экспорто
 
 ### `dates.ts`
 
-- «сегодня» без времени, `daysUntil`, `daysSince`, `shiftMonthIso`, `formatDateSmart`, склонения `plural*`
+- «сегодня» без времени, `daysUntil`, `shiftMonthIso`, `formatDateSmart`, `formatTodayHeader`, склонения `plural*` (RU и EN)
 
 ### `derived.ts`
 
@@ -66,13 +66,19 @@ npm run audit:exports # поиск неиспользуемых экспорто
 - `restore.test.ts` — заказ восстановления, проверка имени файла (защита от path traversal), отмена и применение на временной базе
 - `csv.test.ts` — экранирование запятых, кавычек, переносов строк и формул Excel (`=`, `+`, `-`, `@`)
 
-### `auth.ts`
+### `auth.ts` и `http.ts`
 
-- `auth.test.ts` — режимы конфига (`disabled` / `misconfigured` / `enabled`), `verifyCredentials` (с логином и без), генерация `.auth-secret` с правами `0600`, подпись и проверка cookie, отказ на просроченных и подделанных токенах, автосброс при смене `CRM_PASSWORD` / `CRM_USERNAME` и при удалении `.auth-secret`, `LoginRateLimiter`, `sanitizeNextPath` (защита от open redirect), `isSecureRequest`, `extractClientIp`, `isPublicPath`
+- `auth.test.ts` — режимы конфига (`disabled` / `misconfigured` / `enabled`), `verifyCredentials` (с логином и без), генерация `.auth-secret` с правами `0600`, подпись и проверка cookie, отказ на просроченных и подделанных токенах, автосброс при смене `CRM_PASSWORD` / `CRM_USERNAME` и при удалении `.auth-secret`, `LoginRateLimiter`, `sanitizeNextPath` (защита от open redirect), `isSecureRequest`, `extractClientIp` (приоритет крайнего правого `X-Forwarded-For` над `X-Real-Ip`), `isSameOriginRequest` (`Sec-Fetch-Site`, `Origin`, `Referer`), `isPublicPath`
+- `http.test.ts` — потоковое чтение тела с жёстким лимитом `readRequestBufferWithLimit` (отказ по `Content-Length` и по `Transfer-Encoding: chunked`)
+
+### `dashboard-logic.ts` и `i18n/`
+
+- `dashboard-logic.test.ts` — группировка экрана «Сегодня» без дублей, разведение статуса `DELIVERY` по долгу, умная сортировка дебиторки `sortDebtors`
+- `i18n.test.ts` — паритет ключей `RU` / `EN`, проверка отсутствия кириллицы в английском словаре и корректное вложенное цитирование (`«… „…“»` / `“…”`)
 
 ## Тестовая база
 
-- В репозитории **11 тестовых файлов (193 теста)**: `money`, `dates`, `derived`, `sorting`, `validation`, `backup`, `backup-scheduler`, `backup-transfer`, `csv`, `restore`, `auth`.
+- В репозитории **14 тестовых файлов (205 тестов)**: `money`, `dates`, `derived`, `dashboard-logic`, `sorting`, `validation`, `backup`, `backup-scheduler`, `backup-transfer`, `csv`, `restore`, `auth`, `http`, `i18n`.
 - Чистые функции в БД не ходят.
 - Тесты бэкапов, восстановления и авторизации работают только во временных каталогах и удаляют их за собой.
 - Рабочая база (`./data/crm.db` или `Documents/ColorCRM/crm.db`) в тестах не участвует никогда.

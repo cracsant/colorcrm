@@ -4,6 +4,7 @@ import { getEntityTypeLabel, getPaymentMethodLabel } from "@/lib/constants";
 import { csvDelimiter, escapeCsv, formatCsvAmount } from "@/lib/csv";
 import { taxMinor, taxRatePercent } from "@/lib/derived";
 import { getDictionary, getLocaleFromRequest, parseLocale } from "@/lib/i18n";
+import { isCurrency } from "@/lib/money";
 import { getPaymentJournal } from "@/lib/queries/finance";
 
 export const dynamic = "force-dynamic";
@@ -35,7 +36,7 @@ export async function GET(request: Request) {
   const month = /^\d{4}-\d{2}$/.test(rawMonth) ? rawMonth : undefined;
   const year = /^\d{4}$/.test(rawYear) ? rawYear : undefined;
   const period = month ?? year;
-  const currency = rawCurrency || undefined;
+  const currency = isCurrency(rawCurrency) ? rawCurrency : undefined;
 
   const journal = getPaymentJournal(period, currency);
   const delimiter = csvDelimiter(locale);

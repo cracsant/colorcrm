@@ -225,10 +225,19 @@ describe("backup-transfer", () => {
     restoredDb.close();
     expect(rows.map((r) => r.title)).toEqual(["Импортированный проект", "Второй"]);
 
-    // Safety backup of previous live DB was created
-    const backups = fs.readdirSync(path.join(tmpDir, "backups"));
-    expect(backups.some((name) => name.startsWith("crm-before-restore-"))).toBe(true);
+    // Safety backup of previous live DB was created with restricted 0600 mode
+    const backupsDir = path.join(tmpDir, "backups");
+    const backups = fs.readdirSync(backupsDir);
+    const safetyName = backups.find((name) => name.startsWith("crm-before-restore-"));
+    expect(safetyName).toBeDefined();
+    if (safetyName) {
+      expect(fs.statSync(path.join(backupsDir, safetyName)).mode & 0o777).toBe(0o600);
+    }
 
+    // Stale export snapshots in dataDir are cleaned up by clearImportStaging()
+    const staleSnapshot = path.join(tmpDir, ".export-snapshot-stale.db");
+    fs.writeFileSync(staleSnapshot, "stale", { mode: 0o600 });
     clearImportStaging();
+    expect(fs.existsSync(staleSnapshot)).toBe(false);
   });
 });

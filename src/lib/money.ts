@@ -37,8 +37,6 @@ export const MAX_PROJECT_HOURS = 50_000;
  */
 export const MAX_FX_RATE = 1000;
 
-export const AMOUNT_TOO_LARGE = "Сумма слишком большая";
-
 /** Проверка готовой суммы в минорных единицах: границы и целость. */
 export function isValidMinor(minor: number): boolean {
   return Number.isSafeInteger(minor) && Math.abs(minor) <= MAX_AMOUNT_MINOR;
@@ -72,14 +70,10 @@ export function toMinor(input: string | number, locale: Locale = "ru"): number {
  * в одном месте: и для строки, и для числа.
  */
 function checkBounds(minor: number, locale: Locale = "ru"): number {
-  if (!Number.isSafeInteger(minor) || Math.abs(minor) > MAX_AMOUNT_MINOR) {
+  if (!isValidMinor(minor)) {
     throw new Error(getDictionary(locale).errors.amountTooLarge);
   }
   return minor;
-}
-
-export function fromMinor(minor: number): number {
-  return minor / 100;
 }
 
 /**
@@ -98,14 +92,6 @@ export function formatMoney(minor: number, currency: Currency, locale: Locale = 
   return new Intl.NumberFormat(intlLocale(locale), {
     style: "currency",
     currency,
-    minimumFractionDigits: digits,
-    maximumFractionDigits: digits,
-  }).format(minor / 100);
-}
-
-export function formatAmount(minor: number, locale: Locale = "ru"): string {
-  const digits = fractionDigits(minor);
-  return new Intl.NumberFormat(intlLocale(locale), {
     minimumFractionDigits: digits,
     maximumFractionDigits: digits,
   }).format(minor / 100);

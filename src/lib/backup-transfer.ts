@@ -1,6 +1,5 @@
 import crypto from "node:crypto";
 import fs from "node:fs";
-import os from "node:os";
 import path from "node:path";
 import { getDictionary, type Locale } from "@/lib/i18n";
 import { getDataDir, getDbPath } from "./paths";
@@ -14,6 +13,7 @@ const SQLITE_MAGIC = Buffer.from("SQLite format 3\0", "ascii");
 
 const STAGING_DB = "import-staging.db";
 const STAGING_META = "import-staging.json";
+const EXPORT_SNAPSHOT_PREFIX = ".export-snapshot-";
 
 export type ImportPreview = {
   token: string;
@@ -86,12 +86,34 @@ export function getKnownMigrationsCount(
   }
 }
 
+function setRestrictedMode(filePath: string): void {
+  try {
+    fs.chmodSync(filePath, 0o600);
+  } catch {
+    // Файловая система может не поддерживать chmod.
+  }
+}
+
 export function clearImportStaging(): void {
+  const dataDir = getDataDir();
   const dbFile = stagingDbPath();
   removeIfExists(stagingMetaPath());
   removeIfExists(dbFile);
   removeIfExists(`${dbFile}-wal`);
   removeIfExists(`${dbFile}-shm`);
+
+  // Подчищаем зависшие временные снимки скачивания (если сервер остановился посреди стрима).
+  try {
+    if (fs.existsSync(dataDir)) {
+      for (const name of fs.readdirSync(dataDir)) {
+        if (name.startsWith(EXPORT_SNAPSHOT_PREFIX)) {
+          removeIfExists(path.join(dataDir, name));
+        }
+      }
+    }
+  } catch {
+    // Игнорируем недоступность каталога при очистке.
+  }
 }
 
 function safeCount(
@@ -121,6 +143,9 @@ async function inspectDatabaseFile(
 
   try {
     checkDb = new Database(filePath, { readonly: true, fileMustExist: true });
+    // Защита при инспекции недоверенного SQLite-файла: запрещаем запись и доверенные схемы.
+    checkDb.pragma("query_only = ON");
+    checkDb.pragma("trusted_schema = OFF");
 
     const quickCheck = checkDb.pragma("quick_check") as Array<{ quick_check: string }>;
     if (quickCheck.length !== 1 || quickCheck[0]?.quick_check !== "ok") {
@@ -245,11 +270,7 @@ export async function stageUploadedDatabase(
   const token = crypto.randomBytes(16).toString("hex");
 
   fs.writeFileSync(dbFile, buffer, { mode: 0o600 });
-  try {
-    fs.chmodSync(dbFile, 0o600);
-  } catch {
-    // ignore
-  }
+  setRestrictedMode(dbFile);
 
   const inspection = await inspectDatabaseFile(
     dbFile,
@@ -276,6 +297,7 @@ export async function stageUploadedDatabase(
     encoding: "utf8",
     mode: 0o600,
   });
+  setRestrictedMode(stagingMetaPath());
 
   return inspection;
 }
@@ -327,7 +349,8 @@ export function commitStagedImport(
 
 /**
  * Снимает консистентный однофайловый снимок текущей базы через SQLite backup API
- * во временный файл (WAL гарантированно включён в снимок).
+ * во временный файл внутри `getDataDir()` с правами `0600` (не попадает в общий `/tmp`,
+ * WAL гарантированно включён в снимок).
  */
 export async function createLiveDatabaseSnapshot(): Promise<{
   filePath: string;
@@ -336,15 +359,28 @@ export async function createLiveDatabaseSnapshot(): Promise<{
   const dbPath = getDbPath();
   if (dbPath === ":memory:" || !fs.existsSync(dbPath)) return null;
 
-  const tmpPath = path.join(os.tmpdir(), `colorcrm-export-${crypto.randomUUID()}.db`);
-  const { sqlite } = await import("./db");
-  await sqlite.backup(tmpPath);
+  const dataDir = getDataDir();
+  fs.mkdirSync(dataDir, { recursive: true });
+  const tmpPath = path.join(dataDir, `${EXPORT_SNAPSHOT_PREFIX}${crypto.randomUUID()}.db`);
+
+  // Заранее создаём файл с правами 0600, чтобы исключить окно world-readable во время backup.
+  fs.writeFileSync(tmpPath, "", { mode: 0o600 });
+  setRestrictedMode(tmpPath);
 
   const cleanup = () => {
     removeIfExists(tmpPath);
     removeIfExists(`${tmpPath}-wal`);
     removeIfExists(`${tmpPath}-shm`);
   };
+
+  try {
+    const { sqlite } = await import("./db");
+    await sqlite.backup(tmpPath);
+    setRestrictedMode(tmpPath);
+  } catch (error) {
+    cleanup();
+    throw error;
+  }
 
   return { filePath: tmpPath, cleanup };
 }

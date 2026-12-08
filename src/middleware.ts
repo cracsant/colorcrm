@@ -35,6 +35,28 @@ function buildMisconfiguredHtml(locale: Locale): string {
 </html>`;
 }
 
+const MIDDLEWARE_SECURITY_HEADERS: Record<string, string> = {
+  "X-Content-Type-Options": "nosniff",
+  "X-Frame-Options": "DENY",
+  "Referrer-Policy": "no-referrer",
+};
+
+function applyMiddlewareHeaders(
+  response: NextResponse,
+  extra?: Record<string, string>,
+): NextResponse {
+  response.headers.set("Cache-Control", "no-store");
+  for (const [key, value] of Object.entries(MIDDLEWARE_SECURITY_HEADERS)) {
+    response.headers.set(key, value);
+  }
+  if (extra) {
+    for (const [key, value] of Object.entries(extra)) {
+      response.headers.set(key, value);
+    }
+  }
+  return response;
+}
+
 function isProgrammaticRequest(request: NextRequest, pathname: string): boolean {
   return (
     pathname.startsWith("/api/") || request.headers.has("next-action") || request.method !== "GET"
@@ -55,9 +77,9 @@ export function middleware(request: NextRequest) {
   // Пока идёт стартовое восстановление базы, не даём страницам открыть старый inode SQLite.
   const readyState = (globalThis as unknown as { __crmReady?: boolean }).__crmReady;
   if (readyState === false && getPendingRestore()) {
-    return NextResponse.json(
-      { ok: false, error: dict.errors.restoreApplyingWait },
-      { status: 503, headers: { "Cache-Control": "no-store", "Retry-After": "1" } },
+    return applyMiddlewareHeaders(
+      NextResponse.json({ ok: false, error: dict.errors.restoreApplyingWait }, { status: 503 }),
+      { "Retry-After": "1" },
     );
   }
 
@@ -69,18 +91,20 @@ export function middleware(request: NextRequest) {
   if (auth.mode === "misconfigured") {
     logMisconfiguredAuthOnce();
     if (isProgrammaticRequest(request, pathname)) {
-      return NextResponse.json(
-        { ok: false, error: dict.errors.serverMisconfigured },
-        { status: 503, headers: { "Cache-Control": "no-store" } },
+      return applyMiddlewareHeaders(
+        NextResponse.json({ ok: false, error: dict.errors.serverMisconfigured }, { status: 503 }),
       );
     }
-    return new NextResponse(buildMisconfiguredHtml(locale), {
-      status: 503,
-      headers: {
-        "Content-Type": "text/html; charset=utf-8",
-        "Cache-Control": "no-store",
+    return applyMiddlewareHeaders(
+      new NextResponse(buildMisconfiguredHtml(locale), {
+        status: 503,
+        headers: { "Content-Type": "text/html; charset=utf-8" },
+      }),
+      {
+        "Content-Security-Policy":
+          "default-src 'none'; style-src 'unsafe-inline'; frame-ancestors 'none'; base-uri 'none'",
       },
-    });
+    );
   }
 
   if (isPublicPath(pathname)) {
@@ -93,9 +117,8 @@ export function middleware(request: NextRequest) {
   }
 
   if (isProgrammaticRequest(request, pathname)) {
-    return NextResponse.json(
-      { ok: false, error: dict.errors.authRequired },
-      { status: 401, headers: { "Cache-Control": "no-store" } },
+    return applyMiddlewareHeaders(
+      NextResponse.json({ ok: false, error: dict.errors.authRequired }, { status: 401 }),
     );
   }
 
@@ -104,7 +127,5 @@ export function middleware(request: NextRequest) {
   const target = `${pathname}${request.nextUrl.search}`;
   const loginLocation =
     target && target !== "/" ? `/login?next=${encodeURIComponent(target)}` : "/login";
-  const response = NextResponse.redirect(new URL(loginLocation, request.url), 307);
-  response.headers.set("Cache-Control", "no-store");
-  return response;
+  return applyMiddlewareHeaders(NextResponse.redirect(new URL(loginLocation, request.url), 307));
 }

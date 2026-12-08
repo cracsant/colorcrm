@@ -2,19 +2,19 @@ import { differenceInCalendarDays, parseISO } from "date-fns";
 import { BILLABLE_STATUSES } from "./constants";
 import { CURRENCIES } from "./money";
 
-export type PaymentLike = {
+type PaymentLike = {
   amountMinor: number;
   currency: string;
   fxRateToProject: number | null;
 };
 
-export type TimeEntryLike = {
+type TimeEntryLike = {
   hours: number;
 };
 
 export type PaymentState = "PAID" | "PARTIAL" | "UNPAID";
 
-export type BillingLike = {
+type BillingLike = {
   billingType: string;
   fixedAmountMinor: number | null;
   hourlyRateMinor: number | null;
@@ -138,14 +138,14 @@ export function isBillable(
   return (BILLABLE_STATUSES as readonly string[]).includes(status);
 }
 
-export type TaxablePayment = {
+type TaxablePayment = {
   amountMinor: number;
   currency: string;
   paidAt: string;
   entityType: string;
 };
 
-export type MonthTotals = { month: number; receivedMinor: number; taxMinor: number };
+type MonthTotals = { month: number; receivedMinor: number; taxMinor: number };
 
 export type YearTotals = {
   currency: string;

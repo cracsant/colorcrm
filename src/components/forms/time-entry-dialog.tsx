@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { usePathname, useRouter } from "next/navigation";
 import { Pencil } from "lucide-react";
 import { toast } from "sonner";
@@ -12,7 +12,7 @@ import { Field } from "@/components/ui/field";
 import { Input, Select, Textarea } from "@/components/ui/input";
 import { useActionForm } from "@/lib/actions/form";
 import { createTimeEntry, updateTimeEntry } from "@/lib/actions/time-entries";
-import { todayISO } from "@/lib/dates";
+import { formatHours, todayISO } from "@/lib/dates";
 import type { TimeEntry } from "@/lib/db/schema";
 import { useI18n } from "@/lib/i18n/client";
 import { isCurrency } from "@/lib/money";
@@ -31,7 +31,7 @@ function TimeEntryForm({
   entry?: TimeEntry;
   onClose: () => void;
 }) {
-  const { dict } = useI18n();
+  const { locale, dict } = useI18n();
   const d = dict.dialogs.timeEntry;
   const isEdit = entry != null;
   const [projectId, setProjectId] = useState(
@@ -137,7 +137,7 @@ function TimeEntryForm({
                       : "border-border bg-surface-2 text-muted hover:text-text",
                   )}
                 >
-                  {preset} {hourUnit}
+                  {formatHours(preset, locale)} {hourUnit}
                 </button>
               );
             })}
@@ -179,7 +179,6 @@ export function TimeEntryDialog({
   projects,
   projectId: initialProjectId,
   entry,
-  defaultOpen = false,
   open: controlledOpen,
   onOpenChange: controlledOnOpenChange,
   hideTrigger = false,
@@ -187,7 +186,6 @@ export function TimeEntryDialog({
   projects: ProjectOption[];
   projectId?: string;
   entry?: TimeEntry;
-  defaultOpen?: boolean;
   open?: boolean;
   onOpenChange?: (open: boolean) => void;
   hideTrigger?: boolean;
@@ -197,13 +195,9 @@ export function TimeEntryDialog({
   const { dict } = useI18n();
   const d = dict.dialogs.timeEntry;
   const isEdit = entry != null;
-  const [uncontrolledOpen, setUncontrolledOpen] = useState(defaultOpen);
+  const [uncontrolledOpen, setUncontrolledOpen] = useState(false);
   const isControlled = controlledOpen !== undefined;
   const open = isControlled ? controlledOpen : uncontrolledOpen;
-
-  useEffect(() => {
-    if (defaultOpen && !isControlled) setUncontrolledOpen(true);
-  }, [defaultOpen, isControlled]);
 
   function handleOpenChange(nextOpen: boolean) {
     if (isControlled) {

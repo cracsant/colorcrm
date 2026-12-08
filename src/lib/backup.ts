@@ -19,6 +19,14 @@ export async function backupDatabase(): Promise<string | null> {
 
   const destination = path.join(dir, `crm-${formatLocalStamp()}.db`);
 
+  // Заранее создаём пустой файл с правами 0600, чтобы исключить окно 0644 во время backup.
+  fs.writeFileSync(destination, "", { mode: 0o600 });
+  try {
+    fs.chmodSync(destination, 0o600);
+  } catch {
+    // Файловая система может не поддерживать chmod.
+  }
+
   const { sqlite } = await import("./db");
   await sqlite.backup(destination);
   try {
@@ -31,7 +39,7 @@ export async function backupDatabase(): Promise<string | null> {
   return destination;
 }
 
-export type BackupFile = {
+type BackupFile = {
   name: string;
   path: string;
   size: number;

@@ -16,7 +16,8 @@ export function LanguageSwitcher({
   variant?: "segmented" | "compact";
   className?: string;
 }) {
-  const { locale, dict, setLocale } = useI18n();
+  const { locale, dict, setLocale, pendingLocale } = useI18n();
+  const displayLocale = pendingLocale ?? locale;
 
   if (variant === "compact") {
     return (
@@ -29,15 +30,16 @@ export function LanguageSwitcher({
         )}
       >
         {OPTIONS.map((item) => {
-          const active = locale === item.code;
+          const active = displayLocale === item.code;
           return (
             <button
               key={item.code}
               type="button"
               onClick={() => setLocale(item.code)}
               aria-pressed={active}
+              disabled={pendingLocale !== null}
               className={cn(
-                "rounded-md px-2.5 py-1 font-medium transition-colors",
+                "rounded-md px-2.5 py-1 font-medium transition-colors disabled:opacity-80",
                 active ? "bg-surface-3 text-text shadow-xs" : "text-muted hover:text-text",
               )}
             >
@@ -61,15 +63,16 @@ export function LanguageSwitcher({
       className={cn("inline-flex rounded-xl border border-border bg-bg p-1", className)}
     >
       {OPTIONS.map((item) => {
-        const active = locale === item.code;
+        const active = displayLocale === item.code;
         return (
           <button
             key={item.code}
             type="button"
             onClick={() => setLocale(item.code)}
             aria-pressed={active}
+            disabled={pendingLocale !== null}
             className={cn(
-              "rounded-lg px-4 py-1.5 text-sm font-medium transition-all",
+              "rounded-lg px-4 py-1.5 text-sm font-medium transition-all disabled:opacity-80",
               active
                 ? "bg-surface-2 text-text shadow-[inset_0_1px_0_rgba(255,255,255,0.06)]"
                 : "text-muted hover:text-text",

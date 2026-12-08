@@ -4,6 +4,32 @@
 
 ---
 
+## v4.5.1 (2026-12-08) — Аудит безопасности, чистка мёртвого кода и полировка UI/UX
+
+**Задача.** Провести сквозной аудит кодовой базы, зависимостей, безопасности и живого интерфейса (`Desktop 1440×900` и `Mobile 390×844`, RU и EN), устранить выявленные уязвимости, вычистить мёртвый код и отполировать визуальные и UX-мелочи после релиза `v4.5.0`.
+
+**Что сделано:**
+- **Безопасность и надёжность:**
+  - `src/lib/auth.ts`: в `extractClientIp()` крайний правый `X-Forwarded-For` теперь приоритетнее `X-Real-Ip` (закрыт обход rate-limit подменой `X-Real-Ip` за Caddy); в `isSameOriginRequest()` добавлен `Referer`-фолбек; из `PUBLIC_EXACT_PATHS` удалён несуществующий `/manifest.json`.
+  - `src/lib/http.ts` (новый): потоковое чтение тела `readRequestBufferWithLimit()` с жёстким лимитом байт для `Transfer-Encoding: chunked` и `Content-Length`, подключено в `/api/auth/login` (4 КБ + `Cache-Control: no-store` в dev-режиме) и `/api/backup/import` (51 МБ).
+  - `src/lib/backup-transfer.ts`, `src/lib/backup.ts`, `src/lib/restore.ts`, `src/app/api/backup/download/route.ts`: временный снимок БД для скачивания перенесён из `/tmp` в `CRM_DATA_DIR` (`.export-snapshot-<uuid>.db`) с предсозданием прав `0600` до `sqlite.backup()` и зачисткой на старте; выставлены `PRAGMA query_only = ON` и `PRAGMA trusted_schema = OFF` при инспекции/верификации чужих `.db`; добавлены проверка `lstatSync().isFile()` (защита от симлинков) и backpressure в потоке отдачи; выставлены права `0600` на staging-метаданные и бэкапы до копирования.
+  - `src/middleware.ts`: единый набор защитных заголовков (`Cache-Control: no-store`, `X-Content-Type-Options: nosniff`, `X-Frame-Options: DENY`, `Referrer-Policy: no-referrer`, строгий CSP на `503`) на всех прямых ответах (`503` / `401` / `307`).
+  - Валидация `?currency=` через `isCurrency()` в `/api/export/payments`, `/projects` и `/finance`; проверка `http(s)://` ссылок в заметках через `new URL()`; обработка `401` в `ImportBackupDialog`; `npm audit fix` закрыл критическую уязвимость `cross-spawn` (`7.0.6 → 7.1.2`) и среднюю в `minimatch`.
+- **Чистка мёртвого кода:**
+  - Удалены 96 неиспользуемых ключей в словарях `src/lib/i18n/{types,ru,en}.ts` (0 неиспользуемых ключей).
+  - Удалены 6 устаревших русскоязычных карт в `src/lib/constants.ts`, централизована `STATUS_DOT_CLASS` (заменила 6 дублей по компонентам), удалены мёртвые `daysSince`, `AMOUNT_TOO_LARGE`, `fromMinor`, `formatAmount`, неиспользуемые пропы (`onBeforeOpen`, `onBeforeLogout`, `defaultOpen`) и неиспользуемые прод-экспорты (`npm run audit:exports` — 0 мёртвых прод-экспортов).
+  - В `MonthSwitcher` убрана проверка локали по тексту кнопки (добавлен ключ `common.currentMonth`); в `scripts/seed.ts` добавлен `archiveReason: "COMPLETED"` и относительные даты от сегодняшнего дня.
+- **Полировка UI/UX и локализации:**
+  - `LanguageSwitcher` / `LocaleProvider`: синхронное переключение языка через `useTransition` + `router.refresh()` без промежуточного смешения RU и EN.
+  - «Сегодня»: в узкой правой колонке («Ждут заказчика», «Ждут оплаты») имя заказчика выводится строкой под названием (`stackClient`).
+  - «Проекты»: убрана висячая точка `·` на мобильных карточках, добавлен `max-w-[1600px]` на широких мониторах, заголовки карточек Канбана переведены с `truncate` на `line-clamp-2 break-words`, расширены селекты валюты (`w-40`) и месяца (`w-36`) с `whitespace-nowrap`.
+  - Карточка проекта и диалоги: расширено поле «Название» (`sm:col-span-2`) и укорочена подсказка налога в `ProjectDialog`, умные вложенные кавычки `«… „…“»` / `“…”` (`quoteRu`/`quoteEn`), иконка `Pencil` в карточке «Заметки» вместо дублирующей кнопки «Изменить», `whitespace-nowrap` у хвоста просрочки, локализованные пресеты часов (`0,5 ч`), исправленный тост удаления платежа (`paymentDeletedToast`), `aria-labelledby` в `Dialog` и надёжное закрытие `GlobalSearch` по `Escape` (capture-phase) и `Tab` (`onBlur`). Выровнены английские формулировки (`In progress`, `Payment overdue by ...`).
+- **Тесты:** добавлен `src/lib/http.test.ts`, обновлены `auth.test.ts`, `backup-transfer.test.ts`, `money.test.ts`, `dates.test.ts`, `i18n.test.ts` (всего 205 тестов в 14 файлах).
+
+**Проверки:** `npm run format:check`, `npm run verify`, `npm run audit:exports`, живой браузерный аудит на `https://test.kentik.top` и локальном стенде (`Desktop 1440×900` и `Mobile 390×844`, RU и EN, 0 px overflow, 0 console errors), а также Docker `--read-only` smoke-тест с проверкой заголовков, rate-limit за Caddy, chunked-лимитов, `Referer` CSRF и прав `0600`.
+
+---
+
 ## v4.5.0 (2026-12-08) — Переработка экрана «Сегодня» и системный UI/UX-аудит (M22)
 
 **Задача.** Убрать визуальный шум и дублирование проектов на стартовом экране «Сегодня», привести всё приложение к единой спокойной цветовой дисциплине «90 / 10» и исправить P0/P1/P2-проблемы вёрстки и взаимодействия, выявленные на живом стенде (`Desktop 1440×900` и `Mobile 390×844`).

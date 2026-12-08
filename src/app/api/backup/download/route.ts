@@ -25,6 +25,9 @@ function fileStreamResponse(filePath: string, filename: string, onDone?: () => v
       nodeStream.on("data", (chunk) => {
         const bytes = typeof chunk === "string" ? Buffer.from(chunk) : chunk;
         controller.enqueue(new Uint8Array(bytes.buffer, bytes.byteOffset, bytes.byteLength));
+        if (controller.desiredSize !== null && controller.desiredSize <= 0) {
+          nodeStream.pause();
+        }
       });
       nodeStream.on("end", () => {
         controller.close();
@@ -34,6 +37,9 @@ function fileStreamResponse(filePath: string, filename: string, onDone?: () => v
         controller.error(err);
         finish();
       });
+    },
+    pull() {
+      nodeStream.resume();
     },
     cancel() {
       nodeStream.destroy();
@@ -80,7 +86,13 @@ export async function GET(request: Request) {
     }
 
     const fullPath = path.join(getBackupsDir(), name);
-    if (!fs.existsSync(fullPath)) {
+    let isRegularFile = false;
+    try {
+      isRegularFile = fs.lstatSync(fullPath).isFile();
+    } catch {
+      isRegularFile = false;
+    }
+    if (!isRegularFile) {
       return NextResponse.json(
         { ok: false, error: dict.errors.backupNotFound },
         { status: 404, headers: { "Cache-Control": "no-store" } },

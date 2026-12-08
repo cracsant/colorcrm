@@ -15,47 +15,56 @@ type I18nContextValue = {
   locale: Locale;
   dict: Dictionary;
   setLocale: (next: Locale) => void;
+  pendingLocale: Locale | null;
 };
 
 const I18nContext = React.createContext<I18nContextValue>({
   locale: DEFAULT_LOCALE,
   dict: getDictionary(DEFAULT_LOCALE),
   setLocale: () => {},
+  pendingLocale: null,
 });
 
 export function LocaleProvider({
-  locale: initialLocale,
+  locale: serverLocale,
   children,
 }: {
   locale: Locale;
   children: React.ReactNode;
 }) {
   const router = useRouter();
-  const [locale, setLocaleState] = React.useState<Locale>(initialLocale);
+  const [pendingLocale, setPendingLocale] = React.useState<Locale | null>(null);
+  const [, startTransition] = React.useTransition();
 
   React.useEffect(() => {
-    setLocaleState(initialLocale);
-  }, [initialLocale]);
+    document.documentElement.lang = serverLocale;
+    setPendingLocale(null);
+  }, [serverLocale]);
 
   const setLocale = React.useCallback(
     (next: Locale) => {
       const normalized = parseLocale(next);
-      setLocaleState(normalized);
-      document.documentElement.lang = normalized;
+      if (normalized === serverLocale) return;
       const secure = window.location.protocol === "https:" ? "; Secure" : "";
       document.cookie = `${LOCALE_COOKIE_NAME}=${normalized}; Path=/; Max-Age=31536000; SameSite=Lax${secure}`;
-      router.refresh();
+      setPendingLocale(normalized);
+      // Обновляем Server Components в transition — серверные и клиентские подписи
+      // переключатся в одном кадре без смешанного RU/EN состояния.
+      startTransition(() => {
+        router.refresh();
+      });
     },
-    [router],
+    [router, serverLocale],
   );
 
   const value = React.useMemo<I18nContextValue>(
     () => ({
-      locale,
-      dict: getDictionary(locale),
+      locale: serverLocale,
+      dict: getDictionary(serverLocale),
       setLocale,
+      pendingLocale,
     }),
-    [locale, setLocale],
+    [serverLocale, setLocale, pendingLocale],
   );
 
   return <I18nContext.Provider value={value}>{children}</I18nContext.Provider>;

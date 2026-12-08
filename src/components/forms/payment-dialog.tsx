@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { usePathname, useRouter } from "next/navigation";
 import { Pencil } from "lucide-react";
 import { toast } from "sonner";
@@ -361,7 +361,6 @@ export function PaymentDialog({
   defaultProjectId,
   defaultCurrency,
   payment,
-  defaultOpen = false,
   open: controlledOpen,
   onOpenChange: controlledOnOpenChange,
   hideTrigger = false,
@@ -375,7 +374,6 @@ export function PaymentDialog({
   defaultProjectId?: string;
   defaultCurrency?: string;
   payment?: Payment;
-  defaultOpen?: boolean;
   open?: boolean;
   onOpenChange?: (open: boolean) => void;
   hideTrigger?: boolean;
@@ -390,13 +388,9 @@ export function PaymentDialog({
   const { dict } = useI18n();
   const d = dict.dialogs.payment;
   const isEdit = payment != null;
-  const [uncontrolledOpen, setUncontrolledOpen] = useState(defaultOpen);
+  const [uncontrolledOpen, setUncontrolledOpen] = useState(false);
   const isControlled = controlledOpen !== undefined;
   const open = isControlled ? controlledOpen : uncontrolledOpen;
-
-  useEffect(() => {
-    if (defaultOpen && !isControlled) setUncontrolledOpen(true);
-  }, [defaultOpen, isControlled]);
 
   function handleOpenChange(nextOpen: boolean) {
     if (isControlled) {

@@ -14,7 +14,11 @@ import { Select } from "@/components/ui/input";
 import { Table, Td, Th, Thead, Tr } from "@/components/ui/table";
 import { YearSummary } from "@/components/year-summary";
 import { deletePayment } from "@/lib/actions/payments";
-import { getPaymentMethodLabel, getShortProjectStatusLabel } from "@/lib/constants";
+import {
+  getPaymentMethodLabel,
+  getShortProjectStatusLabel,
+  STATUS_DOT_CLASS,
+} from "@/lib/constants";
 import {
   currentMonthIso,
   formatDateSmart,
@@ -29,15 +33,6 @@ import { getProjectOptions } from "@/lib/queries/projects";
 import { buildQuery } from "@/lib/url";
 import { cn } from "@/lib/utils";
 
-const STATUS_DOT: Record<string, string> = {
-  DISCUSSION: "bg-muted",
-  AWAITING_MATERIAL: "bg-warning",
-  IN_PROGRESS: "bg-accent",
-  REVIEW: "bg-warning",
-  REVISIONS: "bg-warning",
-  DELIVERY: "bg-success",
-};
-
 export default async function FinancePage({
   searchParams,
 }: {
@@ -51,8 +46,8 @@ export default async function FinancePage({
   const tab = params.tab === "year" ? "year" : "overview";
   const rawMonth = typeof params.month === "string" ? params.month : "";
   const month = /^\d{4}-\d{2}$/.test(rawMonth) ? rawMonth : currentMonthIso();
-  const currency =
-    typeof params.currency === "string" && params.currency !== "" ? params.currency : undefined;
+  const rawCurrency = typeof params.currency === "string" ? params.currency : "";
+  const currency = isCurrency(rawCurrency) ? rawCurrency : undefined;
   const currentYear = Number(todayISO().slice(0, 4));
   const parsedYear = Number(params.year);
   const year =
@@ -152,7 +147,7 @@ export default async function FinancePage({
             name="currency"
             defaultValue={currency ?? ""}
             aria-label={t.allCurrencies}
-            className="w-36"
+            className="w-40"
           >
             <option value="">{t.allCurrencies}</option>
             {CURRENCIES.map((item) => (
@@ -381,7 +376,7 @@ export default async function FinancePage({
                         const statusDot =
                           row.project.archivedAt != null
                             ? "bg-success/70"
-                            : (STATUS_DOT[row.project.status] ?? "bg-muted");
+                            : (STATUS_DOT_CLASS[row.project.status] ?? "bg-muted");
                         return (
                           <div
                             key={row.project.id}
@@ -478,7 +473,7 @@ export default async function FinancePage({
                             const statusDot =
                               row.project.archivedAt != null
                                 ? "bg-success/70"
-                                : (STATUS_DOT[row.project.status] ?? "bg-muted");
+                                : (STATUS_DOT_CLASS[row.project.status] ?? "bg-muted");
                             return (
                               <Tr key={row.project.id}>
                                 <Td>
@@ -676,7 +671,7 @@ export default async function FinancePage({
                                   ]}
                                   destructive
                                   variant="ghost"
-                                  successText={dict.time.deletedToast}
+                                  successText={pd.paymentDeletedToast}
                                 />
                               </div>
                             </div>
@@ -795,7 +790,7 @@ export default async function FinancePage({
                                     ]}
                                     destructive
                                     variant="ghost"
-                                    successText={dict.time.deletedToast}
+                                    successText={pd.paymentDeletedToast}
                                   />
                                 </div>
                               </Td>

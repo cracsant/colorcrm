@@ -14,19 +14,15 @@ import {
   redirectToLogin,
 } from "@/lib/actions/client";
 import { updateProjectStatus } from "@/lib/actions/projects";
-import { AWAITING_CLIENT_STATUSES, getProjectStatusLabel, PROJECT_STATUSES } from "@/lib/constants";
+import {
+  AWAITING_CLIENT_STATUSES,
+  getProjectStatusLabel,
+  PROJECT_STATUSES,
+  STATUS_DOT_CLASS,
+} from "@/lib/constants";
 import { useI18n } from "@/lib/i18n/client";
 import type { ProjectSummary } from "@/lib/queries/projects";
 import { cn } from "@/lib/utils";
-
-const STATUS_DOT: Record<string, string> = {
-  DISCUSSION: "bg-muted",
-  AWAITING_MATERIAL: "bg-warning",
-  IN_PROGRESS: "bg-accent",
-  REVIEW: "bg-warning",
-  REVISIONS: "bg-warning",
-  DELIVERY: "bg-success",
-};
 
 export function ProjectsKanban({
   rows,
@@ -193,7 +189,7 @@ export function ProjectsKanban({
                 <span
                   className={cn(
                     "h-1.5 w-1.5 shrink-0 rounded-full",
-                    STATUS_DOT[statusKey] ?? "bg-muted",
+                    STATUS_DOT_CLASS[statusKey] ?? "bg-muted",
                   )}
                   aria-hidden="true"
                 />
@@ -241,7 +237,7 @@ export function ProjectsKanban({
                     <Link
                       href={`/projects/${row.project.id}`}
                       draggable={false}
-                      className="block truncate text-sm font-medium leading-snug text-text transition-colors hover:text-accent"
+                      className="line-clamp-2 break-words text-sm font-medium leading-snug text-text transition-colors hover:text-accent"
                       title={row.project.title}
                     >
                       {row.project.title}

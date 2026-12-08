@@ -1,4 +1,5 @@
 import { randomUUID } from "node:crypto";
+import { format, addDays } from "date-fns";
 import { db } from "../src/lib/db";
 import { runMigrations } from "../src/lib/db/migrate";
 import { payments, projectExtras, projects, revisions, timeEntries } from "../src/lib/db/schema";
@@ -22,6 +23,8 @@ if (existingProjects.length > 0) {
 }
 
 const now = Date.now();
+const today = new Date();
+const isoOffset = (days: number) => format(addDays(today, days), "yyyy-MM-dd");
 
 // 1. Фикс, юрлицо 6%, в работе, с доплатой.
 const fixedId = randomUUID();
@@ -37,9 +40,9 @@ db.insert(projects)
     entityType: "LEGAL",
     billingType: "FIXED",
     fixedAmountMinor: 15_000_000,
-    deadline: "2026-11-14",
+    deadline: isoOffset(3),
     deadlineMode: "DATE",
-    paymentDueDate: "2026-11-20",
+    paymentDueDate: isoOffset(9),
     paymentMode: "DATE",
     durationMinutes: 90,
     unitsLabel: "сниппетов",
@@ -56,7 +59,7 @@ db.insert(projectExtras)
     projectId: fixedId,
     title: "Доп. минуты",
     amountMinor: 2_500_000,
-    date: "2026-11-08",
+    date: isoOffset(-3),
     note: "Хронометраж вырос на 5 минут",
     createdAt: now,
   })
@@ -68,7 +71,7 @@ db.insert(payments)
     projectId: fixedId,
     amountMinor: 10_000_000,
     currency: "RUB",
-    paidAt: "2026-11-05",
+    paidAt: isoOffset(-6),
     method: "TRANSFER",
     note: "Аванс",
     createdAt: now,
@@ -76,8 +79,8 @@ db.insert(payments)
   .run();
 
 for (const [date, hours, note] of [
-  ["2026-11-10", 8, "Основной грейд"],
-  ["2026-11-11", 4, "Доделки"],
+  [isoOffset(-1), 8, "Основной грейд"],
+  [isoOffset(0), 4, "Доделки"],
 ] as const) {
   db.insert(timeEntries)
     .values({ id: randomUUID(), projectId: fixedId, date, hours, note, createdAt: now })
@@ -112,7 +115,7 @@ db.insert(projects)
     entityType: "INDIVIDUAL",
     billingType: "HOURLY",
     hourlyRateMinor: 300_000,
-    deadline: "2026-11-20",
+    deadline: isoOffset(9),
     deadlineMode: "DATE",
     paymentMode: "FLOATING",
     unitsLabel: "серий",
@@ -124,8 +127,8 @@ db.insert(projects)
   .run();
 
 for (const [date, hours] of [
-  ["2026-11-06", 12],
-  ["2026-11-09", 6],
+  [isoOffset(-5), 12],
+  [isoOffset(-2), 6],
 ] as const) {
   db.insert(timeEntries)
     .values({ id: randomUUID(), projectId: hourlyId, date, hours, createdAt: now })
@@ -138,18 +141,18 @@ db.insert(payments)
     projectId: hourlyId,
     amountMinor: 3_000_000,
     currency: "RUB",
-    paidAt: "2026-11-07",
+    paidAt: isoOffset(-4),
     method: "CASH",
     note: "Частично наличными",
     createdAt: now,
   })
   .run();
 
-// 3. Архив с непогашенным долгом: должен остаться в дебиторке.
-const archivedId = randomUUID();
+// 3. Завершённый с непогашенным долгом: остаётся в дебиторке.
+const completedId = randomUUID();
 db.insert(projects)
   .values({
-    id: archivedId,
+    id: completedId,
     title: "Старый клип",
     clientName: "Режиссёр А.",
     type: "MUSIC_VIDEO",
@@ -164,16 +167,17 @@ db.insert(projects)
     createdAt: now,
     updatedAt: now,
     archivedAt: now,
+    archiveReason: "COMPLETED",
   })
   .run();
 
 db.insert(payments)
   .values({
     id: randomUUID(),
-    projectId: archivedId,
+    projectId: completedId,
     amountMinor: 6_000_000,
     currency: "USD",
-    paidAt: "2026-10-20",
+    paidAt: isoOffset(-20),
     method: "CRYPTO",
     createdAt: now,
   })

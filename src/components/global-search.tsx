@@ -5,20 +5,11 @@ import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { ArrowRight, Search, X } from "lucide-react";
 import type { ProjectOption } from "@/components/forms/payment-dialog";
 import { Input } from "@/components/ui/input";
-import { getShortProjectStatusLabel } from "@/lib/constants";
+import { getShortProjectStatusLabel, STATUS_DOT_CLASS } from "@/lib/constants";
 import { useI18n } from "@/lib/i18n/client";
 import { cn } from "@/lib/utils";
 
 const MAX_DROPDOWN_ITEMS = 6;
-
-const STATUS_DOT: Record<string, string> = {
-  DISCUSSION: "bg-muted",
-  AWAITING_MATERIAL: "bg-warning",
-  IN_PROGRESS: "bg-accent",
-  REVIEW: "bg-warning",
-  REVISIONS: "bg-warning",
-  DELIVERY: "bg-success",
-};
 
 export function GlobalSearch({ projects = [] }: { projects?: ProjectOption[] }) {
   const { locale, dict } = useI18n();
@@ -80,8 +71,19 @@ export function GlobalSearch({ projects = [] }: { projects?: ProjectOption[] }) 
         setActiveIndex(-1);
       }
     }
+    function onDocumentKeyDown(event: KeyboardEvent) {
+      if (event.key === "Escape" || event.key === "Esc" || event.code === "Escape") {
+        setDropdownOpen(false);
+        setActiveIndex(-1);
+        inputRef.current?.blur();
+      }
+    }
     document.addEventListener("mousedown", onPointerDown);
-    return () => document.removeEventListener("mousedown", onPointerDown);
+    window.addEventListener("keydown", onDocumentKeyDown, true);
+    return () => {
+      document.removeEventListener("mousedown", onPointerDown);
+      window.removeEventListener("keydown", onDocumentKeyDown, true);
+    };
   }, [dropdownOpen]);
 
   const trimmed = value.trim();
@@ -157,7 +159,7 @@ export function GlobalSearch({ projects = [] }: { projects?: ProjectOption[] }) 
   }
 
   function handleKeyDown(event: React.KeyboardEvent<HTMLInputElement>) {
-    if (event.key === "Escape") {
+    if (event.key === "Escape" || event.key === "Esc" || event.code === "Escape") {
       event.preventDefault();
       setDropdownOpen(false);
       setActiveIndex(-1);
@@ -194,13 +196,22 @@ export function GlobalSearch({ projects = [] }: { projects?: ProjectOption[] }) 
     }
     const st = item.status ?? "DISCUSSION";
     return {
-      dot: STATUS_DOT[st] ?? "bg-muted",
+      dot: STATUS_DOT_CLASS[st] ?? "bg-muted",
       label: getShortProjectStatusLabel(st, locale),
     };
   }
 
   return (
-    <div ref={containerRef} className="relative min-w-0 w-full max-w-sm">
+    <div
+      ref={containerRef}
+      onBlur={(event) => {
+        if (!containerRef.current?.contains(event.relatedTarget as Node | null)) {
+          setDropdownOpen(false);
+          setActiveIndex(-1);
+        }
+      }}
+      className="relative min-w-0 w-full max-w-sm"
+    >
       <form
         onSubmit={(event) => {
           event.preventDefault();

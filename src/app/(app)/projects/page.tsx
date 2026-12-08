@@ -60,8 +60,8 @@ export default async function ProjectsPage({
   const q = typeof params.q === "string" && params.q.trim() !== "" ? params.q : undefined;
   const rawStatus =
     typeof params.status === "string" && params.status !== "" ? params.status : undefined;
-  const currency =
-    typeof params.currency === "string" && params.currency !== "" ? params.currency : undefined;
+  const rawCurrency = typeof params.currency === "string" ? params.currency : "";
+  const currency = isCurrency(rawCurrency) ? rawCurrency : undefined;
   const onlyDebt = params.onlyDebt === "1";
 
   const rawTab = typeof params.tab === "string" ? params.tab : undefined;
@@ -166,7 +166,7 @@ export default async function ProjectsPage({
           };
 
   return (
-    <div>
+    <div className="mx-auto max-w-[1600px] min-w-0">
       <PageHeader title={t.title} description={t.selectedCount(rows.length)} />
 
       {/* Единый тулбар: вкладки слева, переключатель вида справа (только для активных) */}
@@ -271,7 +271,7 @@ export default async function ProjectsPage({
             ))}
           </Select>
         ) : null}
-        <Select name="currency" defaultValue={currency ?? ""} className="w-36 shrink-0">
+        <Select name="currency" defaultValue={currency ?? ""} className="w-40 shrink-0">
           <option value="">{t.allCurrencies}</option>
           {CURRENCIES.map((item) => (
             <option key={item} value={item}>
@@ -379,7 +379,7 @@ export default async function ProjectsPage({
                       >
                         {row.project.title}
                       </Link>
-                      <div className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-xs text-muted">
+                      <p className="mt-0.5 truncate text-xs text-muted">
                         {row.project.clientName ? (
                           <Link
                             href={`/projects${buildQuery({ tab: tabParam, view: view === defaultView ? undefined : view, q: row.project.clientName })}`}
@@ -390,31 +390,24 @@ export default async function ProjectsPage({
                         ) : (
                           <span>{dict.common.noClient}</span>
                         )}
+                      </p>
+                      <div className="mt-1 flex flex-wrap items-center gap-x-2.5 gap-y-0.5 text-xs text-muted">
                         {tab === "active" ? (
-                          <>
-                            <span>·</span>
-                            <DueDate
-                              iso={row.project.deadline}
-                              mode={row.project.deadlineMode}
-                              className="text-xs"
-                            />
-                          </>
+                          <DueDate
+                            iso={row.project.deadline}
+                            mode={row.project.deadlineMode}
+                            className="text-xs"
+                          />
                         ) : (
-                          <>
-                            <span>·</span>
-                            <span>
-                              {tab === "completed" ? t.colCompletedAt : t.colArchivedAt}{" "}
-                              {formatArchivedDate(row.project.archivedAt, locale)}
-                            </span>
-                          </>
+                          <span>
+                            {tab === "completed" ? t.colCompletedAt : t.colArchivedAt}{" "}
+                            {formatArchivedDate(row.project.archivedAt, locale)}
+                          </span>
                         )}
                         {row.project.unitsTotal ? (
-                          <>
-                            <span>·</span>
-                            <span className="tabular">
-                              {row.project.unitsDone}/{row.project.unitsTotal}
-                            </span>
-                          </>
+                          <span className="tabular">
+                            {row.project.unitsDone}/{row.project.unitsTotal}
+                          </span>
                         ) : null}
                       </div>
                     </div>

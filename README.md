@@ -8,7 +8,7 @@
 Проекты, статусы готовности, оплата, дебиторка и учёт часов — на собственном сервере в Docker.  
 Доступ с ПК и телефона (PWA), без сторонних облаков, телеметрии и подписок.
 
-![Version](https://img.shields.io/badge/version-4.5.0-212126?style=flat-square)
+![Version](https://img.shields.io/badge/version-4.5.1-212126?style=flat-square)
 ![Next.js](https://img.shields.io/badge/Next.js-15-212126?style=flat-square&logo=next.js&logoColor=white)
 ![TypeScript](https://img.shields.io/badge/TypeScript-5-212126?style=flat-square&logo=typescript&logoColor=3178C6)
 ![SQLite](https://img.shields.io/badge/SQLite-WAL-212126?style=flat-square&logo=sqlite&logoColor=003B57)

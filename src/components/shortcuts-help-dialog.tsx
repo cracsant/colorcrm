@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useState } from "react";
 import { Keyboard } from "lucide-react";
 import { Dialog } from "@/components/ui/dialog";
 import { useI18n } from "@/lib/i18n/client";
@@ -36,11 +36,9 @@ function ShortcutList({
   );
 }
 
-export function ShortcutsHelpDialog({ onBeforeOpen }: { onBeforeOpen?: () => void }) {
+export function ShortcutsHelpDialog() {
   const { dict } = useI18n();
   const [open, setOpen] = useState(false);
-  const onBeforeOpenRef = useRef(onBeforeOpen);
-  onBeforeOpenRef.current = onBeforeOpen;
 
   const actionShortcuts: Array<{ keys: string[]; label: string }> = [
     { keys: ["/"], label: dict.dialogs.shortcuts.actionSearch },
@@ -75,7 +73,6 @@ export function ShortcutsHelpDialog({ onBeforeOpen }: { onBeforeOpen?: () => voi
 
       if (event.key === "?" || (event.code === "Slash" && event.shiftKey)) {
         event.preventDefault();
-        onBeforeOpenRef.current?.();
         setOpen(true);
       }
     }
@@ -88,10 +85,7 @@ export function ShortcutsHelpDialog({ onBeforeOpen }: { onBeforeOpen?: () => voi
     <>
       <button
         type="button"
-        onClick={() => {
-          onBeforeOpen?.();
-          setOpen(true);
-        }}
+        onClick={() => setOpen(true)}
         className="flex w-full items-center justify-between gap-3 rounded-lg px-3 py-2 text-sm text-muted transition-colors hover:bg-surface/80 hover:text-text"
       >
         <span className="flex items-center gap-2.5">

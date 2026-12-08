@@ -10,7 +10,7 @@ import { cn } from "@/lib/utils";
  * `animate-pulse` отключается системной настройкой `prefers-reduced-motion`
  * (см. globals.css).
  */
-export function Skeleton({ className }: { className?: string }) {
+function Skeleton({ className }: { className?: string }) {
   return <div className={cn("animate-pulse rounded-lg bg-surface-2", className)} />;
 }
 

@@ -21,7 +21,7 @@ export type DashboardProjectLike = {
   overdueDays: number;
 };
 
-export type DebtTotal = {
+type DebtTotal = {
   total: number;
   overdue: number;
   projects: number;

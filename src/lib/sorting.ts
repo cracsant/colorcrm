@@ -24,12 +24,6 @@ export const SORT_KEYS = [
 export type SortKey = (typeof SORT_KEYS)[number];
 export type SortDir = "asc" | "desc";
 
-/**
- * Сортировки по умолчанию нет: порядок задаёт запрос (`updatedAt` убыв.).
- * `null` в ключе означает именно это, а не «отсортировать по пустому полю».
- */
-export type ActiveSort = SortKey | null;
-
 export type SortableRow = {
   project: Project;
   earnedMinor: number;
@@ -38,7 +32,7 @@ export type SortableRow = {
 };
 
 /** Подписи колонок, по которым можно сортировать. */
-export const SORT_LABEL: Record<SortKey, string> = {
+const SORT_LABEL: Record<SortKey, string> = {
   title: "Проект",
   client: "Заказчик",
   status: "Статус",

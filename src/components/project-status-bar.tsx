@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState, useTransition } from "react";
+import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { Check } from "lucide-react";
 import { toast } from "sonner";
@@ -31,26 +31,31 @@ export function ProjectStatusBar({
   const router = useRouter();
   const { locale, dict } = useI18n();
   const p = dict.projectDetail;
-  const [value, setValue] = useState(status);
-  const [changedAt, setChangedAt] = useState(statusChangedAt);
+  const [override, setOverride] = useState<{
+    baseStatus: string;
+    baseChangedAt: number;
+    status: string;
+    changedAt: number;
+  } | null>(null);
   const [pending, startTransition] = useTransition();
 
-  useEffect(() => {
-    setValue(status);
-  }, [status]);
-
-  useEffect(() => {
-    setChangedAt(statusChangedAt);
-  }, [statusChangedAt]);
+  const isOverrideValid =
+    override !== null &&
+    override.baseStatus === status &&
+    override.baseChangedAt === statusChangedAt;
+  const value = isOverrideValid ? override.status : status;
+  const changedAt = isOverrideValid ? override.changedAt : statusChangedAt;
 
   const currentIndex = (PROJECT_STATUSES as readonly string[]).indexOf(value);
 
-  function selectStatus(next: string) {
+  function handleSelectStatus(next: string, now: number) {
     if (disabled || next === value || pending) return;
-    const previous = value;
-    const previousChangedAt = changedAt;
-    setValue(next);
-    setChangedAt(Date.now());
+    setOverride({
+      baseStatus: status,
+      baseChangedAt: statusChangedAt,
+      status: next,
+      changedAt: now,
+    });
 
     const formData = new FormData();
     formData.set("id", projectId);
@@ -66,14 +71,12 @@ export function ProjectStatusBar({
           toast.error(result.error);
           redirectToLogin();
         } else {
-          setValue(previous);
-          setChangedAt(previousChangedAt);
+          setOverride(null);
           toast.error(result.error);
         }
       } catch {
         if (await redirectIfUnauthenticated(locale)) return;
-        setValue(previous);
-        setChangedAt(previousChangedAt);
+        setOverride(null);
         toast.error(p.statusUpdateError);
       }
     });
@@ -110,7 +113,7 @@ export function ProjectStatusBar({
               role="radio"
               aria-checked={isCurrent}
               disabled={pending || disabled}
-              onClick={() => selectStatus(item)}
+              onClick={() => handleSelectStatus(item, Date.now())}
               className={cn(
                 "flex items-center gap-2 rounded-lg border px-2.5 py-2 text-left text-xs transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent disabled:cursor-default disabled:opacity-70",
                 isCurrent

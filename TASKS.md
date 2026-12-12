@@ -1,6 +1,6 @@
 # Задачи
 
-**Текущая версия:** `v4.5.1` · **Статус:** все запланированные вехи закрыты.
+**Текущая версия:** `v4.5.2` · **Статус:** все запланированные вехи закрыты.
 
 ---
 
@@ -11,6 +11,12 @@
 ---
 
 ## Закрытые вехи (ветка v4)
+
+### Обновление стека и Docker-инфраструктуры (`v4.5.2`)
+
+- [x] Переход на **Next.js 16** (`16.5.1`): миграция `src/middleware.ts` → `src/proxy.ts` (Node.js runtime), нативный flat-конфиг `eslint-config-next@16` (удалён `@eslint/eslintrc`), `scripts/audit-exports.mjs` обновлён под `proxy.ts`, **0 уязвимостей** в `npm audit --omit=dev`
+- [x] Обновление runtime- и dev-пакетов: `better-sqlite3` (`13.0.3 → 13.2.0`, SQLite `3.54.1`, безопасное определение `musl` через `/proc/self/maps`), `lucide-react` (`1.91.0`), `tailwind-merge` (`3.7.3`), `sharp` (`0.35.6`), `postcss` (`8.5.35`), `prettier` (`3.10.2`), `vitest` (`5.1.2`), `@types/node` (`26.6.12`), `@types/react` (`19.3.3`)
+- [x] Docker и CI: переход `Dockerfile` с `node:22-bookworm-slim` на **`node:26-trixie-slim`** (Node 26 Active LTS + Debian 13 Trixie), обновление `.github/workflows/docker-publish.yml` под Node 24 (`actions/checkout@v7`, `actions/setup-node@v7` с Node 26, `docker/setup-qemu-action@v4`, `docker/setup-buildx-action@v4`, `docker/login-action@v4`, `docker/metadata-action@v6`, `docker/build-push-action@v7`)
 
 ### Аудит безопасности, чистка мёртвого кода и полировка UI/UX (`v4.5.1`)
 

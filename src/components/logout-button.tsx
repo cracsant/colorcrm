@@ -16,6 +16,8 @@ export function LogoutButton({ variant = "sidebar" }: { variant?: "sidebar" | "b
     try {
       await fetch("/api/auth/logout", { method: "POST" });
     } finally {
+      // Полный переход очищает клиентский Router Cache после сброса cookie сессии.
+      // eslint-disable-next-line @next/next/no-location-assign-relative-destination
       window.location.assign("/login");
     }
   }

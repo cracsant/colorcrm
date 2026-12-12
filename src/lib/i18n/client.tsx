@@ -33,12 +33,13 @@ export function LocaleProvider({
   children: React.ReactNode;
 }) {
   const router = useRouter();
-  const [pendingLocale, setPendingLocale] = React.useState<Locale | null>(null);
+  const [requestedLocale, setRequestedLocale] = React.useState<Locale | null>(null);
   const [, startTransition] = React.useTransition();
+  const pendingLocale =
+    requestedLocale !== null && requestedLocale !== serverLocale ? requestedLocale : null;
 
   React.useEffect(() => {
     document.documentElement.lang = serverLocale;
-    setPendingLocale(null);
   }, [serverLocale]);
 
   const setLocale = React.useCallback(
@@ -47,7 +48,7 @@ export function LocaleProvider({
       if (normalized === serverLocale) return;
       const secure = window.location.protocol === "https:" ? "; Secure" : "";
       document.cookie = `${LOCALE_COOKIE_NAME}=${normalized}; Path=/; Max-Age=31536000; SameSite=Lax${secure}`;
-      setPendingLocale(normalized);
+      setRequestedLocale(normalized);
       // Обновляем Server Components в transition — серверные и клиентские подписи
       // переключатся в одном кадре без смешанного RU/EN состояния.
       startTransition(() => {

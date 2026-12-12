@@ -1,5 +1,6 @@
 "use client";
 
+import { Suspense } from "react";
 import { AppSidebar } from "@/components/app-sidebar";
 import { GlobalActionDialogs } from "@/components/global-action-dialogs";
 import { MobileTabBar } from "@/components/mobile-tab-bar";
@@ -45,12 +46,14 @@ export function AppShell({
         <MobileTabBar indicators={indicators} />
       </div>
 
-      <GlobalActionDialogs
-        clientSuggestions={clientSuggestions}
-        allProjects={allProjects}
-        paymentProjects={paymentProjects}
-        timeProjects={timeProjects}
-      />
+      <Suspense fallback={null}>
+        <GlobalActionDialogs
+          clientSuggestions={clientSuggestions}
+          allProjects={allProjects}
+          paymentProjects={paymentProjects}
+          timeProjects={timeProjects}
+        />
+      </Suspense>
     </div>
   );
 }

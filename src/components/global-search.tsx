@@ -16,23 +16,44 @@ export function GlobalSearch({ projects = [] }: { projects?: ProjectOption[] }) 
   const router = useRouter();
   const pathname = usePathname();
   const searchParams = useSearchParams();
-  const [value, setValue] = useState(() =>
-    pathname === "/projects" ? (searchParams.get("q") ?? "") : "",
-  );
-  const [dropdownOpen, setDropdownOpen] = useState(false);
-  const [activeIndex, setActiveIndex] = useState(-1);
+  const routeKey = `${pathname}?${searchParams.toString()}`;
+  const urlQuery = pathname === "/projects" ? (searchParams.get("q") ?? "") : "";
+  const [draft, setDraft] = useState<{ routeKey: string; value: string } | null>(null);
+  const [dropdownState, setDropdownState] = useState<{
+    routeKey: string;
+    open: boolean;
+    activeIndex: number;
+  }>({ routeKey, open: false, activeIndex: -1 });
   const containerRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLInputElement>(null);
 
-  useEffect(() => {
-    if (pathname === "/projects") {
-      setValue(searchParams.get("q") ?? "");
-    } else {
-      setValue("");
-    }
-    setDropdownOpen(false);
-    setActiveIndex(-1);
-  }, [pathname, searchParams]);
+  const value = draft && draft.routeKey === routeKey ? draft.value : urlQuery;
+  const dropdownOpen = dropdownState.routeKey === routeKey && dropdownState.open;
+  const activeIndex = dropdownState.routeKey === routeKey ? dropdownState.activeIndex : -1;
+
+  function setValue(next: string) {
+    setDraft({ routeKey, value: next });
+  }
+
+  function setDropdownOpen(open: boolean) {
+    setDropdownState((prev) => ({
+      routeKey,
+      open,
+      activeIndex: prev.routeKey === routeKey ? prev.activeIndex : -1,
+    }));
+  }
+
+  function setActiveIndex(next: number | ((prev: number) => number)) {
+    setDropdownState((prev) => {
+      const current = prev.routeKey === routeKey ? prev.activeIndex : -1;
+      const open = prev.routeKey === routeKey ? prev.open : false;
+      return {
+        routeKey,
+        open,
+        activeIndex: typeof next === "function" ? next(current) : next,
+      };
+    });
+  }
 
   useEffect(() => {
     function onKey(event: KeyboardEvent) {
@@ -67,14 +88,12 @@ export function GlobalSearch({ projects = [] }: { projects?: ProjectOption[] }) 
     if (!dropdownOpen) return;
     function onPointerDown(event: MouseEvent) {
       if (containerRef.current && !containerRef.current.contains(event.target as Node)) {
-        setDropdownOpen(false);
-        setActiveIndex(-1);
+        setDropdownState((prev) => ({ ...prev, open: false, activeIndex: -1 }));
       }
     }
     function onDocumentKeyDown(event: KeyboardEvent) {
       if (event.key === "Escape" || event.key === "Esc" || event.code === "Escape") {
-        setDropdownOpen(false);
-        setActiveIndex(-1);
+        setDropdownState((prev) => ({ ...prev, open: false, activeIndex: -1 }));
         inputRef.current?.blur();
       }
     }

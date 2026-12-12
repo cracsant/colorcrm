@@ -2,7 +2,7 @@
 
 Начиная с **v4.0.0**, ColorCRM работает как self-hosted Docker-приложение за reverse proxy (Caddy) с доступом по HTTPS с ПК и мобильных устройств. Владелец по-прежнему один, сторонних облаков и телеметрии нет, а периметр расширился до интернета — поэтому добавлена однопользовательская авторизация с эшелонированной защитой.
 
-Последний аудит: **2026-12-08, v4.5.1**.
+Последний аудит: **2026-12-12, v4.5.2**.
 
 ---
 
@@ -10,14 +10,14 @@
 
 | Что защищаем | От кого | Как |
 |---|---|---|
-| Доступ к CRM, экспорт и мутации | Посторонние в интернете | Однопользовательская авторизация (`CRM_USERNAME` + `CRM_PASSWORD` / `CRM_PASSWORD_FILE`), Node.js middleware + гарды в `layout.tsx`, Server Actions и всех защищённых API (`/api/export/payments`, `/api/backup/*`, `/api/auth/check`, `/api/auth/revoke-all`) |
+| Доступ к CRM, экспорт и мутации | Посторонние в интернете | Однопользовательская авторизация (`CRM_USERNAME` + `CRM_PASSWORD` / `CRM_PASSWORD_FILE`), Node.js `proxy.ts` + гарды в `layout.tsx`, Server Actions и всех защищённых API (`/api/export/payments`, `/api/backup/*`, `/api/auth/check`, `/api/auth/revoke-all`) |
 | Подбор пароля | Автоматический перебор на `/login` | In-memory rate-limit по реальному IP (крайний правый `X-Forwarded-For` с приоритетом над `X-Real-Ip` — защита от подмены за Caddy; 5 ошибок за 15 мин → 5 мин, приоритет сохранения заблокированных) + глобальный лимит (25 ошибок → 5 мин), SHA-256 + `crypto.timingSafeEqual`, потоковый лимит тела запроса (`readRequestBufferWithLimit`, в т.ч. для `Transfer-Encoding: chunked`) и лимиты полей |
 | Случайный «голый» запуск | Ошибка конфигурации на сервере | `CRM_REQUIRE_AUTH=true` зашито в `Dockerfile`; без `CRM_PASSWORD` / `CRM_PASSWORD_FILE` сервер закрывает все маршруты (HTTP 503 со строгим CSP и защитными заголовками) и логирует ошибку |
 | Перехват, CSRF и подмена сессии | Сеть, XSS, CSRF, смена пароля | `HttpOnly; SameSite=Lax; Secure` (при HTTPS), HMAC-SHA256 с привязкой к `/data/.auth-secret` (`0600`) и текущим логину/паролю, `isSameOriginRequest()` (`Sec-Fetch-Site` + `Origin` + `Referer`-фолбек) на auth/import API, ротация секрета из UI («Выйти везде») |
 | Деньги и проекты | Ошибки ввода, переполнение | Целые минорные единицы, границы `MAX_AMOUNT_MINOR` / `MAX_HOURS_PER_ENTRY` / `MAX_FX_RATE`, zod-лимиты длин и верхние границы чисел |
 | База данных | Потеря файла, сбой при остановке | Бэкап при старте и в 04:00 по `TZ`, `SIGTERM` → `wal_checkpoint(TRUNCATE)` + `close()`, `PRAGMA quick_check` и страховочная копия перед восстановлением, права `0600` на БД и копии |
 | Файлы и контейнер | Path traversal, эскалация прав | Белый список имён копий (`isBackupName`), non-root в Docker (`1000:1000`), `read_only: true`, `cap_drop: [ALL]`, `no-new-privileges:true`, порт только на `127.0.0.1:3000` |
-| Интерфейс и редиректы | XSS, clickjacking, open redirect | Строгий CSP, `X-Frame-Options: DENY`, `sanitizeNextPath()`, относительный `Location` в `middleware.ts`, React-экранирование, отсутствие `dangerouslySetInnerHTML` |
+| Интерфейс и редиректы | XSS, clickjacking, open redirect | Строгий CSP, `X-Frame-Options: DENY`, `sanitizeNextPath()`, относительный `Location` в `proxy.ts`, React-экранирование, отсутствие `dangerouslySetInnerHTML` |
 
 **Вне области:** защита от скомпрометированного root-доступа на самом сервере, многопользовательские роли (один владелец).
 
@@ -25,7 +25,7 @@
 
 ## Что сделано
 
-### Авторизация и управление сессиями (`src/lib/auth.ts`, `src/lib/auth-server.ts`, `src/middleware.ts`)
+### Авторизация и управление сессиями (`src/lib/auth.ts`, `src/lib/auth-server.ts`, `src/proxy.ts`)
 
 - **Без новых зависимостей и таблиц пользователей:** вся криптография на встроенном `node:crypto`.
 - **Fail-closed по умолчанию в Docker:** `CRM_REQUIRE_AUTH=true` зашито в `Dockerfile`. Если `CRM_PASSWORD` не задан (или состоит из пробелов), доступ закрыт на всех маршрутах (кроме `/api/health`) со статусом `503`.
@@ -34,7 +34,7 @@
 - **Сравнение за постоянное время:** логин и пароль хешируются SHA-256 и сравниваются через `crypto.timingSafeEqual` без короткого замыкания; при ошибке возвращается единое сообщение «Неверный логин или пароль».
 - **Rate-limit:** `LoginRateLimiter` по клиентскому IP (крайний правый элемент `X-Forwarded-For` с приоритетом над `X-Real-Ip`, чтобы за Caddy нельзя было обойти лимит подменой заголовка `X-Real-Ip`) ограничивает 5 неудачными попытками за 15 минут (плюс глобальный лимит 25 попыток за 15 мин с любых IP), далее блокирует на 5 минут с заголовком `Retry-After` (HTTP 429). Память ограничена (`maxKeys = 1000`), при вытеснении активно заблокированные IP сохраняются.
 - **Эшелонированная защита (defense-in-depth):**
-  1. `src/middleware.ts` (`runtime: "nodejs"`) защищает все страницы, `/api/*` и Server Actions (кроме `/api/health`, `/login`, `/api/auth/*`, `/manifest.webmanifest` и статики `_next/static`, иконок). Все прямые ответы middleware (`503` / `401` / `307`) выставляют `Cache-Control: no-store`, `X-Content-Type-Options: nosniff`, `X-Frame-Options: DENY`, `Referrer-Policy: no-referrer` (а страница `503` — строгий CSP).
+  1. `src/proxy.ts` (Node.js runtime) защищает все страницы, `/api/*` и Server Actions (кроме `/api/health`, `/login`, `/api/auth/*`, `/manifest.webmanifest` и статики `_next/static`, иконок). Все прямые ответы `proxy.ts` (`503` / `401` / `307`) выставляют `Cache-Control: no-store`, `X-Content-Type-Options: nosniff`, `X-Frame-Options: DENY`, `Referrer-Policy: no-referrer` (а страница `503` — строгий CSP).
   2. `src/app/(app)/layout.tsx` повторно проверяет сессию через `requirePageAuth()`.
   3. Каждый Server Action в `src/lib/actions/*.ts` вызывает `assertActionAuth()` до работы с БД; клиент при истечении сессии проверяет `/api/auth/check` и перенаправляет на `/login`.
   4. `src/app/api/export/payments/route.ts`, `src/app/api/backup/download/route.ts`, `src/app/api/backup/import/route.ts`, `src/app/api/auth/check/route.ts` и `src/app/api/auth/revoke-all/route.ts` повторно проверяют `getServerAuthStatus()`.
@@ -75,15 +75,16 @@ HSTS (`Strict-Transport-Security`) и TLS выставляются на уров
 
 ## Зависимости
 
-Состояние на 2026-12-08 (`v4.5.1`):
+Состояние на 2026-12-12 (`v4.5.2`):
 
 | Пакет | Версия | Статус |
 |---|---|---|
-| next | 15.5.29 | Актуальная ветка 15.5; `npm audit --omit=dev` отмечает только встроенный build-time `postcss` (пользовательский CSS в рантайме не парсится; исправление требует мажорного `next@16`) |
+| next | 16.5.1 | Актуальный Active LTS; **0 уязвимостей** в `npm audit --omit=dev` (закрыта транзитивная `postcss` из ветки Next 15) |
 | react / react-dom | 19.3.1 | Без известных критических уязвимостей |
-| better-sqlite3 | 13.0.3 | Без известных уязвимостей |
+| better-sqlite3 | 13.2.0 | Встроенный SQLite `3.54.1`, безопасное определение `musl` через `/proc/self/maps`; без известных уязвимостей |
 | drizzle-orm | 0.45.4 | Без известных уязвимостей |
-| dev-зависимости (`cross-spawn`, `minimatch`) | пропатчены | В `v4.5.1` выполнен `npm audit fix` (закрыты критическая в `cross-spawn` и средняя в `minimatch`); оставшиеся касаются только dev-инструмента `drizzle-kit` (`esbuild`) |
+| Базовый Docker-образ | `node:26-trixie-slim` | Node.js 26 Active LTS (до апреля 2029) + Debian 13 Trixie |
+| dev-зависимости | актуальные | `npm audit` отмечает только dev-инструмент `drizzle-kit` (`esbuild <=0.24.2`, в Docker-рантайм не попадает) |
 | Новые runtime-зависимости в ветке v4 | **0** | Авторизация, потоковые лимиты, i18n и планировщик на встроенных модулях Node.js |
 
 ---

@@ -22,7 +22,7 @@ export function logMisconfiguredAuthOnce(): void {
 
 /**
  * Проверяет состояние авторизации в текущем серверном запросе (Server Component /
- * Server Action / Route Handler). Используется как второй рубеж защиты в дополнение к middleware.
+ * Server Action / Route Handler). Используется как второй рубеж защиты в дополнение к proxy.ts.
  */
 export async function getServerAuthStatus(): Promise<ServerAuthStatus> {
   const config = getAuthConfig();

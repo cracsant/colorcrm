@@ -15,8 +15,8 @@ ColorCRM — self-hosted веб-приложение для одного вла�
 │        │ 127.0.0.1:3000                                      │
 │        ▼                                                     │
 │  Docker container: ghcr.io/cracsant/colorcrm (non-root)      │
-│  ├── node server.js (Next.js 15 standalone)                  │
-│  ├── middleware.ts (Node.js runtime — проверка сессии)       │
+│  ├── node server.js (Next.js 16 standalone)                  │
+│  ├── proxy.ts (Node.js runtime — проверка сессии)            │
 │  ├── instrumentation.ts (бэкап, миграции, 04:00, SIGTERM)    │
 │  └── volume ./data:/data                                     │
 │        ├── crm.db (SQLite, WAL)                              │
@@ -33,7 +33,7 @@ ColorCRM — self-hosted веб-приложение для одного вла�
 
 ```
 ┌──────────────────────────────────────────────┐
-│ Входная защита: Node.js middleware.ts        │
+│ Входная защита: Node.js proxy.ts             │
 │   (сессия, fail-closed при мисконфиге)       │
 └──────────────────┬───────────────────────────┘
                    ▼
@@ -69,7 +69,7 @@ ColorCRM — self-hosted веб-приложение для одного вла�
 
 | Технология | Зачем |
 |---|---|
-| Next.js 15 (App Router, `standalone`) | Один проект на UI и серверную логику; Server Actions упрощают CRUD |
+| Next.js 16 (App Router, `standalone`) | Один проект на UI и серверную логику; Server Actions упрощают CRUD |
 | TypeScript strict | Ошибки в деньгах и связях ловятся компилятором |
 | SQLite + `better-sqlite3` | Один владелец → ноль администрирования БД, один файл в WAL-режиме |
 | Drizzle ORM | Типы из схемы, автомиграции из `drizzle/` при старте контейнера |
@@ -79,14 +79,14 @@ ColorCRM — self-hosted веб-приложение для одного вла�
 | Нативные формы + Server Actions + zod | Единая валидация на сервере, минимум зависимостей |
 | date-fns | Даты, интервалы, локаль `ru`, учёт `TZ` |
 | Vitest | Тесты чистых функций, бэкапов, восстановления и авторизации |
-| Docker (multi-stage `node:22-bookworm-slim`) | Воспроизводимая multi-arch поставка (`amd64`/`arm64`) без root |
+| Docker (multi-stage `node:26-trixie-slim`) | Воспроизводимая multi-arch поставка (`amd64`/`arm64`) без root |
 
 ## Структура проекта
 
 ```
 crm/
 ├── src/
-│   ├── middleware.ts                 # Node.js middleware: авторизация маршрутов, API, Server Actions
+│   ├── proxy.ts                      # Node.js proxy: авторизация маршрутов, API, Server Actions
 │   ├── instrumentation.ts            # Старт: .auth-secret, restore/backup, миграции, 04:00, SIGTERM
 │   ├── app/
 │   │   ├── (app)/
@@ -131,7 +131,7 @@ crm/
 ├── docs/                             # Документация
 ├── assets/icon/                      # Векторный мастер иконки
 ├── scripts/                          # audit-exports, backup, build-icons, migrate, seed
-├── Dockerfile                        # Multi-stage образ (node:22-bookworm-slim, non-root, a+rX /app)
+├── Dockerfile                        # Multi-stage образ (node:26-trixie-slim, non-root, a+rX /app)
 ├── docker-compose.example.yml        # Образец конфигурации для сервера (user: "1000:1000")
 ├── .github/workflows/
 │   └── docker-publish.yml            # CI verify + multi-arch публикация в ghcr.io
@@ -173,10 +173,10 @@ formatMoney(150050, "RUB") // "1 500,50 ₽"
 
 ## Авторизация
 
-- Реализована на встроенном `node:crypto` без новых зависимостей и без таблицы пользователей (`src/lib/auth.ts`, `src/lib/auth-server.ts`, `src/middleware.ts`).
+- Реализована на встроенном `node:crypto` без новых зависимостей и без таблицы пользователей (`src/lib/auth.ts`, `src/lib/auth-server.ts`, `src/proxy.ts`).
 - `Dockerfile` задаёт `CRM_REQUIRE_AUTH=true` и `CRM_DATA_DIR=/data` по умолчанию. Если `CRM_PASSWORD` не задан — сервер блокирует все маршруты (кроме `/api/health`) со статусом `503` и пишет причину в лог.
 - Ключ подписи cookie вычисляется через HMAC от `/data/.auth-secret` (автогенерируется с правами `0600`) и текущих `CRM_USERNAME` / `CRM_PASSWORD`: смена пароля или удаление `.auth-secret` немедленно аннулирует все выданные сессии.
-- Эшелонированная защита: Node.js `middleware.ts` + повторные проверки в `(app)/layout.tsx`, во всех Server Actions и во всех защищённых API (`/api/export/payments`, `/api/backup/download`, `/api/backup/import`).
+- Эшелонированная защита: Node.js `proxy.ts` + повторные проверки в `(app)/layout.tsx`, во всех Server Actions и во всех защищённых API (`/api/export/payments`, `/api/backup/download`, `/api/backup/import`).
 
 Подробности модели угроз — в [SECURITY.md](SECURITY.md).
 

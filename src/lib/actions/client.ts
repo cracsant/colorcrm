@@ -30,7 +30,7 @@ export function redirectToLogin(): void {
 
 /**
  * Проверяет, не закончилась ли сессия после сбоя Server Action (например,
- * когда middleware вернул 401 JSON вместо RSC-ответа). Если сессия истекла —
+ * когда proxy.ts вернул 401 JSON вместо RSC-ответа). Если сессия истекла —
  * показывает локализованное сообщение и перенаправляет на /login.
  */
 export async function redirectIfUnauthenticated(locale: Locale = "ru"): Promise<boolean> {

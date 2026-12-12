@@ -103,7 +103,7 @@ crm.example.com {
 ```
 
 Caddy автоматически получает и продлевает TLS-сертификаты Let's Encrypt, а также пробрасывает заголовки `Host`, `X-Forwarded-Host`, `X-Forwarded-Proto` и `X-Forwarded-For`, необходимые для:
-- проверки `Origin`/`Host` в Next.js 15 Server Actions;
+- проверки `Origin`/`Host` в Next.js 16 Server Actions;
 - установки флага `Secure` у cookie сессии `crm_session`;
 - корректного rate-limit по реальному IP клиента.
 

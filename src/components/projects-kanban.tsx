@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState, useTransition } from "react";
+import { useState, useTransition } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
@@ -36,14 +36,29 @@ export function ProjectsKanban({
   const router = useRouter();
   const { locale, dict } = useI18n();
   const k = dict.kanban;
-  const [items, setItems] = useState<ProjectSummary[]>(rows);
+  const [optimistic, setOptimistic] = useState<{
+    baseRows: ProjectSummary[];
+    moves: Record<string, string>;
+  } | null>(null);
   const [draggedId, setDraggedId] = useState<string | null>(null);
   const [dragOverStatus, setDragOverStatus] = useState<string | null>(null);
   const [, startTransition] = useTransition();
 
-  useEffect(() => {
-    setItems(rows);
-  }, [rows]);
+  const activeMoves = optimistic && optimistic.baseRows === rows ? optimistic.moves : null;
+  const items = activeMoves
+    ? rows.map((item) => {
+        const nextStatus = activeMoves[item.project.id];
+        return nextStatus
+          ? {
+              ...item,
+              project: {
+                ...item.project,
+                status: nextStatus,
+              },
+            }
+          : item;
+      })
+    : rows;
 
   function handleDragStart(event: React.DragEvent<HTMLDivElement>, projectId: string) {
     if (!enableDrag) return;
@@ -75,28 +90,26 @@ export function ProjectsKanban({
     }
   }
 
-  function moveCard(projectId: string, nextStatus: string) {
+  function handleMoveCard(projectId: string, nextStatus: string) {
     const current = items.find((item) => item.project.id === projectId);
     if (!current || current.project.status === nextStatus) return;
 
-    const previousStatus = current.project.status;
-    const previousChangedAt = current.project.statusChangedAt;
-    const now = Date.now();
+    setOptimistic((prev) => ({
+      baseRows: rows,
+      moves: {
+        ...(prev && prev.baseRows === rows ? prev.moves : {}),
+        [projectId]: nextStatus,
+      },
+    }));
 
-    setItems((prev) =>
-      prev.map((item) =>
-        item.project.id === projectId
-          ? {
-              ...item,
-              project: {
-                ...item.project,
-                status: nextStatus,
-                statusChangedAt: now,
-              },
-            }
-          : item,
-      ),
-    );
+    const revertMove = () => {
+      setOptimistic((prev) => {
+        if (!prev || prev.baseRows !== rows || !(projectId in prev.moves)) return prev;
+        const rest = { ...prev.moves };
+        delete rest[projectId];
+        return Object.keys(rest).length > 0 ? { baseRows: rows, moves: rest } : null;
+      });
+    };
 
     const formData = new FormData();
     formData.set("id", projectId);
@@ -112,38 +125,12 @@ export function ProjectsKanban({
           toast.error(result.error);
           redirectToLogin();
         } else {
-          setItems((prev) =>
-            prev.map((item) =>
-              item.project.id === projectId
-                ? {
-                    ...item,
-                    project: {
-                      ...item.project,
-                      status: previousStatus,
-                      statusChangedAt: previousChangedAt,
-                    },
-                  }
-                : item,
-            ),
-          );
+          revertMove();
           toast.error(result.error);
         }
       } catch {
         if (await redirectIfUnauthenticated(locale)) return;
-        setItems((prev) =>
-          prev.map((item) =>
-            item.project.id === projectId
-              ? {
-                  ...item,
-                  project: {
-                    ...item.project,
-                    status: previousStatus,
-                    statusChangedAt: previousChangedAt,
-                  },
-                }
-              : item,
-          ),
-        );
+        revertMove();
         toast.error(k.statusUpdateError);
       }
     });
@@ -157,7 +144,7 @@ export function ProjectsKanban({
 
     const projectId = event.dataTransfer.getData("text/plain");
     if (!projectId) return;
-    moveCard(projectId, nextStatus);
+    handleMoveCard(projectId, nextStatus);
   }
 
   const singleColumn = statuses.length === 1;
@@ -357,7 +344,7 @@ export function ProjectsKanban({
                       <select
                         aria-label={k.statusSelectLabel(row.project.title)}
                         value={row.project.status}
-                        onChange={(event) => moveCard(row.project.id, event.target.value)}
+                        onChange={(event) => handleMoveCard(row.project.id, event.target.value)}
                         className="h-7 w-full rounded-md border border-border bg-surface px-2 text-xs text-muted focus:border-accent focus:text-text focus:outline-none"
                       >
                         {PROJECT_STATUSES.map((st) => (

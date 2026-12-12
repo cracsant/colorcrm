@@ -79,7 +79,9 @@ export function getKnownMigrationsCount(
         return parsed.entries.length;
       }
     }
-    const sqlFiles = fs.readdirSync(drizzleDir).filter((name) => name.endsWith(".sql"));
+    const sqlFiles = fs
+      .readdirSync(/*turbopackIgnore: true*/ drizzleDir)
+      .filter((name) => name.endsWith(".sql"));
     return sqlFiles.length;
   } catch {
     return 0;

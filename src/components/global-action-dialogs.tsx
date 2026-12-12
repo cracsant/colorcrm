@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { usePathname } from "next/navigation";
+import { usePathname, useSearchParams } from "next/navigation";
 import { ProjectDialog } from "@/components/forms/project-dialog";
 import { PaymentDialog, type ProjectOption } from "@/components/forms/payment-dialog";
 import { TimeEntryDialog } from "@/components/forms/time-entry-dialog";
@@ -24,15 +24,28 @@ export function GlobalActionDialogs({
   timeProjects: ProjectOption[];
 }) {
   const pathname = usePathname();
-  const [active, setActive] = useState<OpenDialogKind | null>(null);
+  const searchParams = useSearchParams();
+  const routeKey = `${pathname}?${searchParams.toString()}`;
+  const [manualActive, setManualActive] = useState<OpenDialogKind | null>(null);
+  const [dismissedAutoKey, setDismissedAutoKey] = useState<string | null>(null);
 
-  useEffect(() => {
-    const params = new URLSearchParams(window.location.search);
-    if (params.get("new") !== "1") return;
-    if (pathname === "/projects") setActive("project");
-    else if (pathname === "/finance" && paymentProjects.length > 0) setActive("payment");
-    else if (pathname === "/time" && timeProjects.length > 0) setActive("time");
-  }, [pathname, paymentProjects.length, timeProjects.length]);
+  const autoActive: OpenDialogKind | null =
+    searchParams.get("new") === "1" && dismissedAutoKey !== routeKey
+      ? pathname === "/projects"
+        ? "project"
+        : pathname === "/finance" && paymentProjects.length > 0
+          ? "payment"
+          : pathname === "/time" && timeProjects.length > 0
+            ? "time"
+            : null
+      : null;
+
+  const active = manualActive ?? autoActive;
+
+  function closeDialog() {
+    setManualActive(null);
+    setDismissedAutoKey(routeKey);
+  }
 
   const projectMatch = /^\/projects\/([^/]+)$/.exec(pathname);
   const currentProjectId = projectMatch?.[1];
@@ -56,7 +69,7 @@ export function GlobalActionDialogs({
       const kind = custom.detail;
       if (kind === "payment" && dialogPaymentProjects.length === 0) return;
       if (kind === "time" && dialogTimeProjects.length === 0) return;
-      setActive(kind);
+      setManualActive(kind);
     }
 
     window.addEventListener(OPEN_DIALOG_EVENT, onOpenDialog);
@@ -76,7 +89,7 @@ export function GlobalActionDialogs({
         clientSuggestions={clientSuggestions}
         open={active === "project"}
         onOpenChange={(open) => {
-          if (!open) setActive(null);
+          if (!open) closeDialog();
         }}
         hideTrigger
       />
@@ -92,7 +105,7 @@ export function GlobalActionDialogs({
         }
         open={active === "payment"}
         onOpenChange={(open) => {
-          if (!open) setActive(null);
+          if (!open) closeDialog();
         }}
         hideTrigger
       />
@@ -102,7 +115,7 @@ export function GlobalActionDialogs({
         projectId={currentTimeProject?.id}
         open={active === "time"}
         onOpenChange={(open) => {
-          if (!open) setActive(null);
+          if (!open) closeDialog();
         }}
         hideTrigger
       />

@@ -5,7 +5,6 @@ import { getDictionary, getLocaleFromCookieHeader, type Locale } from "@/lib/i18
 import { getPendingRestore } from "@/lib/restore";
 
 export const config = {
-  runtime: "nodejs",
   matcher: ["/((?!_next/static|_next/image).*)"],
 };
 
@@ -35,18 +34,15 @@ function buildMisconfiguredHtml(locale: Locale): string {
 </html>`;
 }
 
-const MIDDLEWARE_SECURITY_HEADERS: Record<string, string> = {
+const PROXY_SECURITY_HEADERS: Record<string, string> = {
   "X-Content-Type-Options": "nosniff",
   "X-Frame-Options": "DENY",
   "Referrer-Policy": "no-referrer",
 };
 
-function applyMiddlewareHeaders(
-  response: NextResponse,
-  extra?: Record<string, string>,
-): NextResponse {
+function applyProxyHeaders(response: NextResponse, extra?: Record<string, string>): NextResponse {
   response.headers.set("Cache-Control", "no-store");
-  for (const [key, value] of Object.entries(MIDDLEWARE_SECURITY_HEADERS)) {
+  for (const [key, value] of Object.entries(PROXY_SECURITY_HEADERS)) {
     response.headers.set(key, value);
   }
   if (extra) {
@@ -63,7 +59,7 @@ function isProgrammaticRequest(request: NextRequest, pathname: string): boolean 
   );
 }
 
-export function middleware(request: NextRequest) {
+export function proxy(request: NextRequest) {
   const { pathname } = request.nextUrl;
 
   // Healthcheck открыт всегда и не раскрывает пользовательских данных.
@@ -77,7 +73,7 @@ export function middleware(request: NextRequest) {
   // Пока идёт стартовое восстановление базы, не даём страницам открыть старый inode SQLite.
   const readyState = (globalThis as unknown as { __crmReady?: boolean }).__crmReady;
   if (readyState === false && getPendingRestore()) {
-    return applyMiddlewareHeaders(
+    return applyProxyHeaders(
       NextResponse.json({ ok: false, error: dict.errors.restoreApplyingWait }, { status: 503 }),
       { "Retry-After": "1" },
     );
@@ -91,11 +87,11 @@ export function middleware(request: NextRequest) {
   if (auth.mode === "misconfigured") {
     logMisconfiguredAuthOnce();
     if (isProgrammaticRequest(request, pathname)) {
-      return applyMiddlewareHeaders(
+      return applyProxyHeaders(
         NextResponse.json({ ok: false, error: dict.errors.serverMisconfigured }, { status: 503 }),
       );
     }
-    return applyMiddlewareHeaders(
+    return applyProxyHeaders(
       new NextResponse(buildMisconfiguredHtml(locale), {
         status: 503,
         headers: { "Content-Type": "text/html; charset=utf-8" },
@@ -117,15 +113,15 @@ export function middleware(request: NextRequest) {
   }
 
   if (isProgrammaticRequest(request, pathname)) {
-    return applyMiddlewareHeaders(
+    return applyProxyHeaders(
       NextResponse.json({ ok: false, error: dict.errors.authRequired }, { status: 401 }),
     );
   }
 
-  // Next.js 15 требует абсолютный URL в middleware, а затем сам релятивизирует его
+  // Next.js 16 требует абсолютный URL в proxy, а затем сам релятивизирует его
   // относительно origin запроса (initUrl) в `Location: /login?...`, не доверяя X-Forwarded-Host.
   const target = `${pathname}${request.nextUrl.search}`;
   const loginLocation =
     target && target !== "/" ? `/login?next=${encodeURIComponent(target)}` : "/login";
-  return applyMiddlewareHeaders(NextResponse.redirect(new URL(loginLocation, request.url), 307));
+  return applyProxyHeaders(NextResponse.redirect(new URL(loginLocation, request.url), 307));
 }

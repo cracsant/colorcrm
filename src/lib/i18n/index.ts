@@ -17,7 +17,7 @@ export function getDictionary(locale: Locale = DEFAULT_LOCALE): Dictionary {
 }
 
 /**
- * Извлекает локаль из заголовка `Cookie` (для `middleware.ts`, Route Handlers и тестов)
+ * Извлекает локаль из заголовка `Cookie` (для `proxy.ts`, Route Handlers и тестов)
  * без зависимости от `next/headers`.
  */
 export function getLocaleFromCookieHeader(cookieHeader: string | null | undefined): Locale {

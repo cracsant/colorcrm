@@ -113,11 +113,11 @@ npm run dev
 
 ## Стек и структура
 
-**Стек:** Next.js 15 (App Router) · React 19 · TypeScript (strict) · SQLite (`better-sqlite3`, WAL) · Drizzle ORM · Tailwind CSS · zod · date-fns · lucide-react · sonner · Vitest · Docker
+**Стек:** Next.js 16 (App Router) · React 19 · TypeScript (strict) · SQLite (`better-sqlite3`, WAL) · Drizzle ORM · Tailwind CSS · zod · date-fns · lucide-react · sonner · Vitest · Docker
 
 ```text
 ├── src/
-│   ├── middleware.ts       # Node.js middleware: авторизация маршрутов, API и Server Actions
+│   ├── proxy.ts            # Node.js proxy: авторизация маршрутов, API и Server Actions
 │   ├── instrumentation.ts  # Старт: .auth-secret, restore/backup, миграции, планировщик, SIGTERM
 │   ├── app/
 │   │   ├── (app)/          # Экраны: Сегодня, Проекты, Финансы, Часы, Настройки
@@ -132,7 +132,7 @@ npm run dev
 │       └── auth.ts / money.ts / dates.ts / backup*.ts / restore.ts
 ├── drizzle/                # SQL-миграции
 ├── scripts/                # Иконки, аудит экспортов, бэкап, миграция, seed
-├── Dockerfile              # Multi-stage образ (node:22-bookworm-slim, non-root, a+rX /app)
+├── Dockerfile              # Multi-stage образ (node:26-trixie-slim, non-root, a+rX /app)
 ├── docker-compose.example.yml  # Образец конфигурации (user: "1000:1000")
 ├── .github/workflows/      # CI verify + публикация multi-arch образа в ghcr.io
 └── docs/                   # Self-hosted гайд, архитектура, модель данных, безопасность, ADR

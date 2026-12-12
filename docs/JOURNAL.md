@@ -4,6 +4,26 @@
 
 ---
 
+## v4.5.2 (2026-12-12) — Обновление стека и Docker-инфраструктуры
+
+**Задача.** Обновить зависимости Docker-контейнера и CI-конвейера до актуальных LTS-веток, закрыть оставшиеся предупреждения `npm audit --omit=dev` и заранее уйти с Next.js 15 / Node 22 / Debian Bookworm до окончания их поддержки.
+
+**Что сделано:**
+- **Next.js 16 (`15.5.29 → 16.5.1`):**
+  - Мигрирован `src/middleware.ts` → `src/proxy.ts` (`export function proxy`, без `runtime: "nodejs"` в `config`, т.к. `proxy` всегда исполняется в Node.js runtime); обновлены комментарии и исключение в `scripts/audit-exports.mjs`.
+  - `eslint.config.mjs` переведён на нативный flat-конфиг `eslint-config-next@16` (`core-web-vitals` + `typescript`), удалена лишняя зависимость `@eslint/eslintrc`.
+  - Закрыты транзитивные уязвимости встроенного `postcss` из Next.js 15: `npm audit --omit=dev` показывает **0 уязвимостей**.
+- **Runtime- и dev-зависимости:**
+  - `better-sqlite3` обновлён с `13.0.3` до `13.2.0` (встроенный SQLite `3.53.4 → 3.54.1`; определение `musl` на Linux переведено с `process.report.getReport()` на чтение `/proc/self/maps` без риска подвисаний на обратном DNS в Docker).
+  - Обновлены `lucide-react` (`1.91.0`), `tailwind-merge` (`3.7.3`), опциональный `sharp` (`0.35.6`), `postcss` (`8.5.35`), `prettier` (`3.10.2`), `vitest` (`5.1.2`), `@types/node` (`26.6.12`), `@types/react` (`19.3.3`).
+- **Docker и GitHub Actions:**
+  - Все три стадии `Dockerfile` переведены с `node:22-bookworm-slim` на **`node:26-trixie-slim`** (Node.js 26 Active LTS до апреля 2029, Debian 13 Trixie, устранение рассинхрона с `@types/node@26`).
+  - В `.github/workflows/docker-publish.yml` обновлены все actions под раннер Node 24 (`actions/checkout@v7`, `actions/setup-node@v7` с `node-version: "26"`, `docker/setup-qemu-action@v4`, `docker/setup-buildx-action@v4`, `docker/login-action@v4`, `docker/metadata-action@v6`, `docker/build-push-action@v7`).
+
+**Проверки:** `npm audit --omit=dev` (0 уязвимостей), `npm run format:check`, `npm run verify`, `npm run audit:exports` и Docker `--read-only` smoke-тест на `node:26-trixie-slim` под `user: "1000:1000"`.
+
+---
+
 ## v4.5.1 (2026-12-08) — Аудит безопасности, чистка мёртвого кода и полировка UI/UX
 
 **Задача.** Провести сквозной аудит кодовой базы, зависимостей, безопасности и живого интерфейса (`Desktop 1440×900` и `Mobile 390×844`, RU и EN), устранить выявленные уязвимости, вычистить мёртвый код и отполировать визуальные и UX-мелочи после релиза `v4.5.0`.

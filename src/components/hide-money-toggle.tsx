@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useSyncExternalStore } from "react";
 import { Eye, EyeOff } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { useI18n } from "@/lib/i18n/client";
@@ -8,6 +8,30 @@ import { cn } from "@/lib/utils";
 
 const STORAGE_KEY = "colorcrm:hide-money";
 const COOKIE_NAME = "crm_hide_money";
+const listeners = new Set<() => void>();
+
+function readStoredHideMoney(fallback: boolean): boolean {
+  try {
+    const stored = localStorage.getItem(STORAGE_KEY);
+    if (stored === "1") return true;
+    if (stored === "0") return false;
+  } catch {
+    // Игнорируем ошибку доступа к localStorage.
+  }
+  return fallback;
+}
+
+function subscribeHideMoney(callback: () => void): () => void {
+  listeners.add(callback);
+  function onStorage(event: StorageEvent) {
+    if (event.key === null || event.key === STORAGE_KEY) callback();
+  }
+  window.addEventListener("storage", onStorage);
+  return () => {
+    listeners.delete(callback);
+    window.removeEventListener("storage", onStorage);
+  };
+}
 
 function writeHideMoneyState(next: boolean): void {
   document.documentElement.dataset.hideMoney = next ? "true" : "false";
@@ -18,34 +42,26 @@ function writeHideMoneyState(next: boolean): void {
   }
   const secure = window.location.protocol === "https:" ? "; Secure" : "";
   document.cookie = `${COOKIE_NAME}=${next ? "1" : "0"}; Path=/; Max-Age=31536000; SameSite=Lax${secure}`;
+  for (const listener of listeners) listener();
 }
 
 export function HideMoneyToggle({ initialHidden = false }: { initialHidden?: boolean }) {
   const { dict } = useI18n();
-  const [hidden, setHidden] = useState(initialHidden);
+  const hidden = useSyncExternalStore(
+    subscribeHideMoney,
+    () => readStoredHideMoney(initialHidden),
+    () => initialHidden,
+  );
 
   useEffect(() => {
-    try {
-      const stored = localStorage.getItem(STORAGE_KEY);
-      if (stored === "1" || stored === "0") {
-        const flag = stored === "1";
-        setHidden(flag);
-        writeHideMoneyState(flag);
-      } else {
-        document.documentElement.dataset.hideMoney = initialHidden ? "true" : "false";
-      }
-    } catch {
-      // Игнорируем ошибку доступа к localStorage.
-    }
-  }, [initialHidden]);
+    document.documentElement.dataset.hideMoney = hidden ? "true" : "false";
+    const secure = window.location.protocol === "https:" ? "; Secure" : "";
+    document.cookie = `${COOKIE_NAME}=${hidden ? "1" : "0"}; Path=/; Max-Age=31536000; SameSite=Lax${secure}`;
+  }, [hidden]);
 
   const toggle = useCallback(() => {
-    setHidden((prev) => {
-      const next = !prev;
-      writeHideMoneyState(next);
-      return next;
-    });
-  }, []);
+    writeHideMoneyState(!readStoredHideMoney(initialHidden));
+  }, [initialHidden]);
 
   useEffect(() => {
     function onKey(event: KeyboardEvent) {

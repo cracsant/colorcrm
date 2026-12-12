@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState, useTransition } from "react";
+import { useRef, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { Minus, Plus } from "lucide-react";
 import { toast } from "sonner";
@@ -27,16 +27,14 @@ export function ProjectUnits({
   const router = useRouter();
   const { locale, dict } = useI18n();
   const p = dict.projectDetail;
-  const [optimisticDone, setOptimisticDone] = useState(done);
+  const [override, setOverride] = useState<{ base: number; value: number } | null>(null);
   const [editing, setEditing] = useState(false);
   const [draft, setDraft] = useState(String(done));
   const [, startTransition] = useTransition();
   const skipBlurRef = useRef(false);
   const seqRef = useRef(0);
 
-  useEffect(() => {
-    setOptimisticDone(done);
-  }, [done]);
+  const optimisticDone = override && override.base === done ? override.value : done;
 
   if (total == null || total <= 0) return null;
 
@@ -48,7 +46,7 @@ export function ProjectUnits({
     if (clamped === optimisticDone) return;
 
     const seq = ++seqRef.current;
-    setOptimisticDone(clamped);
+    setOverride({ base: done, value: clamped });
 
     const formData = new FormData();
     formData.set("projectId", projectId);
@@ -61,16 +59,16 @@ export function ProjectUnits({
         if (result.ok) {
           router.refresh();
         } else if (isAuthExpiredResult(result)) {
-          setOptimisticDone(done);
+          setOverride(null);
           toast.error(result.error);
           redirectToLogin();
         } else {
-          setOptimisticDone(done);
+          setOverride(null);
           toast.error(result.error);
         }
       } catch {
         if (seq !== seqRef.current) return;
-        setOptimisticDone(done);
+        setOverride(null);
         if (await redirectIfUnauthenticated(locale)) return;
         toast.error(p.unitsError);
       }

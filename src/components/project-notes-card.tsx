@@ -1,6 +1,6 @@
 "use client";
 
-import { Fragment, useEffect, useState, useTransition } from "react";
+import { Fragment, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { Pencil } from "lucide-react";
 import { toast } from "sonner";
@@ -70,12 +70,6 @@ export function ProjectNotesCard({
   const [notes, setNotes] = useState(initialNotes ?? "");
   const [error, setError] = useState<string | null>(null);
   const [pending, startTransition] = useTransition();
-
-  useEffect(() => {
-    if (!editing) {
-      setNotes(initialNotes ?? "");
-    }
-  }, [initialNotes, editing]);
 
   function startEdit() {
     setNotes(initialNotes ?? "");

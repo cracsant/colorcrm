@@ -32,16 +32,16 @@
 
 | Слой | Технология |
 |---|---|
-| Фреймворк | Next.js 15, App Router, TypeScript (strict) |
+| Фреймворк | Next.js 16, App Router, TypeScript (strict) |
 | БД | SQLite, `better-sqlite3`, WAL |
 | ORM | Drizzle ORM + drizzle-kit |
-| Авторизация | `node:crypto` (HMAC-SHA256 + `timingSafeEqual`), Node.js middleware + defense-in-depth |
+| Авторизация | `node:crypto` (HMAC-SHA256 + `timingSafeEqual`), Node.js `proxy.ts` + defense-in-depth |
 | UI | Tailwind CSS, компоненты в стиле shadcn/ui, lucide-react, PWA-манифест |
 | Таблицы | серверный рендер + фильтры через URL, без клиентской табличной библиотеки |
 | Формы | нативные формы + Server Actions + zod |
 | Даты и i18n | `date-fns` (`ru` / `en-US`), `TZ`, типизированный словарь `RU` / `EN` (`crm_locale` cookie) |
 | Тесты | Vitest (чистые функции, бэкап/восстановление, авторизация, i18n) |
-| Поставка | Multi-stage Docker (`node:22-bookworm-slim`, non-root `1001:1001`), GHCR |
+| Поставка | Multi-stage Docker (`node:26-trixie-slim`, non-root `1001:1001`), GHCR |
 
 ## Команды
 
@@ -63,7 +63,7 @@ docker build -t colorcrm:local .  # локальная сборка Docker-об�
 
 ```
 src/
-├── middleware.ts           # Node.js middleware: авторизация всех маршрутов и Server Actions
+├── proxy.ts                # Node.js proxy: авторизация всех маршрутов и Server Actions
 ├── instrumentation.ts      # старт: .auth-secret, restore/backup, миграции, планировщик 04:00, SIGTERM
 ├── app/
 │   ├── (app)/              # защищённые экраны: Сегодня, Проекты, Финансы, Часы, Настройки
@@ -98,7 +98,7 @@ drizzle/                    # SQL-миграции (копируются в Dock
 docs/                       # документация (SELFHOST.md, ARCHITECTURE.md, DECISIONS.md и др.)
 assets/icon/                # векторный мастер иконки
 scripts/                    # audit-exports, backup, build-icons, migrate, seed
-Dockerfile                  # multi-stage образ (node:22-bookworm-slim, UID/GID 1001)
+Dockerfile                  # multi-stage образ (node:26-trixie-slim, UID/GID 1001)
 docker-compose.example.yml  # образец конфигурации для сервера
 .github/workflows/
 └── docker-publish.yml      # CI verify + multi-arch публикация в ghcr.io/cracsant/colorcrm
@@ -106,11 +106,10 @@ docker-compose.example.yml  # образец конфигурации для с�
 
 ## Текущий этап
 
-**Релиз v4.5.1 (аудит безопасности, чистка мёртвого кода и полировка UI/UX)** поверх **v4.5.0**:
-- **Безопасность:** устранён обход rate-limit за Caddy (приоритет крайнего правого `X-Forwarded-For` над `X-Real-Ip`), добавлен потоковый лимит тела запросов `readRequestBufferWithLimit()` (`src/lib/http.ts`) против `Transfer-Encoding: chunked` в `/api/auth/login` и `/api/backup/import`, вынесены временные снимки БД из `/tmp` в `CRM_DATA_DIR` с предсозданием `0600` и автоочисткой, добавлены `PRAGMA query_only = ON` и `PRAGMA trusted_schema = OFF` при инспекции/верификации сторонних `.db`, проверка `lstatSync().isFile()` и backpressure в `/api/backup/download`, заголовки безопасности на прямых ответах `middleware.ts`, `Referer`-фолбек в `isSameOriginRequest()`, валидация `?currency=` (`isCurrency()`) и ссылок в заметках (`new URL`), обработка `401` в `ImportBackupDialog` и `npm audit fix` (`cross-spawn` / `minimatch`).
-- **Чистка кода:** удалены 96 неиспользуемых ключей словарей `RU / EN` (0 мёртвых ключей), 6 устаревших карт в `constants.ts`, мёртвые функции/пропы/экспорты (0 мёртвых прод-экспортов), централизована `STATUS_DOT_CLASS`, убран хак локали в `MonthSwitcher`, исправлен `scripts/seed.ts`.
-- **Полировка UI/UX и i18n:** синхронное переключение языка `useTransition` без смешанных кадров, стек заказчика в правой колонке «Сегодня», `line-clamp-2` в Канбане, расширенное поле названия и 1-строчная подсказка налога в `ProjectDialog`, умные вложенные кавычки `«… „…“»`, иконка `Pencil` в заметках, исправленное закрытие `GlobalSearch` по `Escape`/`Tab`, убрана висячая `·` на мобильных карточках «Проектов», локализованы пресеты часов (`0,5 ч`), исправлен тост удаления платежа, выровнена английская терминология (`In progress`, `Payment overdue by ...`) и добавлен `max-w-[1600px]` на `/projects`.
-- **База v4.5.0 (M22):** экран «Сегодня» (Вариант 2А + 1А), единая палитра «90 / 10», 6 колонок Канбана на `1440 px`, мгновенный поиск-дропдаун, `CloseProjectDialog`, умная сортировка дебиторки (`sortDebtors`), оптимистичный `ProjectUnits`, дизайн-система **Linear / Grading Suite** и iOS PWA (`v4.4.0–v4.4.1`).
+**Релиз v4.5.2 (обновление стека и Docker-инфраструктуры)** поверх **v4.5.1**:
+- **Стек и рантайм:** переход на **Next.js 16** (`16.5.1`, миграция `src/middleware.ts` → `src/proxy.ts`, нативный flat-конфиг `eslint-config-next@16` без `@eslint/eslintrc`), обновление `better-sqlite3` до `13.2.0` (SQLite `3.54.1` и безопасное определение `musl` через `/proc/self/maps` без `process.report.getReport()`), патчи `lucide-react`, `tailwind-merge`, `sharp` (`0.35.6`) и dev-пакетов; **0 уязвимостей** в `npm audit --omit=dev`.
+- **Docker и CI:** перевод всех стадий `Dockerfile` с `node:22-bookworm-slim` на **`node:26-trixie-slim`** (Node 26 Active LTS до 2029, Debian 13 Trixie, соответствие `@types/node@26`), обновление GitHub Actions в `.github/workflows/docker-publish.yml` под Node 24 (`actions/checkout@v7`, `actions/setup-node@v7` с Node 26, `docker/*` актуальных мажорных версий).
+- **База v4.5.1:** аудит безопасности, чистка мёртвого кода, полировка UI/UX и i18n, переработка экрана «Сегодня» и палитра «90 / 10» (`v4.5.0`), дизайн-система **Linear / Grading Suite** и iOS PWA (`v4.4.0–v4.4.1`).
 
 Что дальше — `TASKS.md` и `docs/ROADMAP.md`, журнал изменений — `docs/JOURNAL.md`.
 

@@ -143,6 +143,7 @@ describe("migrations and restore", () => {
     expect(restored).toBeNull();
     expect(getPendingRestore()).toBeNull();
     expect(getRestoreResult()?.ok).toBe(false);
+    expect(getRestoreResult()?.errorCode).toBe("corrupt");
     expect(getRestoreResult()?.source).toBe(corruptName);
 
     expect(readProjectTitles(dbFile)).toEqual(["IntactWork"]);

@@ -142,6 +142,14 @@ export async function updateProject(formData: FormData): Promise<ActionResult> {
 
     const data = projectFields(parsed.data);
 
+    if (existing.archivedAt != null && data.status !== existing.status) {
+      return {
+        ok: false,
+        error: errors.unarchiveToChangeStatus,
+        fieldErrors: { status: errors.unarchiveToChangeStatus },
+      };
+    }
+
     if (existing.currency !== data.currency) {
       const existingPayment = db
         .select({ id: payments.id })

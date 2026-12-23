@@ -358,7 +358,7 @@ const PUBLIC_EXACT_PATHS = new Set([
 
 export function isPublicPath(pathname: string): boolean {
   if (PUBLIC_EXACT_PATHS.has(pathname)) return true;
-  if (pathname.startsWith("/_next/static/") || pathname.startsWith("/_next/image/")) return true;
+  if (pathname.startsWith("/_next/static/")) return true;
   return false;
 }
 

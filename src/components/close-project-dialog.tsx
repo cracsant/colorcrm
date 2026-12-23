@@ -18,7 +18,7 @@ import { closeProject } from "@/lib/actions/projects";
 import { getPaymentMethodLabel, PAYMENT_METHODS } from "@/lib/constants";
 import { todayISO } from "@/lib/dates";
 import { useI18n } from "@/lib/i18n/client";
-import { formatMoney, isCurrency } from "@/lib/money";
+import { isCurrency } from "@/lib/money";
 import { cn } from "@/lib/utils";
 
 const LAST_METHOD_STORAGE_KEY = "colorcrm:last-payment-method";
@@ -65,7 +65,6 @@ export function CloseProjectDialog({
 
   const safeCurrency = isCurrency(currency) ? currency : "RUB";
   const hasDebt = debtMinor > 0;
-  const formattedDebt = formatMoney(debtMinor, safeCurrency, locale);
 
   function handleOpenChange(nextOpen: boolean) {
     setOpen(nextOpen);
@@ -190,7 +189,15 @@ export function CloseProjectDialog({
                   onClick={() => submit(true)}
                   disabled={pending}
                 >
-                  {pending ? d.closingButton : d.payAndCloseButton(formattedDebt)}
+                  {pending ? (
+                    d.closingButton
+                  ) : (
+                    <span>
+                      {d.payAndClosePrefix}
+                      <Money minor={debtMinor} currency={safeCurrency} />
+                      {d.payAndCloseSuffix}
+                    </span>
+                  )}
                 </Button>
               </div>
             ) : (

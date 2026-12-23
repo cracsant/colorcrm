@@ -40,6 +40,17 @@ export function RestoreResultBanner({ result }: { result: RestoreResult }) {
     });
   }
 
+  const resolvedError =
+    result.errorCode === "pending_missing"
+      ? d.restoreErrorPendingMissing
+      : result.errorCode === "corrupt"
+        ? d.restoreErrorCorrupt
+        : result.errorCode === "safety_backup_failed"
+          ? d.restoreErrorSafetyBackupFailed
+          : result.errorCode === "replace_failed"
+            ? d.restoreErrorReplaceFailed
+            : result.error;
+
   return (
     <Card className={result.ok ? "border-success/40" : "border-danger/40"}>
       <CardHeader>
@@ -58,7 +69,7 @@ export function RestoreResultBanner({ result }: { result: RestoreResult }) {
             </>
           ) : (
             <>
-              {d.restoreResultError(result.source, result.error)} {d.restoreResultUntouchedNote}
+              {d.restoreResultError(result.source, resolvedError)} {d.restoreResultUntouchedNote}
             </>
           )}
         </p>

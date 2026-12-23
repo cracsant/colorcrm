@@ -5,7 +5,7 @@ import { getDictionary, getLocaleFromCookieHeader, type Locale } from "@/lib/i18
 import { getPendingRestore } from "@/lib/restore";
 
 export const config = {
-  matcher: ["/((?!_next/static|_next/image).*)"],
+  matcher: ["/((?!_next/static).*)"],
 };
 
 function buildMisconfiguredHtml(locale: Locale): string {

@@ -2,7 +2,7 @@
 
 Начиная с **v4.0.0**, ColorCRM работает как self-hosted Docker-приложение за reverse proxy (Caddy) с доступом по HTTPS с ПК и мобильных устройств. Владелец по-прежнему один, сторонних облаков и телеметрии нет, а периметр расширился до интернета — поэтому добавлена однопользовательская авторизация с эшелонированной защитой.
 
-Последний аудит: **2026-12-12, v4.5.2**.
+Последний аудит: **2026-12-23, v4.5.3**.
 
 ---
 
@@ -38,7 +38,7 @@
   2. `src/app/(app)/layout.tsx` повторно проверяет сессию через `requirePageAuth()`.
   3. Каждый Server Action в `src/lib/actions/*.ts` вызывает `assertActionAuth()` до работы с БД; клиент при истечении сессии проверяет `/api/auth/check` и перенаправляет на `/login`.
   4. `src/app/api/export/payments/route.ts`, `src/app/api/backup/download/route.ts`, `src/app/api/backup/import/route.ts`, `src/app/api/auth/check/route.ts` и `src/app/api/auth/revoke-all/route.ts` повторно проверяют `getServerAuthStatus()`.
-- **Защита от CSRF, потоковых DoS и open-redirect:** мутирующие auth/import API проверяют `isSameOriginRequest()` (`Sec-Fetch-Site` + `Origin` + `Referer`-фолбек), чтение тела в `/api/auth/login` (4 КБ) и `/api/backup/import` (51 МБ) ограничено потоковым `readRequestBufferWithLimit()` (`src/lib/http.ts`), который отсекает переполнение и при `Transfer-Encoding: chunked`; параметр `?next=` на `/login` проходит через `sanitizeNextPath()`, а middleware всегда отдаёт относительный `Location: /login` без доверия к `X-Forwarded-Host`. Параметр `?currency=` в API и фильтрах валидируется через `isCurrency()`, ссылки в заметках проверяются через `new URL()` (`http:`/`https:`).
+- **Защита от CSRF, потоковых DoS и open-redirect:** мутирующие auth/import API проверяют `isSameOriginRequest()` (`Sec-Fetch-Site` + `Origin` + `Referer`-фолбек), чтение тела в `/api/auth/login` (4 КБ) и `/api/backup/import` (51 МБ) ограничено потоковым `readRequestBufferWithLimit()` (`src/lib/http.ts`), который отсекает переполнение и при `Transfer-Encoding: chunked`; параметр `?next=` на `/login` проходит через `sanitizeNextPath()`, а `proxy.ts` всегда отдаёт относительный `Location: /login` без доверия к `X-Forwarded-Host`. Неиспользуемый оптимизатор `/_next/image` отключён (`images: { unoptimized: true }`) и закрыт авторизацией в `proxy.ts`. Параметр `?currency=` в API и фильтрах валидируется через `isCurrency()`, ссылки в заметках проверяются через `new URL()` (`http:`/`https:`).
 
 ### Деньги не могут стать `REAL`
 
@@ -66,7 +66,7 @@ HSTS (`Strict-Transport-Security`) и TLS выставляются на уров
 - Порт проброшен только на `127.0.0.1:3000:3000`.
 - В `.dockerignore` и `.gitignore` исключены `data/`, `*.db*`, `.env*`, реальный `docker-compose.yml` с паролем.
 - `isBackupName()` в `src/lib/restore.ts` допускает только имена `[A-Za-z0-9][A-Za-z0-9._-]*.db` без `..` (применяется и при восстановлении, и при скачивании через `GET /api/backup/download?name=...`), а `download` дополнительно отклоняет симлинки и каталоги (`lstatSync().isFile()`) и применяет backpressure на потоке чтения.
-- Консистентный снимок для скачивания (`createLiveDatabaseSnapshot()`) создаётся внутри `CRM_DATA_DIR` (`.export-snapshot-<uuid>.db`, не в `/tmp`) с предсозданием прав `0600` до копирования, а зависшие снимки подчищаются при старте. Аналогично `backupDatabase()` и `copyCurrentDatabase()` предсоздают целевой файл с правами `0600` до записи `sqlite.backup()`.
+- Консистентный снимок для скачивания (`createLiveDatabaseSnapshot()`) создаётся внутри `CRM_DATA_DIR` (`.export-snapshot-<uuid>.db`, не в `/tmp`) с предсозданием прав `0600` до копирования, а зависшие снимки подчищаются на старте через `clearExportSnapshots()` (независимо от `clearImportStaging()`). Аналогично `backupDatabase()` и `copyCurrentDatabase()` предсоздают целевой файл с правами `0600` до записи `sqlite.backup()`.
 - Импорт через `POST /api/backup/import` (`src/lib/backup-transfer.ts`) отсекает запросы больше 50 МБ потоково (и по `Content-Length`, и при `chunked`), проверяет расширение `.db` и заголовок `"SQLite format 3\0"`, инспектирует staging-файл (`0600`, метаданные тоже `0600`) в режиме `readonly` с `PRAGMA query_only = ON` и `PRAGMA trusted_schema = OFF` (`PRAGMA quick_check`, обязательные колонки таблицы `projects`, `PRAGMA foreign_key_check`, наличие непустой `__drizzle_migrations`, защита от баз более новой версии — те же PRAGMA выставлены в `verifyDatabaseFile()` при восстановлении), требует явный одноразовый токен (`timingSafeEqual`, TTL 30 мин) и подтверждение словом; зависший staging очищается при отмене и на старте.
 - Файлы базы и резервных копий сохраняются с правами `0600`, а скачивание через `/api/backup/download` идёт потоком с заголовком `Cache-Control: no-store`.
 - `escapeCsv()` в `src/lib/csv.ts` защищает экспорт от CSV-инъекций формул (`=`, `+`, `-`, `@`, `\t`, `\r`), а сам `/api/export/payments` отдаётся с `Cache-Control: no-store`.
@@ -75,15 +75,15 @@ HSTS (`Strict-Transport-Security`) и TLS выставляются на уров
 
 ## Зависимости
 
-Состояние на 2026-12-12 (`v4.5.2`):
+Состояние на 2026-12-23 (`v4.5.3`):
 
 | Пакет | Версия | Статус |
 |---|---|---|
-| next | 16.5.1 | Актуальный Active LTS; **0 уязвимостей** в `npm audit --omit=dev` (закрыта транзитивная `postcss` из ветки Next 15) |
+| next | 16.5.3 | Актуальный Active LTS; закрыт декабрьский security-релиз 16.5.2 (8 advisories); **0 уязвимостей** в `npm audit --omit=dev`; `/_next/image` отключён |
 | react / react-dom | 19.3.1 | Без известных критических уязвимостей |
 | better-sqlite3 | 13.2.0 | Встроенный SQLite `3.54.1`, безопасное определение `musl` через `/proc/self/maps`; без известных уязвимостей |
 | drizzle-orm | 0.45.4 | Без известных уязвимостей |
-| Базовый Docker-образ | `node:26-trixie-slim` | Node.js 26 Active LTS (до апреля 2029) + Debian 13 Trixie |
+| Базовый Docker-образ | `node:26-trixie-slim` (`pull: true`) | Node.js `26.15.1+` Active LTS (патч `CVE-2026-143945`, поддержка до апреля 2029) + Debian 13 Trixie |
 | dev-зависимости | актуальные | `npm audit` отмечает только dev-инструмент `drizzle-kit` (`esbuild <=0.24.2`, в Docker-рантайм не попадает) |
 | Новые runtime-зависимости в ветке v4 | **0** | Авторизация, потоковые лимиты, i18n и планировщик на встроенных модулях Node.js |
 

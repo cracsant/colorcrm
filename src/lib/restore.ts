@@ -33,9 +33,12 @@ type PendingRestore = {
   requestedAt: number;
 };
 
+type RestoreErrorCode = "pending_missing" | "corrupt" | "safety_backup_failed" | "replace_failed";
+
 export type RestoreResult = {
   ok: boolean;
   source: string;
+  errorCode?: RestoreErrorCode;
   error?: string;
   finishedAt: number;
 };
@@ -253,6 +256,7 @@ export async function applyPendingRestore(): Promise<string | null> {
     writeRestoreResult({
       ok: false,
       source: pending.source,
+      errorCode: "pending_missing",
       error: "Файл отложенного восстановления не найден",
       finishedAt: Date.now(),
     });
@@ -268,6 +272,7 @@ export async function applyPendingRestore(): Promise<string | null> {
     writeRestoreResult({
       ok: false,
       source: pending.source,
+      errorCode: "corrupt",
       error: "Копия повреждена — проверка целостности SQLite не пройдена",
       finishedAt: Date.now(),
     });
@@ -291,6 +296,7 @@ export async function applyPendingRestore(): Promise<string | null> {
       writeRestoreResult({
         ok: false,
         source: pending.source,
+        errorCode: "safety_backup_failed",
         error: "Не удалось сохранить страховочную копию текущей базы",
         finishedAt: Date.now(),
       });
@@ -320,6 +326,7 @@ export async function applyPendingRestore(): Promise<string | null> {
     writeRestoreResult({
       ok: false,
       source: pending.source,
+      errorCode: "replace_failed",
       error: "Не удалось заменить файл базы данных",
       finishedAt: Date.now(),
     });

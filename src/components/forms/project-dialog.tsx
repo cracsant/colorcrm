@@ -58,6 +58,7 @@ function ProjectForm({
   const [currency, setCurrency] = useState(project?.currency ?? "RUB");
   const [fixedDraft, setFixedDraft] = useState(() => amountValue(project?.fixedAmountMinor));
   const [hourlyDraft, setHourlyDraft] = useState(() => amountValue(project?.hourlyRateMinor));
+  const isArchived = project?.archivedAt != null;
 
   const action = project ? updateProject : createProject;
   const { onSubmit, error, fieldErrors, pending } = useActionForm(action, {
@@ -123,14 +124,23 @@ function ProjectForm({
               ))}
             </Select>
           </Field>
-          <Field label={d.statusLabel} error={fieldErrors.status}>
-            <Select name="status" defaultValue={project?.status ?? "DISCUSSION"}>
+          <Field
+            label={d.statusLabel}
+            error={fieldErrors.status}
+            hint={isArchived ? dict.errors.unarchiveToChangeStatus : undefined}
+          >
+            <Select
+              name={isArchived ? undefined : "status"}
+              defaultValue={project?.status ?? "DISCUSSION"}
+              disabled={isArchived}
+            >
               {PROJECT_STATUSES.map((status) => (
                 <option key={status} value={status}>
                   {getProjectStatusLabel(status, locale)}
                 </option>
               ))}
             </Select>
+            {isArchived ? <input type="hidden" name="status" value={project.status} /> : null}
           </Field>
           <Field label={d.currencyLabel} error={fieldErrors.currency}>
             <Select

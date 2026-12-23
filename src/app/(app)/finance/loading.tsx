@@ -2,7 +2,7 @@ import { CardsSkeleton, PageHeaderSkeleton, TableSkeleton } from "@/components/s
 
 export default function FinanceLoading() {
   return (
-    <div className="max-w-6xl">
+    <div className="mx-auto max-w-6xl">
       <PageHeaderSkeleton />
       <div className="mb-6">
         <CardsSkeleton />

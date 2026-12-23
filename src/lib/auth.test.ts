@@ -419,6 +419,8 @@ describe("helpers", () => {
     expect(isPublicPath("/manifest.webmanifest")).toBe(true);
     expect(isPublicPath("/manifest.json")).toBe(false);
     expect(isPublicPath("/_next/static/chunks/app.js")).toBe(true);
+    expect(isPublicPath("/_next/image")).toBe(false);
+    expect(isPublicPath("/_next/image/test.png")).toBe(false);
     expect(isPublicPath("/")).toBe(false);
     expect(isPublicPath("/projects")).toBe(false);
     expect(isPublicPath("/api/export/payments")).toBe(false);

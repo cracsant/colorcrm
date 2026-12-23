@@ -4,6 +4,29 @@
 
 ---
 
+## v4.5.3 (2026-12-23) — Безопасность (Node 26.15.1 / Next.js 16.5.3) и аудит кода
+
+**Задача.** Закрыть критические декабрьские уязвимости рантайма Node.js 26 и фреймворка Next.js 16, вышедшие после `v4.5.2`, а также устранить дефекты и дрейф документации, выявленные сквозным аудитом репозитория.
+
+**Что сделано:**
+- **Безопасность и зависимости:**
+  - `next` и `eslint-config-next` обновлены с `16.5.1` до **`16.5.3`** (включает декабрьский security-релиз `16.5.2`: 8 advisories — `GHSA-88fg-wmqf-r2vf`, `GHSA-8887-pcm3-cj28`, `GHSA-4f2j-f7g9-g3gf`, `GHSA-rq6j-fh97-5944`, `GHSA-v3w4-h9c5-whmh`, `GHSA-v7pf-f7p7-pj9g` и др.).
+  - В `next.config.ts` отключён неиспользуемый оптимизатор изображений (`images: { unoptimized: true }`), а путь `/_next/image` убран из исключений `src/proxy.ts` и `isPublicPath()` (`src/lib/auth.ts`).
+  - В `.github/workflows/docker-publish.yml` добавлен `pull: true` для гарантированного обновления базового образа `node:26-trixie-slim` до **Node.js `26.15.1+`** (закрытие `CVE-2026-143945`, CVSS 9.8, Use-After-Free в V8 `JSON.parse()`), а в `Dockerfile` каталог `.next/cache` перенаправлен симлинком в `/tmp/next-cache` — устранена ошибка `EROFS: mkdir '/app/.next/cache'` от `disk-lru-cache` Next.js 16.5 при `read_only: true`.
+  - Обновлены `lucide-react` (`1.91.0 → 1.96.0`), `@types/react` (`19.3.3 → 19.3.4`), `prettier` (`3.10.2 → 3.10.3`), `tsx` (`4.23.15 → 4.23.16`); `sharp` (`^0.35.6`) явно добавлен в `devDependencies` для `scripts/build-icons.mjs`.
+- **Код, схема БД и UI/i18n:**
+  - Добавлен недостающий снимок `drizzle/meta/0005_snapshot.json` (актуализированы `archive_reason` и дефолт `entity_type`: `drizzle-kit check` и `drizzle-kit generate` проходят с 0 расхождений).
+  - `updateProject` (`src/lib/actions/projects.ts`) и `ProjectDialog` теперь запрещают смену статуса у архивных/завершённых проектов (единообразно с `updateProjectStatus` и `ProjectStatusBar`).
+  - `CloseProjectDialog`: кнопка «Оплачен (…) и закрыть» переведена на компонент `<Money />`, чтобы режим скрытия сумм (`Shift+M`) маскировал сумму и в кнопке.
+  - `src/lib/backup-transfer.ts` / `src/instrumentation.ts`: очистка временных снимков `.export-snapshot-*` вынесена в `clearExportSnapshots()` и выполняется только на старте, исключая гонку с активным скачиванием БД при открытии/отмене импорта.
+  - `src/lib/restore.ts` / `RestoreResultBanner`: добавлены типизированные `errorCode` для локализации ошибок восстановления в RU и EN.
+  - Мелкая полировка: `formatHours` в предпросмотре `TimeEntryDialog`, сохранение регистра английских месяцев в `title` `YearSummary`, `mx-auto` на всех `loading.tsx`, реалистичные суммы USD в `scripts/seed.ts`.
+- **Документация:** актуализированы `PRODUCT.md`, `CONVENTIONS.md`, `DATA-MODEL.md`, `UI.md`, `SECURITY.md`, `ROADMAP.md`, `CLAUDE.md`, `TASKS.md` и `README.md`.
+
+**Проверки:** `drizzle-kit check`, `npm audit --omit=dev` (0 уязвимостей), `npm run format:check`, `npm run verify` (205 тестов в 14 файлах), `npm run audit:exports` и Docker `--pull --read-only` smoke-тест с проверкой `node -v >= 26.15.1` и статуса `401` на `/_next/image`.
+
+---
+
 ## v4.5.2 (2026-12-12) — Обновление стека и Docker-инфраструктуры
 
 **Задача.** Обновить зависимости Docker-контейнера и CI-конвейера до актуальных LTS-веток, закрыть оставшиеся предупреждения `npm audit --omit=dev` и заранее уйти с Next.js 15 / Node 22 / Debian Bookworm до окончания их поддержки.

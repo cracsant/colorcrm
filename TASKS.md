@@ -1,6 +1,6 @@
 # Задачи
 
-**Текущая версия:** `v4.5.2` · **Статус:** все запланированные вехи закрыты.
+**Текущая версия:** `v4.5.3` · **Статус:** все запланированные вехи закрыты.
 
 ---
 
@@ -11,6 +11,11 @@
 ---
 
 ## Закрытые вехи (ветка v4)
+
+### Патчи безопасности (Node 26.15.1 / Next.js 16.5.3) и аудит кода (`v4.5.3`)
+
+- [x] Безопасность и зависимости: обновление `next` и `eslint-config-next` до **`16.5.3`** (декабрьский security-релиз Next.js 16.5.2), отключение неиспользуемого `/_next/image` (`images: { unoptimized: true }` в `next.config.ts`, удаление из исключений `proxy.ts` и `isPublicPath`), добавление `pull: true` в `.github/workflows/docker-publish.yml` для пересборки образа на **Node.js `26.15.1+`** (`CVE-2026-143945`), симлинк `.next/cache → /tmp/next-cache` в `Dockerfile` (исправлен `EROFS` под `read_only: true` в Next.js 16.5), патчи `lucide-react` (`1.96.0`), `@types/react` (`19.3.4`), `prettier` (`3.10.3`), `tsx` (`4.23.16`) и явный `sharp` в `devDependencies`
+- [x] Код и БД: синхронизирован `drizzle/meta/0005_snapshot.json` (0 diff в `drizzle-kit generate`), запрещена смена статуса архивных/завершённых проектов в `updateProject` и `ProjectDialog`, закрыта утечка суммы в `CloseProjectDialog` в режиме `Shift+M` (`<Money />`), вынесена очистка `.export-snapshot-*` в `clearExportSnapshots()` только на старте, добавлены коды `errorCode` для локализации ошибок восстановления в `RestoreResultBanner`, поправлены мелочи i18n (`formatHours` в `TimeEntryDialog`, регистр месяцев в `YearSummary`), центрирование скелетонов (`mx-auto`), `scripts/seed.ts` и документация (`PRODUCT.md`, `CONVENTIONS.md`, `DATA-MODEL.md`, `UI.md`, `SECURITY.md`)
 
 ### Обновление стека и Docker-инфраструктуры (`v4.5.2`)
 

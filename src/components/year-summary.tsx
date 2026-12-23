@@ -119,7 +119,10 @@ export function YearSummary({
                             <Link
                               href={monthHref}
                               className="transition-colors hover:text-accent"
-                              title={f.openMonthLogHint(label.toLowerCase(), year)}
+                              title={f.openMonthLogHint(
+                                locale === "ru" ? label.toLowerCase() : label,
+                                year,
+                              )}
                             >
                               {label}
                             </Link>

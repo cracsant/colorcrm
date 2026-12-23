@@ -49,8 +49,11 @@ COPY --from=builder --chown=1001:1001 /app/public ./public
 COPY --from=builder --chown=1001:1001 /app/.next/standalone ./
 COPY --from=builder --chown=1001:1001 /app/.next/static ./.next/static
 COPY --from=builder --chown=1001:1001 /app/drizzle ./drizzle
-# Гарантируем права на чтение /app для любого UID (например, user: "1000:1000" в docker-compose.yml).
-RUN chmod -R a+rX /app
+# Гарантируем права на чтение /app для любого UID (например, user: "1000:1000" в docker-compose.yml),
+# а кэш Next.js (.next/cache) переносим в /tmp, чтобы контейнер работал без ошибок с read_only: true.
+RUN rm -rf /app/.next/cache \
+ && ln -s /tmp/next-cache /app/.next/cache \
+ && chmod -R a+rX /app
 
 USER 1001:1001
 
@@ -60,4 +63,4 @@ VOLUME ["/data"]
 HEALTHCHECK --interval=30s --timeout=5s --start-period=10s --retries=3 \
   CMD ["node", "-e", "fetch('http://127.0.0.1:' + (process.env.PORT || 3000) + '/api/health').then((r) => process.exit(r.ok ? 0 : 1)).catch(() => process.exit(1))"]
 
-CMD ["node", "server.js"]
+CMD ["sh", "-c", "mkdir -p /tmp/next-cache && exec node server.js"]

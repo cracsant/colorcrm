@@ -4,6 +4,7 @@ import path from "node:path";
 import Database from "better-sqlite3";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import {
+  clearExportSnapshots,
   clearImportStaging,
   commitStagedImport,
   getKnownMigrationsCount,
@@ -234,10 +235,12 @@ describe("backup-transfer", () => {
       expect(fs.statSync(path.join(backupsDir, safetyName)).mode & 0o777).toBe(0o600);
     }
 
-    // Stale export snapshots in dataDir are cleaned up by clearImportStaging()
+    // clearImportStaging() does not touch active export snapshots; clearExportSnapshots() cleans them on startup
     const staleSnapshot = path.join(tmpDir, ".export-snapshot-stale.db");
     fs.writeFileSync(staleSnapshot, "stale", { mode: 0o600 });
     clearImportStaging();
+    expect(fs.existsSync(staleSnapshot)).toBe(true);
+    clearExportSnapshots();
     expect(fs.existsSync(staleSnapshot)).toBe(false);
   });
 });

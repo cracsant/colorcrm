@@ -97,14 +97,20 @@ function setRestrictedMode(filePath: string): void {
 }
 
 export function clearImportStaging(): void {
-  const dataDir = getDataDir();
   const dbFile = stagingDbPath();
   removeIfExists(stagingMetaPath());
   removeIfExists(dbFile);
   removeIfExists(`${dbFile}-wal`);
   removeIfExists(`${dbFile}-shm`);
+}
 
-  // Подчищаем зависшие временные снимки скачивания (если сервер остановился посреди стрима).
+/**
+ * Подчищает зависшие временные снимки скачивания `.export-snapshot-*`
+ * (если сервер остановился посреди стрима). Вызывается только при старте,
+ * чтобы не задеть параллельно идущее скачивание базы.
+ */
+export function clearExportSnapshots(): void {
+  const dataDir = getDataDir();
   try {
     if (fs.existsSync(dataDir)) {
       for (const name of fs.readdirSync(dataDir)) {

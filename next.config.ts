@@ -16,7 +16,7 @@ import type { NextConfig } from "next";
 const CONTENT_SECURITY_POLICY = [
   "default-src 'self'",
   // Скрипты только свои. 'unsafe-inline' нужен для гидрации Next (inline-скрипты
-  // с данными RSC), но только через nonce/hash невозможно без middleware.
+  // с данными RSC), так как статическая политика задаётся без per-request nonce в proxy.ts.
   "script-src 'self' 'unsafe-inline'",
   "style-src 'self' 'unsafe-inline'",
   "img-src 'self' data:",
@@ -32,6 +32,9 @@ const CONTENT_SECURITY_POLICY = [
 const nextConfig: NextConfig = {
   output: "standalone",
   serverExternalPackages: ["better-sqlite3"],
+  images: {
+    unoptimized: true,
+  },
   poweredByHeader: false,
   async headers() {
     return [

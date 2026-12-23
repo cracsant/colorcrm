@@ -146,7 +146,7 @@ function TimeEntryForm({
           {hourlyPreviewMinor != null && selected && isCurrency(selected.currency) ? (
             <span className="text-xs tabular text-muted">
               <Money minor={selected.hourlyRateMinor!} currency={selected.currency} />/{hourUnit} ×{" "}
-              {parsedHours} ={" "}
+              {formatHours(parsedHours, locale)} ={" "}
               <Money
                 minor={hourlyPreviewMinor}
                 currency={selected.currency}

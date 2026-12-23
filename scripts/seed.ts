@@ -161,7 +161,7 @@ db.insert(projects)
     currency: "USD",
     entityType: "LEGAL",
     billingType: "FIXED",
-    fixedAmountMinor: 12_000_000,
+    fixedAmountMinor: 120_000,
     deadlineMode: "UNKNOWN",
     paymentMode: "UNKNOWN",
     createdAt: now,
@@ -175,7 +175,7 @@ db.insert(payments)
   .values({
     id: randomUUID(),
     projectId: completedId,
-    amountMinor: 6_000_000,
+    amountMinor: 60_000,
     currency: "USD",
     paidAt: isoOffset(-20),
     method: "CRYPTO",

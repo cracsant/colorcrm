@@ -517,7 +517,8 @@ export type Dictionary = {
       debtHeading: string;
       debtHint: string;
       noDebtInfo: string;
-      payAndCloseButton: (amount: string) => string;
+      payAndClosePrefix: string;
+      payAndCloseSuffix: string;
       closeWithDebtButton: string;
       methodLabel: string;
       paidAtLabel: string;
@@ -578,6 +579,10 @@ export type Dictionary = {
       restoreResultFailTitle: string;
       restoreResultSuccess: (source: string) => string;
       restoreResultError: (source: string, error?: string) => string;
+      restoreErrorPendingMissing: string;
+      restoreErrorCorrupt: string;
+      restoreErrorSafetyBackupFailed: string;
+      restoreErrorReplaceFailed: string;
       restoreResultSafetyNote: string;
       restoreResultUntouchedNote: string;
       dismissButton: string;

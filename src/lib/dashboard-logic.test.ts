@@ -260,4 +260,25 @@ describe("buildDashboardData (Variant 2A + 1A)", () => {
     expect(data.hasOverdue).toBe(false);
     expect(data.urgentUniqueCount).toBe(0);
   });
+
+  it("never places non-billable DISCUSSION/AWAITING_MATERIAL projects into overduePayments", () => {
+    const rows = [
+      makeRow({
+        id: "discussion-overdue-deadline",
+        status: "DISCUSSION",
+        deadlineMode: "DATE",
+        deadline: "2026-12-05",
+        debtMinor: 200_000,
+        billable: false,
+        overdue: false,
+        overdueDays: 0,
+      }),
+    ];
+
+    const data = buildDashboardData(rows, NOW);
+    expect(data.burning.map((r) => r.project.id)).toEqual(["discussion-overdue-deadline"]);
+    expect(data.overduePayments).toHaveLength(0);
+    expect(data.totalDebtorsCount).toBe(0);
+    expect(data.hasOverdue).toBe(true);
+  });
 });

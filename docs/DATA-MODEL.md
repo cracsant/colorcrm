@@ -254,6 +254,7 @@ progress    = unitsTotal > 0 ? round(unitsDone / unitsTotal × 100) : 0
 | Заказчик | `client` | То же; проекты без заказчика — в конце |
 | Статус | `status` | По шкале работы (`DISCUSSION` → `DELIVERY`), не по алфавиту |
 | Дедлайн | `deadline` | Только при `deadline_mode = DATE`; `FLOATING`/`UNKNOWN` — в конце |
+| Дата закрытия | `archivedAt` | На вкладках «Завершённые» и «Архив», по `archived_at` |
 | Объём | `units` | По доле `units_done / units_total`; без объёма — в конце |
 | Стоимость | `earned` | Сначала группировка по валюте, внутри — по сумме |
 | Оплачено | `paid` | То же |

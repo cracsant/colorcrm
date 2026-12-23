@@ -48,7 +48,8 @@ export type Dictionary = {
     searchPlaceholder: string;
     searchAria: string;
     clearSearch: string;
-    searchAllResults: (query: string) => string;
+    searchAllResults: (query: string, count: number) => string;
+    searchMatchedInNotes: string;
     searchNoResults: string;
     hideMoney: string;
     showMoney: string;
@@ -103,6 +104,7 @@ export type Dictionary = {
     kpiOverduePrefix: string;
     paymentButton: string;
     closeButton: string;
+    noAmountSet: string;
     showMore: (count: number) => string;
     collapseList: string;
   };
@@ -190,6 +192,7 @@ export type Dictionary = {
     unarchiveButton: string;
     returnedToast: string;
     readyToCloseBanner: string;
+    readyToCloseNoAmountBanner: string;
     awaitingPaymentBannerPrefix: string;
     payAndCloseAction: string;
     statusSectionLabel: string;
@@ -301,7 +304,7 @@ export type Dictionary = {
     yearFootnote: string;
     yearTax: string;
     monthSummaryCardTitle: (month: string) => string;
-    noCurrencyIncome: string;
+    noCurrencyIncome: (currency: string) => string;
     noDelayLabel: string;
     overdueDaysCol: string;
     overduePrefix: string;
@@ -447,6 +450,7 @@ export type Dictionary = {
       notePlaceholder: string;
       overpaymentWarningPrefix: string;
       overpaymentWarningSuffix: string;
+      alreadyPaidWarning: string;
       createdToast: string;
       updatedToast: string;
       submitAdd: string;
@@ -520,6 +524,7 @@ export type Dictionary = {
       payAndClosePrefix: string;
       payAndCloseSuffix: string;
       closeWithDebtButton: string;
+      partialPaymentLink: string;
       methodLabel: string;
       paidAtLabel: string;
       noDebtConfirmButton: string;

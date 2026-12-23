@@ -4,6 +4,7 @@ import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { CheckCircle2 } from "lucide-react";
 import { toast } from "sonner";
+import { PaymentDialog } from "@/components/forms/payment-dialog";
 import { Money } from "@/components/money";
 import { Button, type ButtonProps } from "@/components/ui/button";
 import { Dialog } from "@/components/ui/dialog";
@@ -59,6 +60,7 @@ export function CloseProjectDialog({
   const { locale, dict } = useI18n();
   const d = dict.dialogs.closeProject;
   const [open, setOpen] = useState(false);
+  const [paymentDialogOpen, setPaymentDialogOpen] = useState(false);
   const [method, setMethod] = useState<string>(readInitialMethod);
   const [paidAt, setPaidAt] = useState<string>(todayISO);
   const [pending, startTransition] = useTransition();
@@ -159,6 +161,18 @@ export function CloseProjectDialog({
                   />
                 </Field>
               </div>
+
+              <button
+                type="button"
+                onClick={() => {
+                  setOpen(false);
+                  setPaymentDialogOpen(true);
+                }}
+                disabled={pending}
+                className="text-xs text-accent transition-colors hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
+              >
+                {d.partialPaymentLink}
+              </button>
             </>
           ) : (
             <p className="text-muted">{d.noDebtInfo}</p>
@@ -213,6 +227,25 @@ export function CloseProjectDialog({
           </div>
         </div>
       </Dialog>
+
+      {hasDebt ? (
+        <PaymentDialog
+          projects={[
+            {
+              id: projectId,
+              title: projectTitle,
+              currency: safeCurrency,
+              debtMinor,
+            },
+          ]}
+          defaultProjectId={projectId}
+          defaultCurrency={safeCurrency}
+          prefillAmount={debtMinor}
+          open={paymentDialogOpen}
+          onOpenChange={setPaymentDialogOpen}
+          hideTrigger
+        />
+      ) : null}
     </>
   );
 }

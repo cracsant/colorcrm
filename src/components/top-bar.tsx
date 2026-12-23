@@ -4,24 +4,24 @@ import { Suspense, useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { Clock, FolderPlus, Plus, Wallet } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import type { ProjectOption } from "@/components/forms/payment-dialog";
 import { GlobalSearch } from "@/components/global-search";
 import { HideMoneyToggle } from "@/components/hide-money-toggle";
 import { KeyboardShortcuts } from "@/components/keyboard-shortcuts";
 import { ColorCrmLogo } from "@/components/logo";
 import { dispatchOpenDialog, type OpenDialogKind } from "@/lib/events";
 import { useI18n } from "@/lib/i18n/client";
+import type { SearchProjectItem } from "@/lib/queries/projects";
 
 export function TopBar({
   initialHideMoney = false,
   canAddPayment = true,
   canAddTime = true,
-  allProjects = [],
+  searchProjects = [],
 }: {
   initialHideMoney?: boolean;
   canAddPayment?: boolean;
   canAddTime?: boolean;
-  allProjects?: ProjectOption[];
+  searchProjects?: SearchProjectItem[];
 }) {
   const { dict } = useI18n();
   const [addMenuOpen, setAddMenuOpen] = useState(false);
@@ -97,7 +97,7 @@ export function TopBar({
           </Link>
 
           <Suspense fallback={<div className="h-8 w-full max-w-xs" />}>
-            <GlobalSearch projects={allProjects} />
+            <GlobalSearch projects={searchProjects} />
           </Suspense>
         </div>
 

@@ -1,7 +1,8 @@
 "use client";
 
+import { parseISO } from "date-fns";
 import { daysUntil, formatDate, pluralDays } from "@/lib/dates";
-import { useI18n } from "@/lib/i18n/client";
+import { useI18n, useTodayIso } from "@/lib/i18n/client";
 import { cn } from "@/lib/utils";
 
 export function DueDate({
@@ -14,6 +15,7 @@ export function DueDate({
   className?: string;
 }) {
   const { locale, dict } = useI18n();
+  const todayIso = useTodayIso();
 
   if (mode === "FLOATING") {
     return (
@@ -22,7 +24,7 @@ export function DueDate({
   }
   if (mode !== "DATE" || !iso) return <span className="text-muted">{dict.common.none}</span>;
 
-  const days = daysUntil(iso);
+  const days = daysUntil(iso, parseISO(todayIso));
   const tone = days < 0 ? "text-danger" : days <= 3 ? "text-warning" : "text-muted";
   const suffix =
     days < 0

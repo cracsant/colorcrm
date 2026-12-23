@@ -24,6 +24,12 @@ import {
 import type { Project } from "@/lib/db/schema";
 import { useI18n } from "@/lib/i18n/client";
 import { CURRENCIES } from "@/lib/money";
+import {
+  MAX_NAME_LENGTH,
+  MAX_NOTE_LENGTH,
+  MAX_TITLE_LENGTH,
+  MAX_UNITS_LABEL_LENGTH,
+} from "@/lib/validation";
 
 function SectionTitle({ children }: { children: React.ReactNode }) {
   return <p className="text-[11px] font-medium uppercase tracking-wider text-muted">{children}</p>;
@@ -90,6 +96,7 @@ function ProjectForm({
           <Field label={d.titleLabel} error={fieldErrors.title} className="sm:col-span-2">
             <Input
               name="title"
+              maxLength={MAX_TITLE_LENGTH}
               defaultValue={project?.title ?? ""}
               placeholder={d.titlePlaceholder}
               autoFocus
@@ -99,6 +106,7 @@ function ProjectForm({
           <Field label={d.clientLabel} error={fieldErrors.clientName} hint={d.optionalHint}>
             <Input
               name="clientName"
+              maxLength={MAX_NAME_LENGTH}
               defaultValue={project?.clientName ?? ""}
               placeholder={d.clientPlaceholder}
               list={clientSuggestions.length > 0 ? datalistId : undefined}
@@ -289,6 +297,7 @@ function ProjectForm({
           <Field label={d.unitsLabelLabel} error={fieldErrors.unitsLabel} hint={d.unitsLabelHint}>
             <Input
               name="unitsLabel"
+              maxLength={MAX_UNITS_LABEL_LENGTH}
               defaultValue={project?.unitsLabel ?? ""}
               placeholder={d.unitsLabelPlaceholder}
             />
@@ -318,6 +327,7 @@ function ProjectForm({
         <Textarea
           name="notes"
           rows={2}
+          maxLength={MAX_NOTE_LENGTH}
           className="min-h-16"
           defaultValue={project?.notes ?? ""}
           placeholder={d.notesPlaceholder}

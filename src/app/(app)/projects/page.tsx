@@ -29,11 +29,12 @@ import {
   listProjects,
 } from "@/lib/queries/projects";
 import {
+  ACTIVE_SORT_KEYS,
+  ARCHIVED_SORT_KEYS,
   defaultDirFor,
   getSortLabel,
   isSortDir,
   isSortKey,
-  SORT_KEYS,
   sortRows,
   type SortDir,
   type SortKey,
@@ -80,9 +81,12 @@ export default async function ProjectsPage({
       ? params.view
       : defaultView;
 
+  const allowedSortKeys: readonly SortKey[] =
+    tab === "active" ? ACTIVE_SORT_KEYS : ARCHIVED_SORT_KEYS;
   const rawSort = typeof params.sort === "string" ? params.sort : undefined;
   const rawDir = typeof params.dir === "string" ? params.dir : undefined;
-  const sortKey: SortKey | null = isSortKey(rawSort) ? rawSort : null;
+  const sortKey: SortKey | null =
+    isSortKey(rawSort) && allowedSortKeys.includes(rawSort) ? rawSort : null;
   const sortDir: SortDir = isSortDir(rawDir) ? rawDir : sortKey ? defaultDirFor(sortKey) : "asc";
 
   const filtered = listProjects({ q, status, currency, onlyDebt, tab });
@@ -340,11 +344,19 @@ export default async function ProjectsPage({
                 className="flex-1"
               >
                 <option value="">{t.sortDefaultOption}</option>
-                {SORT_KEYS.map((key) => (
-                  <option key={key} value={key}>
-                    {t.sortMobileLabel}: {getSortLabel(key, locale)}
-                  </option>
-                ))}
+                {allowedSortKeys.map((key) => {
+                  const optionLabel =
+                    key === "archivedAt"
+                      ? tab === "completed"
+                        ? t.colCompletedAt
+                        : t.colArchivedAt
+                      : getSortLabel(key, locale);
+                  return (
+                    <option key={key} value={key}>
+                      {t.sortMobileLabel}: {optionLabel}
+                    </option>
+                  );
+                })}
               </Select>
               {sortKey ? (
                 <Link
@@ -556,7 +568,13 @@ export default async function ProjectsPage({
                       baseHref={sortBase}
                     />
                   ) : (
-                    <Th>{tab === "completed" ? t.colCompletedAt : t.colArchivedAt}</Th>
+                    <SortableTh
+                      sortKey="archivedAt"
+                      label={tab === "completed" ? t.colCompletedAt : t.colArchivedAt}
+                      activeKey={sortKey}
+                      activeDir={sortDir}
+                      baseHref={sortBase}
+                    />
                   )}
                   <SortableTh
                     sortKey="units"
@@ -596,18 +614,18 @@ export default async function ProjectsPage({
               <tbody>
                 {rows.map((row) => (
                   <Tr key={row.project.id}>
-                    <Td>
-                      <Link
-                        href={`/projects/${row.project.id}`}
-                        className="font-medium hover:text-accent"
-                      >
-                        {row.project.title}
-                      </Link>
-                      {tab !== "active" && row.billable && row.debtMinor > 0 ? (
-                        <Badge variant={row.overdue ? "danger" : "default"} className="ml-2">
-                          {t.debtBadge}
-                        </Badge>
-                      ) : null}
+                    <Td className="min-w-[180px]">
+                      <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
+                        <Link
+                          href={`/projects/${row.project.id}`}
+                          className="font-medium hover:text-accent"
+                        >
+                          {row.project.title}
+                        </Link>
+                        {tab !== "active" && row.billable && row.debtMinor > 0 ? (
+                          <Badge variant={row.overdue ? "danger" : "default"}>{t.debtBadge}</Badge>
+                        ) : null}
+                      </div>
                     </Td>
                     <Td className="text-muted">
                       {row.project.clientName ? (
@@ -627,7 +645,7 @@ export default async function ProjectsPage({
                         <StatusBadge status={row.project.status} />
                       </Td>
                     ) : null}
-                    <Td className="text-muted">
+                    <Td className="whitespace-nowrap text-muted">
                       {tab === "active" ? (
                         <DueDate
                           iso={row.project.deadline}

@@ -17,17 +17,20 @@ import type { TimeEntry } from "@/lib/db/schema";
 import { useI18n } from "@/lib/i18n/client";
 import { isCurrency } from "@/lib/money";
 import { cn } from "@/lib/utils";
+import { MAX_NOTE_LENGTH } from "@/lib/validation";
 
 const HOUR_PRESETS = [0.5, 1, 2, 4, 8] as const;
 
 function TimeEntryForm({
   projects,
   initialProjectId,
+  defaultDate,
   entry,
   onClose,
 }: {
   projects: ProjectOption[];
   initialProjectId?: string;
+  defaultDate?: string;
   entry?: TimeEntry;
   onClose: () => void;
 }) {
@@ -74,7 +77,9 @@ function TimeEntryForm({
           onChange={(event) => setProjectId(event.target.value)}
           required
         >
-          <option value="">{d.selectProjectOption}</option>
+          {projects.length !== 1 || !projectId ? (
+            <option value="">{d.selectProjectOption}</option>
+          ) : null}
           {hasGroups ? (
             <>
               <optgroup label={d.activeGroup}>
@@ -105,7 +110,12 @@ function TimeEntryForm({
       <div className="space-y-2">
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 sm:gap-4">
           <Field label={d.dateLabel} error={fieldErrors.date}>
-            <Input name="date" type="date" defaultValue={entry?.date ?? todayISO()} required />
+            <Input
+              name="date"
+              type="date"
+              defaultValue={entry?.date ?? defaultDate ?? todayISO()}
+              required
+            />
           </Field>
           <Field label={d.hoursLabel} error={fieldErrors.hours}>
             <Input
@@ -158,7 +168,12 @@ function TimeEntryForm({
       </div>
 
       <Field label={d.noteLabel} error={fieldErrors.note}>
-        <Textarea name="note" defaultValue={entry?.note ?? ""} placeholder={d.notePlaceholder} />
+        <Textarea
+          name="note"
+          maxLength={MAX_NOTE_LENGTH}
+          defaultValue={entry?.note ?? ""}
+          placeholder={d.notePlaceholder}
+        />
       </Field>
 
       {error ? <p className="text-sm text-danger">{error}</p> : null}
@@ -178,6 +193,7 @@ function TimeEntryForm({
 export function TimeEntryDialog({
   projects,
   projectId: initialProjectId,
+  defaultDate,
   entry,
   open: controlledOpen,
   onOpenChange: controlledOnOpenChange,
@@ -185,6 +201,7 @@ export function TimeEntryDialog({
 }: {
   projects: ProjectOption[];
   projectId?: string;
+  defaultDate?: string;
   entry?: TimeEntry;
   open?: boolean;
   onOpenChange?: (open: boolean) => void;
@@ -246,6 +263,7 @@ export function TimeEntryDialog({
           <TimeEntryForm
             projects={projects}
             initialProjectId={initialProjectId}
+            defaultDate={defaultDate}
             entry={entry}
             onClose={() => handleOpenChange(false)}
           />

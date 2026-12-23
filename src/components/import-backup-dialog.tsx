@@ -332,6 +332,7 @@ export function ImportBackupDialog() {
                   onChange={(event) => setTyped(event.target.value)}
                   placeholder={d.confirmWord}
                   autoComplete="off"
+                  autoFocus
                 />
               </Field>
 

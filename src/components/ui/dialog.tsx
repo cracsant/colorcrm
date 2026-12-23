@@ -43,6 +43,7 @@ export function Dialog({
   const titleId = React.useId();
   const descriptionId = React.useId();
   const dialogRef = React.useRef<HTMLDivElement>(null);
+  const bodyRef = React.useRef<HTMLDivElement>(null);
   const onOpenChangeRef = React.useRef(onOpenChange);
 
   React.useEffect(() => {
@@ -62,9 +63,9 @@ export function Dialog({
 
     const container = dialogRef.current;
     if (container && !container.contains(document.activeElement)) {
-      const focusable = getFocusableElements(container);
-      if (focusable.length > 0) {
-        focusable[0].focus();
+      const bodyFocusable = bodyRef.current ? getFocusableElements(bodyRef.current) : [];
+      if (bodyFocusable.length > 0) {
+        bodyFocusable[0].focus();
       } else {
         container.focus();
       }
@@ -154,7 +155,10 @@ export function Dialog({
             <X className="h-4 w-4" />
           </button>
         </div>
-        <div className="flex-1 overflow-y-auto overscroll-contain px-4 py-3.5 sm:px-5 sm:py-4">
+        <div
+          ref={bodyRef}
+          className="flex-1 overflow-y-auto overscroll-contain px-4 py-3.5 sm:px-5 sm:py-4"
+        >
           {children}
         </div>
       </div>

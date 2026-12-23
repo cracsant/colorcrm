@@ -128,6 +128,7 @@ export function RestoreBackupButton({ name }: { name: string }) {
                   onChange={(event) => setTyped(event.target.value)}
                   placeholder={d.confirmWord}
                   autoComplete="off"
+                  autoFocus
                 />
               </Field>
 

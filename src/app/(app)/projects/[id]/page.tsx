@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { ArrowLeft, CheckCircle2, Trash2, Wallet } from "lucide-react";
+import { AlertTriangle, ArrowLeft, CheckCircle2, Trash2, Wallet } from "lucide-react";
 import { CloseProjectDialog } from "@/components/close-project-dialog";
 import { ConfirmButton } from "@/components/confirm-button";
 import { DueDate } from "@/components/due-date";
@@ -82,6 +82,7 @@ export default async function ProjectDetailPage({ params }: { params: Promise<{ 
       id: project.id,
       title: project.title,
       currency: project.currency,
+      earnedMinor,
       debtMinor,
       billingType: project.billingType,
       hourlyRateMinor: project.hourlyRateMinor,
@@ -106,6 +107,7 @@ export default async function ProjectDetailPage({ params }: { params: Promise<{ 
   const effectiveRate =
     project.billingType === "FIXED" ? effectiveHourlyRateMinor(earnedMinor, hours) : null;
   const readyToClose = !archived && project.status === "DELIVERY" && debtMinor <= 0;
+  const readyToCloseWithoutAmount = readyToClose && earnedMinor === 0 && paidMinor === 0;
   const awaitingPaymentDelivery = !archived && project.status === "DELIVERY" && debtMinor > 0;
 
   const deleteDetails = [
@@ -329,12 +331,23 @@ export default async function ProjectDetailPage({ params }: { params: Promise<{ 
         disabled={archived}
       />
 
-      {/* Контекстная подсказка: проект на сдаче и оплачен / ждёт оплаты */}
+      {/* Контекстная подсказка: проект на сдаче и оплачен / без суммы / ждёт оплаты */}
       {readyToClose ? (
-        <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-border border-l-2 border-l-success bg-surface px-4 py-3 text-sm">
+        <div
+          className={cn(
+            "flex flex-wrap items-center justify-between gap-3 rounded-xl border border-border border-l-2 bg-surface px-4 py-3 text-sm",
+            readyToCloseWithoutAmount ? "border-l-warning" : "border-l-success",
+          )}
+        >
           <div className="flex items-center gap-2">
-            <CheckCircle2 className="h-4 w-4 shrink-0 text-success" />
-            <span>{t.readyToCloseBanner}</span>
+            {readyToCloseWithoutAmount ? (
+              <AlertTriangle className="h-4 w-4 shrink-0 text-warning" />
+            ) : (
+              <CheckCircle2 className="h-4 w-4 shrink-0 text-success" />
+            )}
+            <span>
+              {readyToCloseWithoutAmount ? t.readyToCloseNoAmountBanner : t.readyToCloseBanner}
+            </span>
           </div>
           <CloseProjectDialog
             projectId={project.id}

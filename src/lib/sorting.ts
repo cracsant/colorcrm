@@ -10,11 +10,33 @@ import type { Locale } from "./i18n/types";
  * проверять тестами отдельно от интерфейса.
  */
 
-export const SORT_KEYS = [
+const SORT_KEYS = [
   "title",
   "client",
   "status",
   "deadline",
+  "archivedAt",
+  "units",
+  "earned",
+  "paid",
+  "debt",
+] as const;
+
+export const ACTIVE_SORT_KEYS = [
+  "title",
+  "client",
+  "status",
+  "deadline",
+  "units",
+  "earned",
+  "paid",
+  "debt",
+] as const;
+
+export const ARCHIVED_SORT_KEYS = [
+  "title",
+  "client",
+  "archivedAt",
   "units",
   "earned",
   "paid",
@@ -37,6 +59,7 @@ const SORT_LABEL: Record<SortKey, string> = {
   client: "Заказчик",
   status: "Статус",
   deadline: "Дедлайн",
+  archivedAt: "Дата закрытия",
   units: "Объём",
   earned: "Стоимость",
   paid: "Оплачено",
@@ -48,6 +71,7 @@ const SORT_LABEL_EN: Record<SortKey, string> = {
   client: "Client",
   status: "Stage",
   deadline: "Deadline",
+  archivedAt: "Closed date",
   units: "Scope",
   earned: "Value",
   paid: "Paid",
@@ -159,6 +183,8 @@ function compareRows(a: SortableRow, b: SortableRow, key: SortKey, dir: SortDir)
     }
     case "deadline":
       return compareOptionalText(deadlineValue(a.project), deadlineValue(b.project), dir);
+    case "archivedAt":
+      return compareOptionalNumber(a.project.archivedAt, b.project.archivedAt, dir);
     case "units":
       return compareOptionalNumber(unitsValue(a.project), unitsValue(b.project), dir);
     case "earned":

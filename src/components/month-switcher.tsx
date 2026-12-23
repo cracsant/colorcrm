@@ -5,8 +5,8 @@ import { useRouter } from "next/navigation";
 import { ChevronLeft, ChevronRight } from "lucide-react";
 import { buttonVariants } from "@/components/ui/button";
 import { Select } from "@/components/ui/input";
-import { currentMonthIso, formatMonthLabel, getMonthNames, shiftMonthIso } from "@/lib/dates";
-import { useI18n } from "@/lib/i18n/client";
+import { formatMonthLabel, getMonthNames, shiftMonthIso } from "@/lib/dates";
+import { useI18n, useTodayIso } from "@/lib/i18n/client";
 import { buildQuery } from "@/lib/url";
 import { cn } from "@/lib/utils";
 
@@ -21,7 +21,7 @@ export function MonthSwitcher({
 }) {
   const router = useRouter();
   const { locale, dict } = useI18n();
-  const current = currentMonthIso();
+  const current = useTodayIso().slice(0, 7);
   const prev = shiftMonthIso(month, -1);
   const next = shiftMonthIso(month, 1);
   const isCurrent = month === current;

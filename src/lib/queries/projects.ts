@@ -21,6 +21,7 @@ import {
 } from "@/lib/derived";
 import { daysUntil, todayISO } from "@/lib/dates";
 import { sortDebtors } from "@/lib/dashboard-logic";
+import { matchesProjectQuery, type SearchableProject } from "@/lib/search";
 import { getAllPaymentsCached, getAllProjectsCached, groupBy } from "./helpers";
 
 export type ProjectSummary = {
@@ -61,7 +62,8 @@ export const getProjectSummaries = cache((): ProjectSummary[] => {
     const paid = paidInProjectCurrency(projectPayments, project.currency);
     const debt = debtMinor(earned, paid);
     const dueDate = effectiveDueDate(project);
-    const overdue = isOverdue(debt, dueDate, today);
+    const billable = isBillable(project.status, project.archivedAt, project.archiveReason);
+    const overdue = billable && isOverdue(debt, dueDate, today);
 
     return {
       project,
@@ -72,7 +74,7 @@ export const getProjectSummaries = cache((): ProjectSummary[] => {
       debtMinor: debt,
       taxMinor: taxMinor(paid, project.entityType),
       paymentState: paymentState(earned, paid),
-      billable: isBillable(project.status, project.archivedAt, project.archiveReason),
+      billable,
       overdue,
       overdueDays: overdue ? overdueDays(dueDate, today) : 0,
       hours,
@@ -91,10 +93,25 @@ export type ProjectOption = {
   archivedAt: number | null;
   archiveReason: string | null;
   group: ProjectOptionGroup;
+  earnedMinor: number;
   debtMinor: number;
   billingType: string;
   hourlyRateMinor: number | null;
 };
+
+export type SearchProjectItem = SearchableProject;
+
+export function getSearchProjects(): SearchProjectItem[] {
+  return getAllProjectsCached().map((project) => ({
+    id: project.id,
+    title: project.title,
+    clientName: project.clientName,
+    notes: project.notes,
+    status: project.status,
+    archivedAt: project.archivedAt,
+    archiveReason: project.archiveReason,
+  }));
+}
 
 const GROUP_RANK: Record<ProjectOptionGroup, number> = {
   active: 0,
@@ -125,6 +142,7 @@ export function getProjectOptions(
         archivedAt: project.archivedAt,
         archiveReason: project.archiveReason,
         group,
+        earnedMinor: summary.earnedMinor,
         debtMinor: debt,
         billingType: project.billingType,
         hourlyRateMinor: project.hourlyRateMinor,
@@ -164,7 +182,6 @@ export function getClientSuggestions(): string[] {
 
 export type SidebarIndicators = {
   activeProjects: number;
-  urgentCount: number;
   overdueCount: number;
   burningCount: number;
 };
@@ -174,7 +191,6 @@ export function getSidebarIndicators(): SidebarIndicators {
   let activeProjects = 0;
   let overdueCount = 0;
   let burningCount = 0;
-  let urgentCount = 0;
 
   for (const row of getProjectSummaries()) {
     const isActive = row.project.archivedAt == null;
@@ -190,13 +206,9 @@ export function getSidebarIndicators(): SidebarIndicators {
 
     if (deadlineOverdue || paymentOverdue) overdueCount += 1;
     else if (deadlineBurning) burningCount += 1;
-
-    if (deadlineOverdue || deadlineBurning || paymentOverdue) {
-      urgentCount += 1;
-    }
   }
 
-  return { activeProjects, urgentCount, overdueCount, burningCount };
+  return { activeProjects, overdueCount, burningCount };
 }
 
 type ProjectFilters = {
@@ -229,13 +241,7 @@ export function listProjects(filters: ProjectFilters = {}): ProjectSummary[] {
   }
 
   if (filters.q) {
-    const query = filters.q.toLowerCase();
-    rows = rows.filter(
-      (row) =>
-        row.project.title.toLowerCase().includes(query) ||
-        (row.project.clientName?.toLowerCase().includes(query) ?? false) ||
-        (row.project.notes?.toLowerCase().includes(query) ?? false),
-    );
+    rows = rows.filter((row) => matchesProjectQuery(row.project, filters.q!));
   }
   if (filters.status) rows = rows.filter((row) => row.project.status === filters.status);
   if (filters.currency) rows = rows.filter((row) => row.project.currency === filters.currency);
@@ -264,19 +270,14 @@ export function countSearchMatchesByTab(q: string): {
   completed: number;
   archive: number;
 } {
-  const query = q.trim().toLowerCase();
-  if (!query) return { active: 0, completed: 0, archive: 0 };
+  if (!q.trim()) return { active: 0, completed: 0, archive: 0 };
 
   let active = 0;
   let completed = 0;
   let archive = 0;
 
   for (const row of getProjectSummaries()) {
-    const matches =
-      row.project.title.toLowerCase().includes(query) ||
-      (row.project.clientName?.toLowerCase().includes(query) ?? false) ||
-      (row.project.notes?.toLowerCase().includes(query) ?? false);
-    if (!matches) continue;
+    if (!matchesProjectQuery(row.project, q)) continue;
 
     if (row.project.archivedAt == null) active += 1;
     else if (row.project.archiveReason === "COMPLETED") completed += 1;
@@ -354,7 +355,8 @@ export function getProjectDetail(id: string): ProjectDetail | null {
   const debt = debtMinor(earned, paid);
   const dueDate = effectiveDueDate(project);
   const today = todayISO();
-  const overdue = isOverdue(debt, dueDate, today);
+  const billable = isBillable(project.status, project.archivedAt, project.archiveReason);
+  const overdue = billable && isOverdue(debt, dueDate, today);
 
   return {
     project,
@@ -370,7 +372,7 @@ export function getProjectDetail(id: string): ProjectDetail | null {
     taxMinor: taxMinor(paid, project.entityType),
     taxByCurrency: taxByCurrency(projectPayments, project.entityType),
     paymentState: paymentState(earned, paid),
-    billable: isBillable(project.status, project.archivedAt, project.archiveReason),
+    billable,
     overdue,
     overdueDays: overdue ? overdueDays(dueDate, today) : 0,
     hours,

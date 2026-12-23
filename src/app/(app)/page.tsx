@@ -21,18 +21,23 @@ import {
 import { cn } from "@/lib/utils";
 
 function SectionCard({
+  id,
   title,
   count,
   headerRight,
   children,
 }: {
+  id?: string;
   title: string;
   count: number;
   headerRight?: React.ReactNode;
   children: React.ReactNode;
 }) {
   return (
-    <section className="overflow-hidden rounded-xl border border-border bg-surface shadow-[inset_0_1px_0_rgba(255,255,255,0.03)]">
+    <section
+      id={id}
+      className="scroll-mt-4 overflow-hidden rounded-xl border border-border bg-surface shadow-[inset_0_1px_0_rgba(255,255,255,0.03)]"
+    >
       <div className="flex items-center justify-between gap-2 border-b border-border/60 px-4 py-2.5">
         <h2 className="flex items-center gap-2 text-xs font-medium uppercase tracking-wider text-muted">
           <span>{title}</span>
@@ -182,25 +187,25 @@ export default async function DashboardPage() {
           {/* Единая компактная полоса-сводка (2×2 на телефоне, 4 колонки на десктопе) */}
           <div className="overflow-hidden rounded-xl border border-border bg-surface shadow-[inset_0_1px_0_rgba(255,255,255,0.03)]">
             <div className="grid grid-cols-2 divide-y divide-border/70 max-lg:[&>*:nth-child(odd)]:border-r max-lg:[&>*:nth-child(odd)]:border-border/70 lg:grid-cols-4 lg:divide-x lg:divide-y-0">
-              <Link
-                href="/projects"
+              <a
+                href="#in-work"
                 className="min-w-0 px-3.5 py-3 transition-colors hover:bg-surface-2/50 sm:px-4"
               >
                 <p className="text-xs text-muted">{t.kpiInWork}</p>
                 <p className="mt-1 text-xl font-semibold tracking-tight tabular text-text sm:text-2xl">
                   {inWork.length}
                 </p>
-              </Link>
+              </a>
 
-              <Link
-                href="/projects"
+              <a
+                href="#awaiting-client"
                 className="min-w-0 px-3.5 py-3 transition-colors hover:bg-surface-2/50 sm:px-4"
               >
                 <p className="text-xs text-muted">{t.kpiAwaitingClient}</p>
                 <p className="mt-1 text-xl font-semibold tracking-tight tabular text-text sm:text-2xl">
                   {awaitingClient.length}
                 </p>
-              </Link>
+              </a>
 
               <Link
                 href="/finance#debtors"
@@ -286,7 +291,7 @@ export default async function DashboardPage() {
                     meta={
                       <>
                         <DueDate iso={row.project.deadline} mode={row.project.deadlineMode} />
-                        {row.overdue ? (
+                        {row.billable && row.overdue ? (
                           <span className="font-medium text-danger">
                             {t.badgePaymentOverdue(pluralDays(row.overdueDays, locale))} ·{" "}
                             <Money minor={row.debtMinor} currency={row.project.currency} />
@@ -304,7 +309,7 @@ export default async function DashboardPage() {
                           compact
                           compactLabel={row.debtMinor > 0 ? t.paymentButton : t.closeButton}
                         />
-                      ) : row.overdue ? (
+                      ) : row.billable && row.overdue ? (
                         <PaymentDialog
                           projects={optionsForPayment(row)}
                           defaultProjectId={row.project.id}
@@ -376,7 +381,7 @@ export default async function DashboardPage() {
           <div className="grid min-w-0 items-start gap-4 lg:grid-cols-12">
             {/* Левая колонка: производство */}
             <div className="min-w-0 space-y-4 lg:col-span-7">
-              <SectionCard title={t.inWorkTitle} count={inWork.length}>
+              <SectionCard id="in-work" title={t.inWorkTitle} count={inWork.length}>
                 {inWork.length === 0 ? (
                   <p className="px-4 py-3.5 text-sm text-muted">{t.inWorkEmpty}</p>
                 ) : (
@@ -432,7 +437,12 @@ export default async function DashboardPage() {
                           <span className="inline-flex items-center gap-1.5 text-muted">
                             <span
                               aria-hidden="true"
-                              className="h-1.5 w-1.5 shrink-0 rounded-full bg-success"
+                              className={cn(
+                                "h-1.5 w-1.5 shrink-0 rounded-full",
+                                row.paidMinor > 0 || row.earnedMinor > 0
+                                  ? "bg-success"
+                                  : "bg-muted",
+                              )}
                             />
                             {row.paidMinor > 0 ? (
                               <Money
@@ -440,8 +450,10 @@ export default async function DashboardPage() {
                                 currency={row.project.currency}
                                 className="text-text/80"
                               />
-                            ) : (
+                            ) : row.earnedMinor > 0 ? (
                               <span className="text-success">{dict.domain.paymentStates.PAID}</span>
+                            ) : (
+                              <span className="text-muted">{t.noAmountSet}</span>
                             )}
                           </span>
                         }
@@ -488,7 +500,11 @@ export default async function DashboardPage() {
 
             {/* Правая колонка: жду от клиентов */}
             <div className="min-w-0 space-y-4 lg:col-span-5">
-              <SectionCard title={t.awaitingClientTitle} count={awaitingClient.length}>
+              <SectionCard
+                id="awaiting-client"
+                title={t.awaitingClientTitle}
+                count={awaitingClient.length}
+              >
                 {awaitingClient.length === 0 ? (
                   <p className="px-4 py-3.5 text-sm text-muted">{t.awaitingClientEmpty}</p>
                 ) : (

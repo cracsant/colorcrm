@@ -4,6 +4,7 @@ import { requirePageAuth } from "@/lib/auth-server";
 import {
   getClientSuggestions,
   getProjectOptions,
+  getSearchProjects,
   getSidebarIndicators,
 } from "@/lib/queries/projects";
 
@@ -16,6 +17,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
   const indicators = getSidebarIndicators();
   const clientSuggestions = getClientSuggestions();
   const allProjects = getProjectOptions("all");
+  const searchProjects = getSearchProjects();
   const paymentProjects = getProjectOptions("payment");
   const timeProjects = getProjectOptions("time");
 
@@ -26,6 +28,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
       indicators={indicators}
       clientSuggestions={clientSuggestions}
       allProjects={allProjects}
+      searchProjects={searchProjects}
       paymentProjects={paymentProjects}
       timeProjects={timeProjects}
     >

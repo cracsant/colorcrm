@@ -68,27 +68,36 @@ export function ProjectNotesCard({
   const p = dict.projectDetail;
   const [editing, setEditing] = useState(false);
   const [notes, setNotes] = useState(initialNotes ?? "");
+  const [savedOverride, setSavedOverride] = useState<{
+    base: string | null;
+    value: string | null;
+  } | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [pending, startTransition] = useTransition();
 
+  const displayedNotes =
+    savedOverride && savedOverride.base === initialNotes ? savedOverride.value : initialNotes;
+
   function startEdit() {
-    setNotes(initialNotes ?? "");
+    setNotes(displayedNotes ?? "");
     setError(null);
     setEditing(true);
   }
 
   function cancel() {
-    setNotes(initialNotes ?? "");
+    setNotes(displayedNotes ?? "");
     setError(null);
     setEditing(false);
   }
 
   function save() {
     setError(null);
+    const normalized = notes.trim() || null;
     startTransition(async () => {
       try {
         const result = await updateProjectNotes(projectId, notes);
         if (result.ok) {
+          setSavedOverride({ base: initialNotes, value: normalized });
           setEditing(false);
           toast.success(p.notesSaved);
           router.refresh();
@@ -113,7 +122,7 @@ export function ProjectNotesCard({
       <CardHeader className="flex items-center justify-between">
         <CardTitle>{p.notesTitle}</CardTitle>
         {!editing ? (
-          initialNotes ? (
+          displayedNotes ? (
             <Button
               type="button"
               variant="ghost"
@@ -176,13 +185,13 @@ export function ProjectNotesCard({
               </div>
             </div>
           </div>
-        ) : initialNotes ? (
+        ) : displayedNotes ? (
           <div
             onDoubleClick={startEdit}
             title={p.notesDoubleClickHint}
             className="select-text whitespace-pre-wrap break-words rounded-lg px-2 py-1.5 text-sm text-text/90"
           >
-            {renderNotesWithLinks(initialNotes)}
+            {renderNotesWithLinks(displayedNotes)}
           </div>
         ) : (
           <button

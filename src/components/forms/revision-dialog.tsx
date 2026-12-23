@@ -11,6 +11,7 @@ import { useActionForm } from "@/lib/actions/form";
 import { createRevision, updateRevision } from "@/lib/actions/revisions";
 import type { Revision } from "@/lib/db/schema";
 import { useI18n } from "@/lib/i18n/client";
+import { MAX_NOTE_LENGTH } from "@/lib/validation";
 
 function RevisionForm({
   projectId,
@@ -48,6 +49,7 @@ function RevisionForm({
             type="number"
             min={1}
             defaultValue={revision?.roundNumber ?? nextRound}
+            autoFocus
             required
           />
         </Field>
@@ -60,7 +62,12 @@ function RevisionForm({
       </div>
 
       <Field label={d.noteLabel} error={fieldErrors.note}>
-        <Textarea name="note" defaultValue={revision?.note ?? ""} placeholder={d.notePlaceholder} />
+        <Textarea
+          name="note"
+          maxLength={MAX_NOTE_LENGTH}
+          defaultValue={revision?.note ?? ""}
+          placeholder={d.notePlaceholder}
+        />
       </Field>
 
       {error ? <p className="text-sm text-danger">{error}</p> : null}

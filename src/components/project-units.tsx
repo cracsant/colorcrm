@@ -1,6 +1,6 @@
 "use client";
 
-import { useRef, useState, useTransition } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { Minus, Plus } from "lucide-react";
 import { toast } from "sonner";
@@ -12,6 +12,8 @@ import {
 } from "@/lib/actions/client";
 import { setProjectUnitsDone } from "@/lib/actions/projects";
 import { useI18n } from "@/lib/i18n/client";
+
+const COMMIT_DEBOUNCE_MS = 250;
 
 export function ProjectUnits({
   projectId,
@@ -27,52 +29,99 @@ export function ProjectUnits({
   const router = useRouter();
   const { locale, dict } = useI18n();
   const p = dict.projectDetail;
-  const [override, setOverride] = useState<{ base: number; value: number } | null>(null);
+  const [localDone, setLocalDone] = useState<number | null>(null);
   const [editing, setEditing] = useState(false);
   const [draft, setDraft] = useState(String(done));
-  const [, startTransition] = useTransition();
   const skipBlurRef = useRef(false);
-  const seqRef = useRef(0);
+  const timerRef = useRef<number | null>(null);
+  const inFlightRef = useRef(false);
+  const queuedValueRef = useRef<number | null>(null);
+  const mountedRef = useRef(true);
 
-  const optimisticDone = override && override.base === done ? override.value : done;
+  useEffect(() => {
+    mountedRef.current = true;
+    return () => {
+      mountedRef.current = false;
+      if (timerRef.current !== null) {
+        window.clearTimeout(timerRef.current);
+        timerRef.current = null;
+      }
+    };
+  }, []);
+
+  const optimisticDone = localDone !== null ? localDone : done;
 
   if (total == null || total <= 0) return null;
 
   const totalCount = total;
   const percent = Math.min(100, Math.round((optimisticDone / totalCount) * 100));
 
-  function set(next: number) {
-    const clamped = Math.max(0, Math.min(next, totalCount));
-    if (clamped === optimisticDone) return;
+  async function flushQueue() {
+    if (inFlightRef.current) return;
+    const target = queuedValueRef.current;
+    if (target === null) return;
 
-    const seq = ++seqRef.current;
-    setOverride({ base: done, value: clamped });
+    queuedValueRef.current = null;
+    inFlightRef.current = true;
 
     const formData = new FormData();
     formData.set("projectId", projectId);
-    formData.set("unitsDone", String(clamped));
+    formData.set("unitsDone", String(target));
 
-    startTransition(async () => {
-      try {
-        const result = await setProjectUnitsDone(formData);
-        if (seq !== seqRef.current) return;
-        if (result.ok) {
+    try {
+      const result = await setProjectUnitsDone(formData);
+      if (!mountedRef.current) return;
+
+      if (result.ok) {
+        if (queuedValueRef.current === null && timerRef.current === null) {
+          setLocalDone(null);
           router.refresh();
-        } else if (isAuthExpiredResult(result)) {
-          setOverride(null);
-          toast.error(result.error);
-          redirectToLogin();
-        } else {
-          setOverride(null);
-          toast.error(result.error);
         }
-      } catch {
-        if (seq !== seqRef.current) return;
-        setOverride(null);
-        if (await redirectIfUnauthenticated(locale)) return;
-        toast.error(p.unitsError);
+      } else if (isAuthExpiredResult(result)) {
+        queuedValueRef.current = null;
+        setLocalDone(null);
+        toast.error(result.error);
+        redirectToLogin();
+      } else {
+        queuedValueRef.current = null;
+        setLocalDone(null);
+        toast.error(result.error);
       }
-    });
+    } catch {
+      if (!mountedRef.current) return;
+      queuedValueRef.current = null;
+      setLocalDone(null);
+      if (await redirectIfUnauthenticated(locale)) return;
+      toast.error(p.unitsError);
+    } finally {
+      inFlightRef.current = false;
+      if (mountedRef.current && queuedValueRef.current !== null && timerRef.current === null) {
+        void flushQueue();
+      }
+    }
+  }
+
+  function set(next: number, immediate = false) {
+    const clamped = Math.max(0, Math.min(next, totalCount));
+    if (clamped === optimisticDone) return;
+
+    setLocalDone(clamped);
+    queuedValueRef.current = clamped;
+
+    if (timerRef.current !== null) {
+      window.clearTimeout(timerRef.current);
+      timerRef.current = null;
+    }
+
+    if (immediate) {
+      void flushQueue();
+      return;
+    }
+
+    timerRef.current = window.setTimeout(() => {
+      timerRef.current = null;
+      void flushQueue();
+    }, COMMIT_DEBOUNCE_MS);
   }
 
   function startEdit() {
@@ -85,7 +134,7 @@ export function ProjectUnits({
     setEditing(false);
     if (!/^\d+$/.test(trimmed)) return;
     const next = Math.max(0, Math.min(Number(trimmed), totalCount));
-    if (next !== optimisticDone) set(next);
+    if (next !== optimisticDone) set(next, true);
   }
 
   return (

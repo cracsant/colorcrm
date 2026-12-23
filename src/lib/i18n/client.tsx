@@ -10,10 +10,12 @@ import {
   type Dictionary,
   type Locale,
 } from "./index";
+import { todayISO } from "@/lib/dates";
 
 type I18nContextValue = {
   locale: Locale;
   dict: Dictionary;
+  todayIso: string;
   setLocale: (next: Locale) => void;
   pendingLocale: Locale | null;
 };
@@ -21,15 +23,18 @@ type I18nContextValue = {
 const I18nContext = React.createContext<I18nContextValue>({
   locale: DEFAULT_LOCALE,
   dict: getDictionary(DEFAULT_LOCALE),
+  todayIso: "",
   setLocale: () => {},
   pendingLocale: null,
 });
 
 export function LocaleProvider({
   locale: serverLocale,
+  todayIso: serverTodayIso,
   children,
 }: {
   locale: Locale;
+  todayIso: string;
   children: React.ReactNode;
 }) {
   const router = useRouter();
@@ -62,10 +67,11 @@ export function LocaleProvider({
     () => ({
       locale: serverLocale,
       dict: getDictionary(serverLocale),
+      todayIso: serverTodayIso,
       setLocale,
       pendingLocale,
     }),
-    [serverLocale, setLocale, pendingLocale],
+    [serverLocale, serverTodayIso, setLocale, pendingLocale],
   );
 
   return <I18nContext.Provider value={value}>{children}</I18nContext.Provider>;
@@ -73,6 +79,10 @@ export function LocaleProvider({
 
 export function useLocale(): Locale {
   return React.useContext(I18nContext).locale;
+}
+
+export function useTodayIso(): string {
+  return React.useContext(I18nContext).todayIso || todayISO();
 }
 
 export function useI18n(): I18nContextValue {

@@ -326,7 +326,7 @@ export default async function FinancePage({
               <EmptyState
                 icon={Wallet}
                 title={t.emptyMonthIncome}
-                description={currency ? t.noCurrencyIncome : t.journalEmpty}
+                description={currency ? t.noCurrencyIncome(currency) : t.journalEmpty}
                 action={
                   currency ? (
                     <Link
@@ -339,7 +339,9 @@ export default async function FinancePage({
                 }
               />
             ) : (
-              <p className="text-sm text-muted">{t.noCurrencyIncome}</p>
+              <p className="text-sm text-muted">
+                {currency ? t.noCurrencyIncome(currency) : t.journalEmpty}
+              </p>
             )}
           </section>
 

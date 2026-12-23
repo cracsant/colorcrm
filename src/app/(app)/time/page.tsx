@@ -182,7 +182,11 @@ export default async function TimePage({
           description={projectId ? t.emptyFilterDesc : t.emptyMonthDescription}
           action={
             activeProjects.length > 0 ? (
-              <TimeEntryDialog projects={activeProjects} projectId={projectId} />
+              <TimeEntryDialog
+                projects={activeProjects}
+                projectId={projectId}
+                defaultDate={month !== currentMonthIso() ? `${month}-01` : undefined}
+              />
             ) : undefined
           }
         />

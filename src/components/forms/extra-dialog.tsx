@@ -12,6 +12,7 @@ import { useActionForm } from "@/lib/actions/form";
 import { todayISO } from "@/lib/dates";
 import type { ProjectExtra } from "@/lib/db/schema";
 import { useI18n } from "@/lib/i18n/client";
+import { MAX_NOTE_LENGTH, MAX_TITLE_LENGTH } from "@/lib/validation";
 
 function amountValue(minor: number): string {
   return minor % 100 === 0 ? String(minor / 100) : (minor / 100).toFixed(2);
@@ -46,6 +47,7 @@ function ExtraForm({
       <Field label={d.titleLabel} error={fieldErrors.title}>
         <Input
           name="title"
+          maxLength={MAX_TITLE_LENGTH}
           defaultValue={extra?.title ?? ""}
           placeholder={d.titlePlaceholder}
           autoFocus
@@ -69,7 +71,12 @@ function ExtraForm({
       </div>
 
       <Field label={d.noteLabel} error={fieldErrors.note}>
-        <Textarea name="note" defaultValue={extra?.note ?? ""} placeholder={d.notePlaceholder} />
+        <Textarea
+          name="note"
+          maxLength={MAX_NOTE_LENGTH}
+          defaultValue={extra?.note ?? ""}
+          placeholder={d.notePlaceholder}
+        />
       </Field>
 
       {error ? <p className="text-sm text-danger">{error}</p> : null}

@@ -2,6 +2,7 @@ import type { Metadata, Viewport } from "next";
 import { cookies } from "next/headers";
 import localFont from "next/font/local";
 import { Toaster } from "sonner";
+import { todayISO } from "@/lib/dates";
 import { getDictionary } from "@/lib/i18n";
 import { LocaleProvider } from "@/lib/i18n/client";
 import { getServerLocale } from "@/lib/i18n/server";
@@ -53,11 +54,12 @@ export default async function RootLayout({ children }: { children: React.ReactNo
   const cookieStore = await cookies();
   const hideMoney = cookieStore.get("crm_hide_money")?.value === "1";
   const locale = await getServerLocale();
+  const todayIso = todayISO();
 
   return (
     <html lang={locale} className={inter.variable} data-hide-money={hideMoney ? "true" : "false"}>
       <body className="bg-chrome text-text antialiased">
-        <LocaleProvider locale={locale}>
+        <LocaleProvider locale={locale} todayIso={todayIso}>
           {children}
           <Toaster
             theme="dark"

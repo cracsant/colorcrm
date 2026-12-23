@@ -202,6 +202,24 @@ describe("sortRows", () => {
     expect(titles(sortRows(debts, "debt", "desc"))).toEqual(["Много", "Мало", "Ноль"]);
   });
 
+  it("sorts by archivedAt and keeps null values last", () => {
+    const archived = [
+      row({ id: "1", title: "Старый", archivedAt: 1_700_000_000_000 }),
+      row({ id: "2", title: "Активный", archivedAt: null }),
+      row({ id: "3", title: "Новый", archivedAt: 1_800_000_000_000 }),
+    ];
+    expect(titles(sortRows(archived, "archivedAt", "desc"))).toEqual([
+      "Новый",
+      "Старый",
+      "Активный",
+    ]);
+    expect(titles(sortRows(archived, "archivedAt", "asc"))).toEqual([
+      "Старый",
+      "Новый",
+      "Активный",
+    ]);
+  });
+
   it("breaks ties by title", () => {
     const ties = [
       row({ id: "1", title: "Вторая" }, { earnedMinor: 100 }),

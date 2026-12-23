@@ -16,6 +16,7 @@ import { todayISO } from "@/lib/dates";
 import type { Payment } from "@/lib/db/schema";
 import { useI18n } from "@/lib/i18n/client";
 import { CURRENCIES, MAX_FX_RATE, isCurrency, toMinor, type Currency } from "@/lib/money";
+import { MAX_NOTE_LENGTH } from "@/lib/validation";
 
 type PaymentMethod = (typeof PAYMENT_METHODS)[number];
 
@@ -52,6 +53,7 @@ export type ProjectOption = {
   archiveReason?: string | null;
   currency: string;
   group?: "active" | "debt" | "other";
+  earnedMinor?: number;
   debtMinor?: number;
   billingType?: string;
   hourlyRateMinor?: number | null;
@@ -104,6 +106,7 @@ function PaymentForm({
   onClose: () => void;
 }) {
   const router = useRouter();
+  const pathname = usePathname();
   const { locale, dict } = useI18n();
   const d = dict.dialogs.payment;
   const isEdit = payment != null;
@@ -118,6 +121,7 @@ function PaymentForm({
   const [amountInput, setAmountInput] = useState(() =>
     payment ? amountValue(payment.amountMinor) : amountValue(prefillAmount),
   );
+  const [amountTouched, setAmountTouched] = useState(false);
   const [fxRateInput, setFxRateInput] = useState(() =>
     payment?.fxRateToProject != null ? String(payment.fxRateToProject) : "",
   );
@@ -131,12 +135,15 @@ function PaymentForm({
       const res = data as { suggestClose?: boolean; projectId?: string } | undefined;
       if (!isEdit && res?.suggestClose && res.projectId) {
         const targetId = res.projectId;
+        const alreadyOnProjectPage = pathname === `/projects/${targetId}`;
         toast.success(d.quickPaidToast, {
           description: d.quickPaidReadyToCloseToast,
-          action: {
-            label: d.quickPaidOpenAction,
-            onClick: () => router.push(`/projects/${targetId}`),
-          },
+          action: alreadyOnProjectPage
+            ? undefined
+            : {
+                label: d.quickPaidOpenAction,
+                onClick: () => router.push(`/projects/${targetId}`),
+              },
         });
       } else {
         toast.success(isEdit ? d.updatedToast : d.createdToast);
@@ -180,6 +187,12 @@ function PaymentForm({
     enteredInProjectCurrency > selectedDebt
       ? enteredInProjectCurrency - selectedDebt
       : null;
+  const showAlreadyPaidWarning =
+    !isEdit &&
+    selected != null &&
+    (selected.earnedMinor ?? 0) > 0 &&
+    (selected.debtMinor ?? 0) <= 0 &&
+    enteredInProjectCurrency != null;
 
   return (
     <form onSubmit={onSubmit} className="space-y-4">
@@ -197,10 +210,17 @@ function PaymentForm({
             if (project && isCurrency(project.currency)) {
               setCurrency(project.currency);
             }
+            if (!isEdit && !amountTouched) {
+              setAmountInput(
+                project?.debtMinor && project.debtMinor > 0 ? amountValue(project.debtMinor) : "",
+              );
+            }
           }}
           required
         >
-          <option value="">{d.selectProjectOption}</option>
+          {projects.length !== 1 || !projectId ? (
+            <option value="">{d.selectProjectOption}</option>
+          ) : null}
           {hasMultipleGroups ? (
             <>
               {activeGroup.length > 0 ? (
@@ -249,7 +269,10 @@ function PaymentForm({
               inputMode="decimal"
               placeholder={locale === "en" ? "0.00" : "0,00"}
               value={amountInput}
-              onChange={(event) => setAmountInput(event.target.value)}
+              onChange={(event) => {
+                setAmountInput(event.target.value);
+                setAmountTouched(true);
+              }}
               autoFocus
               required
             />
@@ -258,7 +281,10 @@ function PaymentForm({
             <Select
               name="currency"
               value={currency}
-              onChange={(event) => setCurrency(event.target.value as Currency)}
+              onChange={(event) => {
+                setCurrency(event.target.value as Currency);
+                setFxRateInput("");
+              }}
             >
               {CURRENCIES.map((item) => (
                 <option key={item} value={item}>
@@ -294,6 +320,8 @@ function PaymentForm({
             <Money minor={overpayMinor} currency={selected.currency} className="font-medium" />{" "}
             {d.overpaymentWarningSuffix}
           </p>
+        ) : showAlreadyPaidWarning ? (
+          <p className="text-xs text-warning">{d.alreadyPaidWarning}</p>
         ) : null}
       </div>
 
@@ -338,7 +366,12 @@ function PaymentForm({
       </div>
 
       <Field label={d.noteLabel} error={fieldErrors.note}>
-        <Textarea name="note" defaultValue={payment?.note ?? ""} placeholder={d.notePlaceholder} />
+        <Textarea
+          name="note"
+          maxLength={MAX_NOTE_LENGTH}
+          defaultValue={payment?.note ?? ""}
+          placeholder={d.notePlaceholder}
+        />
       </Field>
 
       {error ? <p className="text-sm text-danger">{error}</p> : null}

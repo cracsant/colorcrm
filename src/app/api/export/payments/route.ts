@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { getServerAuthStatus } from "@/lib/auth-server";
 import { getEntityTypeLabel, getPaymentMethodLabel } from "@/lib/constants";
 import { csvDelimiter, escapeCsv, formatCsvAmount } from "@/lib/csv";
+import { parseMonthIso, parseYearParam } from "@/lib/dates";
 import { taxMinor, taxRatePercent } from "@/lib/derived";
 import { getDictionary, getLocaleFromRequest, parseLocale } from "@/lib/i18n";
 import { isCurrency } from "@/lib/money";
@@ -33,8 +34,9 @@ export async function GET(request: Request) {
   const rawYear = searchParams.get("year") ?? "";
   const rawCurrency = searchParams.get("currency") ?? "";
 
-  const month = /^\d{4}-\d{2}$/.test(rawMonth) ? rawMonth : undefined;
-  const year = /^\d{4}$/.test(rawYear) ? rawYear : undefined;
+  const month = parseMonthIso(rawMonth);
+  const parsedYear = parseYearParam(rawYear);
+  const year = parsedYear != null ? String(parsedYear) : undefined;
   const period = month ?? year;
   const currency = isCurrency(rawCurrency) ? rawCurrency : undefined;
 

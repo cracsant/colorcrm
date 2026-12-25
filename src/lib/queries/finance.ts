@@ -38,20 +38,11 @@ export function getPaymentJournal(period?: string, currency?: string): JournalRo
 export function getFinance(month?: string, currency?: string): FinanceData {
   const journal = getPaymentJournal(month, currency);
 
-  const paymentRows = getAllPaymentsCached();
-  const projectRows = getAllProjectsCached();
-  const projectsById = new Map(projectRows.map((project) => [project.id, project]));
-
-  const monthPayments = paymentRows
-    .filter((payment) => !month || payment.paidAt.startsWith(month))
-    .filter((payment) => !currency || payment.currency === currency);
-
   const received: Record<string, number> = {};
   const tax: Record<string, number> = {};
 
-  for (const payment of monthPayments) {
+  for (const { payment, project } of journal) {
     received[payment.currency] = (received[payment.currency] ?? 0) + payment.amountMinor;
-    const project = projectsById.get(payment.projectId);
     const entityType = project?.entityType ?? "INDIVIDUAL";
     tax[payment.currency] =
       (tax[payment.currency] ?? 0) + taxMinor(payment.amountMinor, entityType);

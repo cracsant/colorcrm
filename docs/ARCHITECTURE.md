@@ -107,7 +107,8 @@ crm/
 │   │   │   │   └── revoke-all/       # Ротация .auth-secret («Выйти везде»)
 │   │   │   ├── backup/download/      # Скачивание снимка текущей БД или копии из /data/backups
 │   │   │   ├── backup/import/        # Валидация и staging загруженного .db (предпросмотр)
-│   │   │   ├── export/payments/      # Экспорт CSV (защищён авторизацией, RU/EN)
+│   │   │   ├── export/payments/      # Экспорт CSV платежей (защищён авторизацией, RU/EN)
+│   │   │   ├── export/projects/      # Экспорт CSV проектов (защищён авторизацией, RU/EN)
 │   │   │   └── health/route.ts       # 200 OK без данных (для Docker HEALTHCHECK)
 │   │   ├── manifest.ts               # PWA-манифест (/manifest.webmanifest)
 │   │   ├── layout.tsx
@@ -130,6 +131,7 @@ crm/
 │       ├── backup-transfer.ts        # Консистентный экспорт снимка и 2-шаговый импорт .db
 │       ├── restore.ts                # Отложенное восстановление с проверкой quick_check
 │       ├── search.ts                 # Многословный поиск, ранжирование, сниппеты, подсветка
+│       ├── project-options.ts        # Общие типы и фильтрация опций проектов (сервер + клиент)
 │       ├── sorting.ts                # Чистые функции сортировки таблицы проектов
 │       ├── dashboard-logic.ts        # Группировка экрана «Сегодня» и сортировка дебиторки
 │       ├── money.ts                  # Минорные единицы, форматирование (RU/EN)

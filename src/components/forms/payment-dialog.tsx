@@ -16,7 +16,10 @@ import { todayISO } from "@/lib/dates";
 import type { Payment } from "@/lib/db/schema";
 import { useI18n } from "@/lib/i18n/client";
 import { CURRENCIES, MAX_FX_RATE, isCurrency, toMinor, type Currency } from "@/lib/money";
+import type { ProjectOption } from "@/lib/project-options";
 import { MAX_NOTE_LENGTH } from "@/lib/validation";
+
+export type { ProjectOption };
 
 type PaymentMethod = (typeof PAYMENT_METHODS)[number];
 
@@ -43,21 +46,6 @@ function saveLastPaymentMethod(method: string): void {
     // ignore
   }
 }
-
-export type ProjectOption = {
-  id: string;
-  title: string;
-  clientName?: string | null;
-  status?: string;
-  archivedAt?: number | null;
-  archiveReason?: string | null;
-  currency: string;
-  group?: "active" | "debt" | "other";
-  earnedMinor?: number;
-  debtMinor?: number;
-  billingType?: string;
-  hourlyRateMinor?: number | null;
-};
 
 function amountValue(minor: number | null | undefined): string {
   if (minor == null) return "";
@@ -94,6 +82,7 @@ function PaymentForm({
   projects,
   initialProjectId,
   defaultCurrency,
+  defaultDate,
   payment,
   prefillAmount,
   onClose,
@@ -101,6 +90,7 @@ function PaymentForm({
   projects: ProjectOption[];
   initialProjectId?: string;
   defaultCurrency?: string;
+  defaultDate?: string;
   payment?: Payment;
   prefillAmount?: number;
   onClose: () => void;
@@ -352,7 +342,12 @@ function PaymentForm({
 
       <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 sm:gap-4">
         <Field label={d.paidAtLabel} error={fieldErrors.paidAt}>
-          <Input name="paidAt" type="date" defaultValue={payment?.paidAt ?? todayISO()} required />
+          <Input
+            name="paidAt"
+            type="date"
+            defaultValue={payment?.paidAt ?? defaultDate ?? todayISO()}
+            required
+          />
         </Field>
         <Field label={d.methodLabel} error={fieldErrors.method}>
           <Select name="method" value={method} onChange={(event) => setMethod(event.target.value)}>
@@ -393,6 +388,7 @@ export function PaymentDialog({
   projectId: initialProjectId,
   defaultProjectId,
   defaultCurrency,
+  defaultDate,
   payment,
   open: controlledOpen,
   onOpenChange: controlledOnOpenChange,
@@ -406,6 +402,7 @@ export function PaymentDialog({
   projectId?: string;
   defaultProjectId?: string;
   defaultCurrency?: string;
+  defaultDate?: string;
   payment?: Payment;
   open?: boolean;
   onOpenChange?: (open: boolean) => void;
@@ -474,6 +471,7 @@ export function PaymentDialog({
             projects={projects}
             initialProjectId={resolvedProjectId}
             defaultCurrency={defaultCurrency}
+            defaultDate={defaultDate}
             payment={payment}
             prefillAmount={prefillAmount}
             onClose={() => handleOpenChange(false)}

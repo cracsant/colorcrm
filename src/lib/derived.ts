@@ -202,3 +202,62 @@ export function yearTotals(payments: TaxablePayment[], year: number): YearTotals
     (a, b) => currencyRank(a.currency) - currencyRank(b.currency),
   );
 }
+
+type ProjectMetricsInput = BillingLike & {
+  status: string;
+  currency: string;
+  entityType: string;
+  deadlineMode: string;
+  deadline: string | null;
+  paymentMode: string;
+  paymentDueDate: string | null;
+  archivedAt: number | null;
+  archiveReason: string | null;
+};
+
+export type ProjectMetrics = {
+  baseMinor: number;
+  extrasMinor: number;
+  earnedMinor: number;
+  paidMinor: number;
+  debtMinor: number;
+  taxMinor: number;
+  paymentState: PaymentState;
+  billable: boolean;
+  overdue: boolean;
+  overdueDays: number;
+  hours: number;
+};
+
+/** Единый расчёт производных показателей проекта для списков и карточки. */
+export function computeProjectMetrics(
+  project: ProjectMetricsInput,
+  extras: readonly { amountMinor: number }[],
+  projectPayments: readonly PaymentLike[],
+  projectTime: readonly TimeEntryLike[],
+  today: string,
+): ProjectMetrics {
+  const hours = hoursTotal(projectTime as TimeEntryLike[]);
+  const extrasMinor = extras.reduce((sum, item) => sum + item.amountMinor, 0);
+  const baseMinor = billingBaseMinor(project, hours);
+  const earned = earnedMinor(project, hours, extrasMinor);
+  const paid = paidInProjectCurrency(projectPayments as PaymentLike[], project.currency);
+  const debt = debtMinor(earned, paid);
+  const dueDate = effectiveDueDate(project);
+  const billable = isBillable(project.status, project.archivedAt, project.archiveReason);
+  const overdue = billable && isOverdue(debt, dueDate, today);
+
+  return {
+    baseMinor,
+    extrasMinor,
+    earnedMinor: earned,
+    paidMinor: paid,
+    debtMinor: debt,
+    taxMinor: taxMinor(paid, project.entityType),
+    paymentState: paymentState(earned, paid),
+    billable,
+    overdue,
+    overdueDays: overdue ? overdueDays(dueDate, today) : 0,
+    hours,
+  };
+}

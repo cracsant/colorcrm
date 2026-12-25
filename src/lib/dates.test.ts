@@ -7,6 +7,8 @@ import {
   formatMonthLabel,
   formatTimestampSmart,
   formatTodayHeader,
+  parseMonthIso,
+  parseYearParam,
   pluralDays,
   pluralEntries,
   pluralExtras,
@@ -131,5 +133,27 @@ describe("форматирование и сдвиг дат", () => {
 
     expect(formatTodayHeader(sample, "ru")).toBe("Вторник, 8 декабря");
     expect(formatTodayHeader(sample, "en")).toBe("Tuesday, Dec 8");
+  });
+
+  it("parseMonthIso и parseYearParam валидируют параметры периодов из URL", () => {
+    expect(parseMonthIso("2026-01")).toBe("2026-01");
+    expect(parseMonthIso("2026-12")).toBe("2026-12");
+    expect(parseMonthIso(" 2025-07 ")).toBe("2025-07");
+    expect(parseMonthIso("2026-00")).toBeUndefined();
+    expect(parseMonthIso("2026-13")).toBeUndefined();
+    expect(parseMonthIso("2026-99")).toBeUndefined();
+    expect(parseMonthIso("1899-12")).toBeUndefined();
+    expect(parseMonthIso("2201-01")).toBeUndefined();
+    expect(parseMonthIso("2026-1")).toBeUndefined();
+    expect(parseMonthIso("")).toBeUndefined();
+    expect(parseMonthIso(undefined)).toBeUndefined();
+
+    expect(parseYearParam("2026")).toBe(2026);
+    expect(parseYearParam(" 1999 ")).toBe(1999);
+    expect(parseYearParam("1899")).toBeUndefined();
+    expect(parseYearParam("2201")).toBeUndefined();
+    expect(parseYearParam("26")).toBeUndefined();
+    expect(parseYearParam("abcd")).toBeUndefined();
+    expect(parseYearParam(null)).toBeUndefined();
   });
 });

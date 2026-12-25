@@ -5,99 +5,56 @@ import { payments, projectExtras, projects, revisions, timeEntries } from "@/lib
 import type { Payment, Project, ProjectExtra, Revision, TimeEntry } from "@/lib/db/schema";
 import type { ProjectTab } from "@/lib/constants";
 import {
-  billingBaseMinor,
-  debtMinor,
-  earnedMinor,
-  effectiveDueDate,
-  hoursTotal,
+  computeProjectMetrics,
   isBillable,
-  isOverdue,
-  overdueDays,
-  paidInProjectCurrency,
-  paymentState,
   taxByCurrency,
-  taxMinor,
   type PaymentState,
+  type ProjectMetrics,
 } from "@/lib/derived";
 import { daysUntil, todayISO } from "@/lib/dates";
 import { sortDebtors } from "@/lib/dashboard-logic";
+import {
+  filterProjectOptions,
+  type ProjectOption,
+  type ProjectOptionGroup,
+} from "@/lib/project-options";
 import { matchesProjectQuery, type SearchableProject } from "@/lib/search";
-import { getAllPaymentsCached, getAllProjectsCached, groupBy } from "./helpers";
+import {
+  getAllExtrasCached,
+  getAllPaymentsCached,
+  getAllProjectsCached,
+  getAllTimeEntriesCached,
+  groupBy,
+} from "./helpers";
+
+export type { ProjectOption };
 
 export type ProjectSummary = {
   project: Project;
-  baseMinor: number;
-  extrasMinor: number;
-  earnedMinor: number;
-  paidMinor: number;
-  debtMinor: number;
-  taxMinor: number;
-  paymentState: PaymentState;
-  billable: boolean;
-  overdue: boolean;
-  overdueDays: number;
-  hours: number;
-};
+} & ProjectMetrics;
 
 export const getProjectSummaries = cache((): ProjectSummary[] => {
   const projectRows = getAllProjectsCached();
-  const extraRows = db.select().from(projectExtras).all();
+  const extraRows = getAllExtrasCached();
   const paymentRows = getAllPaymentsCached();
-  const timeRows = db.select().from(timeEntries).all();
+  const timeRows = getAllTimeEntriesCached();
 
   const extrasByProject = groupBy(extraRows, (item) => item.projectId);
   const paymentsByProject = groupBy(paymentRows, (payment) => payment.projectId);
   const timeByProject = groupBy(timeRows, (entry) => entry.projectId);
   const today = todayISO();
 
-  return projectRows.map((project) => {
-    const extras = extrasByProject.get(project.id) ?? [];
-    const projectPayments = paymentsByProject.get(project.id) ?? [];
-    const projectTime = timeByProject.get(project.id) ?? [];
-
-    const hours = hoursTotal(projectTime);
-    const extrasMinor = extras.reduce((sum, item) => sum + item.amountMinor, 0);
-    const base = billingBaseMinor(project, hours);
-    const earned = earnedMinor(project, hours, extrasMinor);
-    const paid = paidInProjectCurrency(projectPayments, project.currency);
-    const debt = debtMinor(earned, paid);
-    const dueDate = effectiveDueDate(project);
-    const billable = isBillable(project.status, project.archivedAt, project.archiveReason);
-    const overdue = billable && isOverdue(debt, dueDate, today);
-
-    return {
+  return projectRows.map((project) => ({
+    project,
+    ...computeProjectMetrics(
       project,
-      baseMinor: base,
-      extrasMinor,
-      earnedMinor: earned,
-      paidMinor: paid,
-      debtMinor: debt,
-      taxMinor: taxMinor(paid, project.entityType),
-      paymentState: paymentState(earned, paid),
-      billable,
-      overdue,
-      overdueDays: overdue ? overdueDays(dueDate, today) : 0,
-      hours,
-    };
-  });
+      extrasByProject.get(project.id) ?? [],
+      paymentsByProject.get(project.id) ?? [],
+      timeByProject.get(project.id) ?? [],
+      today,
+    ),
+  }));
 });
-
-type ProjectOptionGroup = "active" | "debt" | "other";
-
-export type ProjectOption = {
-  id: string;
-  title: string;
-  clientName: string | null;
-  status: string;
-  currency: string;
-  archivedAt: number | null;
-  archiveReason: string | null;
-  group: ProjectOptionGroup;
-  earnedMinor: number;
-  debtMinor: number;
-  billingType: string;
-  hourlyRateMinor: number | null;
-};
 
 export type SearchProjectItem = SearchableProject;
 
@@ -119,11 +76,8 @@ const GROUP_RANK: Record<ProjectOptionGroup, number> = {
   other: 2,
 };
 
-export function getProjectOptions(
-  mode: "all" | "payment" | "time" = "all",
-  includeProjectId?: string,
-): ProjectOption[] {
-  const options: ProjectOption[] = getProjectSummaries()
+const getAllProjectOptionsCached = cache((): ProjectOption[] =>
+  getProjectSummaries()
     .map((summary) => {
       const { project, debtMinor: debt, billable } = summary;
       let group: ProjectOptionGroup = "other";
@@ -149,25 +103,17 @@ export function getProjectOptions(
       };
     })
     .sort((a, b) => {
-      const rankDiff = GROUP_RANK[a.group] - GROUP_RANK[b.group];
+      const rankDiff = GROUP_RANK[a.group ?? "other"] - GROUP_RANK[b.group ?? "other"];
       if (rankDiff !== 0) return rankDiff;
       return a.title.localeCompare(b.title, "ru", { sensitivity: "base" });
-    });
+    }),
+);
 
-  if (mode === "payment") {
-    return options.filter(
-      (item) => item.group === "active" || item.group === "debt" || item.id === includeProjectId,
-    );
-  }
-  if (mode === "time") {
-    return options.filter(
-      (item) =>
-        item.group === "active" ||
-        item.archiveReason === "COMPLETED" ||
-        item.id === includeProjectId,
-    );
-  }
-  return options;
+export function getProjectOptions(
+  mode: "all" | "payment" | "time" = "all",
+  includeProjectId?: string,
+): ProjectOption[] {
+  return filterProjectOptions(getAllProjectOptionsCached(), mode, includeProjectId);
 }
 
 /** Уникальные имена заказчиков из существующих проектов для автоподсказки <datalist>. */
@@ -347,16 +293,7 @@ export function getProjectDetail(id: string): ProjectDetail | null {
     .orderBy(asc(revisions.roundNumber), asc(revisions.createdAt))
     .all();
 
-  const hours = hoursTotal(projectTime);
-  const extrasMinor = extras.reduce((sum, item) => sum + item.amountMinor, 0);
-  const base = billingBaseMinor(project, hours);
-  const earned = earnedMinor(project, hours, extrasMinor);
-  const paid = paidInProjectCurrency(projectPayments, project.currency);
-  const debt = debtMinor(earned, paid);
-  const dueDate = effectiveDueDate(project);
-  const today = todayISO();
-  const billable = isBillable(project.status, project.archivedAt, project.archiveReason);
-  const overdue = billable && isOverdue(debt, dueDate, today);
+  const metrics = computeProjectMetrics(project, extras, projectPayments, projectTime, todayISO());
 
   return {
     project,
@@ -364,17 +301,7 @@ export function getProjectDetail(id: string): ProjectDetail | null {
     payments: projectPayments,
     timeEntries: projectTime,
     revisions: projectRevisions,
-    baseMinor: base,
-    extrasMinor,
-    earnedMinor: earned,
-    paidMinor: paid,
-    debtMinor: debt,
-    taxMinor: taxMinor(paid, project.entityType),
+    ...metrics,
     taxByCurrency: taxByCurrency(projectPayments, project.entityType),
-    paymentState: paymentState(earned, paid),
-    billable,
-    overdue,
-    overdueDays: overdue ? overdueDays(dueDate, today) : 0,
-    hours,
   };
 }

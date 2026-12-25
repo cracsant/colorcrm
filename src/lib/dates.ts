@@ -10,6 +10,26 @@ export function currentMonthIso(): string {
   return todayISO().slice(0, 7);
 }
 
+/** Валидирует `YYYY-MM` с календарным месяцем `01..12` и разумным годом `1900..2200`. */
+export function parseMonthIso(raw: string | null | undefined): string | undefined {
+  if (!raw) return undefined;
+  const match = /^(\d{4})-(0[1-9]|1[0-2])$/.exec(raw.trim());
+  if (!match) return undefined;
+  const year = Number(match[1]);
+  if (year < 1900 || year > 2200) return undefined;
+  return `${match[1]}-${match[2]}`;
+}
+
+/** Валидирует 4-значный год (`1900..2200`) из query-параметра. */
+export function parseYearParam(raw: string | null | undefined): number | undefined {
+  if (!raw) return undefined;
+  const trimmed = raw.trim();
+  if (!/^\d{4}$/.test(trimmed)) return undefined;
+  const year = Number(trimmed);
+  if (year < 1900 || year > 2200) return undefined;
+  return year;
+}
+
 /** Разница в календарных днях: положительная — срок в будущем. */
 export function daysUntil(iso: string, from: Date = new Date()): number {
   return differenceInCalendarDays(parseISO(iso), startOfDay(from));

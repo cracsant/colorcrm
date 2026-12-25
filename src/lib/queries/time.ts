@@ -1,8 +1,6 @@
-import { db } from "@/lib/db";
-import { timeEntries } from "@/lib/db/schema";
 import type { Project, TimeEntry } from "@/lib/db/schema";
 import { hoursTotal } from "@/lib/derived";
-import { getAllProjectsCached } from "./helpers";
+import { getAllProjectsCached, getAllTimeEntriesCached } from "./helpers";
 
 type TimeRow = {
   entry: TimeEntry;
@@ -24,7 +22,7 @@ type TimeData = {
 };
 
 export function getTime(month?: string, projectId?: string): TimeData {
-  const entryRows = db.select().from(timeEntries).all();
+  const entryRows = getAllTimeEntriesCached();
   const projectRows = getAllProjectsCached();
 
   const projectsById = new Map(projectRows.map((project) => [project.id, project]));
@@ -38,25 +36,26 @@ export function getTime(month?: string, projectId?: string): TimeData {
 
   const byProjectMap = new Map<
     string,
-    { projectId: string; title: string | null; hours: number; project: Project | null }
+    { projectId: string; title: string | null; entries: TimeEntry[]; project: Project | null }
   >();
   for (const entry of monthEntries) {
     const project = projectsById.get(entry.projectId) ?? null;
     const current = byProjectMap.get(entry.projectId);
     if (current) {
-      current.hours += entry.hours;
+      current.entries.push(entry);
     } else {
       byProjectMap.set(entry.projectId, {
         projectId: entry.projectId,
         title: project?.title ?? null,
-        hours: entry.hours,
+        entries: [entry],
         project,
       });
     }
   }
 
   const byProject: TimeByProject[] = [...byProjectMap.values()]
-    .map(({ projectId: id, title, hours, project }) => {
+    .map(({ projectId: id, title, entries, project }) => {
+      const hours = hoursTotal(entries);
       const isHourly =
         project?.billingType === "HOURLY" &&
         project.hourlyRateMinor != null &&

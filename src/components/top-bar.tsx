@@ -60,7 +60,7 @@ export function TopBar({
   useEffect(() => {
     if (!addMenuOpen) return;
 
-    function onPointerDown(event: MouseEvent) {
+    function onPointerDown(event: PointerEvent) {
       if (addMenuRef.current && !addMenuRef.current.contains(event.target as Node)) {
         setAddMenuOpen(false);
       }
@@ -72,10 +72,10 @@ export function TopBar({
       }
     }
 
-    document.addEventListener("mousedown", onPointerDown);
+    document.addEventListener("pointerdown", onPointerDown);
     document.addEventListener("keydown", onKeyDown);
     return () => {
-      document.removeEventListener("mousedown", onPointerDown);
+      document.removeEventListener("pointerdown", onPointerDown);
       document.removeEventListener("keydown", onKeyDown);
     };
   }, [addMenuOpen]);

@@ -14,11 +14,13 @@ import {
   formatDateSmart,
   formatHours,
   formatMonthLabel,
+  parseMonthIso,
   pluralEntries,
   pluralHours,
   pluralProjects,
 } from "@/lib/dates";
 import { getServerDictionary } from "@/lib/i18n/server";
+import { appendProjectOptionIfMissing } from "@/lib/project-options";
 import { getProjectOptions } from "@/lib/queries/projects";
 import { getTime } from "@/lib/queries/time";
 import { buildQuery } from "@/lib/url";
@@ -35,9 +37,10 @@ export default async function TimePage({
 
   const params = await searchParams;
   const rawMonth = typeof params.month === "string" ? params.month : "";
-  const month = /^\d{4}-\d{2}$/.test(rawMonth) ? rawMonth : currentMonthIso();
+  const month = parseMonthIso(rawMonth) ?? currentMonthIso();
   const rawProjectId = typeof params.projectId === "string" ? params.projectId : "";
   const projectId = rawProjectId || undefined;
+  const defaultEntryDate = month !== currentMonthIso() ? `${month}-01` : undefined;
 
   const { rows, totalHours, byProject } = getTime(month, projectId);
   const activeProjects = getProjectOptions("time");
@@ -54,7 +57,19 @@ export default async function TimePage({
 
   return (
     <div className="mx-auto max-w-6xl min-w-0">
-      <PageHeader title={t.title} description={t.description} />
+      <PageHeader
+        title={t.title}
+        description={t.description}
+        actions={
+          activeProjects.length > 0 ? (
+            <TimeEntryDialog
+              projects={activeProjects}
+              projectId={projectId}
+              defaultDate={defaultEntryDate}
+            />
+          ) : undefined
+        }
+      />
 
       <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
         <span className="text-sm font-medium capitalize text-muted">
@@ -140,7 +155,7 @@ export default async function TimePage({
                           </Link>
                         </div>
                       </div>
-                      <div className="mt-1.5 h-1 w-full overflow-hidden rounded-full bg-surface-2">
+                      <div className="mt-1.5 h-1 w-full overflow-hidden rounded-full bg-surface-3">
                         <div
                           className={cn(
                             "h-full rounded-full",
@@ -185,7 +200,7 @@ export default async function TimePage({
               <TimeEntryDialog
                 projects={activeProjects}
                 projectId={projectId}
-                defaultDate={month !== currentMonthIso() ? `${month}-01` : undefined}
+                defaultDate={defaultEntryDate}
               />
             ) : undefined
           }
@@ -194,10 +209,11 @@ export default async function TimePage({
         <>
           <div className="space-y-2.5 md:hidden">
             {rows.map(({ entry, project }) => {
-              const editProjects =
-                activeProjectIds.has(entry.projectId) || !allProjectsById.has(entry.projectId)
-                  ? activeProjects
-                  : [...activeProjects, allProjectsById.get(entry.projectId)!];
+              const editProjects = appendProjectOptionIfMissing(
+                activeProjects,
+                activeProjectIds,
+                allProjectsById.get(entry.projectId),
+              );
               return (
                 <div
                   key={entry.id}
@@ -294,12 +310,11 @@ export default async function TimePage({
                     <Td className="text-right">
                       <div className="flex items-center justify-end gap-0.5 opacity-80 transition-opacity focus-within:opacity-100 sm:opacity-45 sm:group-hover:opacity-100">
                         <TimeEntryDialog
-                          projects={
-                            activeProjectIds.has(entry.projectId) ||
-                            !allProjectsById.has(entry.projectId)
-                              ? activeProjects
-                              : [...activeProjects, allProjectsById.get(entry.projectId)!]
-                          }
+                          projects={appendProjectOptionIfMissing(
+                            activeProjects,
+                            activeProjectIds,
+                            allProjectsById.get(entry.projectId),
+                          )}
                           entry={entry}
                         />
                         <ConfirmButton

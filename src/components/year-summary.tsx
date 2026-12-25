@@ -128,7 +128,7 @@ export function YearSummary({
                             </Link>
                           </td>
                           <td className="hidden py-2 pr-4 sm:table-cell">
-                            <div className="money-bar h-2 w-full overflow-hidden rounded-full bg-surface-2 transition-opacity">
+                            <div className="money-bar h-2 w-full overflow-hidden rounded-full bg-surface-3 transition-opacity">
                               {barWidth > 0 ? (
                                 <div
                                   className="h-full rounded-full bg-accent/80"

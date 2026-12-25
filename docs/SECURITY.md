@@ -2,7 +2,7 @@
 
 Начиная с **v4.0.0**, ColorCRM работает как self-hosted Docker-приложение за reverse proxy (Caddy) с доступом по HTTPS с ПК и мобильных устройств. Владелец по-прежнему один, сторонних облаков и телеметрии нет, а периметр расширился до интернета — поэтому добавлена однопользовательская авторизация с эшелонированной защитой.
 
-Последний аудит: **2026-12-26, v4.6.1**.
+Последний аудит: **2026-12-26, v4.7.0**.
 
 ---
 
@@ -10,7 +10,7 @@
 
 | Что защищаем | От кого | Как |
 |---|---|---|
-| Доступ к CRM, экспорт и мутации | Посторонние в интернете | Однопользовательская авторизация (`CRM_USERNAME` + `CRM_PASSWORD` / `CRM_PASSWORD_FILE`), Node.js `proxy.ts` + гарды в `layout.tsx`, Server Actions и всех защищённых API (`/api/export/payments`, `/api/backup/*`, `/api/auth/check`, `/api/auth/revoke-all`) |
+| Доступ к CRM, экспорт и мутации | Посторонние в интернете | Однопользовательская авторизация (`CRM_USERNAME` + `CRM_PASSWORD` / `CRM_PASSWORD_FILE`), Node.js `proxy.ts` + гарды в `layout.tsx`, Server Actions и всех защищённых API (`/api/export/*`, `/api/backup/*`, `/api/auth/check`, `/api/auth/revoke-all`) |
 | Подбор пароля | Автоматический перебор на `/login` | In-memory rate-limit по реальному IP (крайний правый `X-Forwarded-For` с приоритетом над `X-Real-Ip` — защита от подмены за Caddy; 5 ошибок за 15 мин → 5 мин, приоритет сохранения заблокированных) + глобальный лимит (25 ошибок → 5 мин), SHA-256 + `crypto.timingSafeEqual`, потоковый лимит тела запроса (`readRequestBufferWithLimit`, в т.ч. для `Transfer-Encoding: chunked`) и лимиты полей |
 | Случайный «голый» запуск | Ошибка конфигурации на сервере | `CRM_REQUIRE_AUTH=true` зашито в `Dockerfile`; без `CRM_PASSWORD` / `CRM_PASSWORD_FILE` сервер закрывает все маршруты (HTTP 503 со строгим CSP и защитными заголовками) и логирует ошибку |
 | Перехват, CSRF и подмена сессии | Сеть, XSS, CSRF, смена пароля | `HttpOnly; SameSite=Lax; Secure` (при HTTPS), HMAC-SHA256 с привязкой к `/data/.auth-secret` (`0600`) и текущим логину/паролю, `isSameOriginRequest()` (`Sec-Fetch-Site` + `Origin` + `Referer`-фолбек) на auth/import API, ротация секрета из UI («Выйти везде») |
@@ -37,7 +37,7 @@
   1. `src/proxy.ts` (Node.js runtime) защищает все страницы, `/api/*` и Server Actions (кроме `/api/health`, `/login`, `/api/auth/*`, `/manifest.webmanifest` и статики `_next/static`, иконок). Все прямые ответы `proxy.ts` (`503` / `401` / `307`) выставляют `Cache-Control: no-store`, `X-Content-Type-Options: nosniff`, `X-Frame-Options: DENY`, `Referrer-Policy: no-referrer` (а страница `503` — строгий CSP).
   2. `src/app/(app)/layout.tsx` повторно проверяет сессию через `requirePageAuth()`.
   3. Каждый Server Action в `src/lib/actions/*.ts` вызывает `assertActionAuth()` до работы с БД; клиент при истечении сессии проверяет `/api/auth/check` и перенаправляет на `/login`.
-  4. `src/app/api/export/payments/route.ts`, `src/app/api/backup/download/route.ts`, `src/app/api/backup/import/route.ts`, `src/app/api/auth/check/route.ts` и `src/app/api/auth/revoke-all/route.ts` повторно проверяют `getServerAuthStatus()`.
+  4. `src/app/api/export/payments/route.ts`, `src/app/api/export/projects/route.ts`, `src/app/api/backup/download/route.ts`, `src/app/api/backup/import/route.ts`, `src/app/api/auth/check/route.ts` и `src/app/api/auth/revoke-all/route.ts` повторно проверяют `getServerAuthStatus()`.
 - **Защита от CSRF, потоковых DoS и open-redirect:** мутирующие auth/import API проверяют `isSameOriginRequest()` (`Sec-Fetch-Site` + `Origin` + `Referer`-фолбек), чтение тела в `/api/auth/login` (4 КБ) и `/api/backup/import` (51 МБ) ограничено потоковым `readRequestBufferWithLimit()` (`src/lib/http.ts`), который отсекает переполнение и при `Transfer-Encoding: chunked`; параметр `?next=` на `/login` проходит через `sanitizeNextPath()`, а `proxy.ts` всегда отдаёт относительный `Location: /login` без доверия к `X-Forwarded-Host`. Неиспользуемый оптимизатор `/_next/image` отключён (`images: { unoptimized: true }`) и закрыт авторизацией в `proxy.ts`. Параметр `?currency=` в API и фильтрах валидируется через `isCurrency()`, ссылки в заметках проверяются через `new URL()` (`http:`/`https:`).
 
 ### Деньги не могут стать `REAL`
@@ -75,7 +75,7 @@ HSTS (`Strict-Transport-Security`) и TLS выставляются на уров
 
 ## Зависимости
 
-Состояние на 2026-12-26 (`v4.6.1`):
+Состояние на 2026-12-26 (`v4.7.0`):
 
 | Пакет | Версия | Статус |
 |---|---|---|

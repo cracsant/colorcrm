@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   billingBaseMinor,
+  computeProjectMetrics,
   debtMinor,
   earnedMinor,
   effectiveDueDate,
@@ -407,5 +408,56 @@ describe("taxByCurrency", () => {
 
   it("returns empty array when no payments exist", () => {
     expect(taxByCurrency([], "INDIVIDUAL")).toEqual([]);
+  });
+});
+
+describe("computeProjectMetrics", () => {
+  const baseProject = {
+    status: "IN_PROGRESS",
+    currency: "RUB",
+    entityType: "LEGAL",
+    billingType: "HOURLY",
+    fixedAmountMinor: null,
+    hourlyRateMinor: 500_000,
+    deadlineMode: "DATE",
+    deadline: "2026-12-20",
+    paymentMode: "UNKNOWN",
+    paymentDueDate: null,
+    archivedAt: null,
+    archiveReason: null,
+  };
+
+  it("computes hourly base, extras, FX payment, tax, debt, and overdue consistently", () => {
+    const metrics = computeProjectMetrics(
+      baseProject,
+      [{ amountMinor: 200_000 }],
+      [{ amountMinor: 10_000, currency: "USD", fxRateToProject: 90 }],
+      [{ hours: 0.1 }, { hours: 0.2 }, { hours: 1.7 }],
+      "2026-12-23",
+    );
+    expect(metrics.hours).toBe(2);
+    expect(metrics.baseMinor).toBe(1_000_000);
+    expect(metrics.extrasMinor).toBe(200_000);
+    expect(metrics.earnedMinor).toBe(1_200_000);
+    expect(metrics.paidMinor).toBe(900_000);
+    expect(metrics.debtMinor).toBe(300_000);
+    expect(metrics.taxMinor).toBe(54_000);
+    expect(metrics.paymentState).toBe("PARTIAL");
+    expect(metrics.billable).toBe(true);
+    expect(metrics.overdue).toBe(true);
+    expect(metrics.overdueDays).toBe(3);
+  });
+
+  it("never marks non-billable DISCUSSION project as payment-overdue", () => {
+    const metrics = computeProjectMetrics(
+      { ...baseProject, status: "DISCUSSION", billingType: "FIXED", fixedAmountMinor: 500_000 },
+      [],
+      [],
+      [],
+      "2026-12-23",
+    );
+    expect(metrics.billable).toBe(false);
+    expect(metrics.overdue).toBe(false);
+    expect(metrics.overdueDays).toBe(0);
   });
 });

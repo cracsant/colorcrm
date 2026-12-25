@@ -28,7 +28,15 @@ export const Select = React.forwardRef<
   HTMLSelectElement,
   React.SelectHTMLAttributes<HTMLSelectElement>
 >(({ className, children, ...props }, ref) => (
-  <select ref={ref} className={cn(fieldControlClass, "whitespace-nowrap", className)} {...props}>
+  <select
+    ref={ref}
+    className={cn(
+      fieldControlClass,
+      "appearance-none whitespace-nowrap pr-8 select-chevron",
+      className,
+    )}
+    {...props}
+  >
     {children}
   </select>
 ));

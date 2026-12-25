@@ -1,11 +1,11 @@
 "use client";
 
-import { Suspense } from "react";
+import { Suspense, useMemo } from "react";
 import { AppSidebar } from "@/components/app-sidebar";
 import { GlobalActionDialogs } from "@/components/global-action-dialogs";
 import { MobileTabBar } from "@/components/mobile-tab-bar";
 import { TopBar } from "@/components/top-bar";
-import type { ProjectOption } from "@/components/forms/payment-dialog";
+import { filterProjectOptions, type ProjectOption } from "@/lib/project-options";
 import type { SearchProjectItem, SidebarIndicators } from "@/lib/queries/projects";
 
 export function AppShell({
@@ -16,8 +16,6 @@ export function AppShell({
   clientSuggestions,
   allProjects,
   searchProjects,
-  paymentProjects,
-  timeProjects,
 }: {
   children: React.ReactNode;
   authEnabled?: boolean;
@@ -26,9 +24,13 @@ export function AppShell({
   clientSuggestions: string[];
   allProjects: ProjectOption[];
   searchProjects: SearchProjectItem[];
-  paymentProjects: ProjectOption[];
-  timeProjects: ProjectOption[];
 }) {
+  const paymentProjects = useMemo(
+    () => filterProjectOptions(allProjects, "payment"),
+    [allProjects],
+  );
+  const timeProjects = useMemo(() => filterProjectOptions(allProjects, "time"), [allProjects]);
+
   return (
     <div className="flex h-dvh w-full overflow-hidden bg-chrome">
       <AppSidebar authEnabled={authEnabled} indicators={indicators} className="hidden md:flex" />

@@ -165,6 +165,8 @@ export type Dictionary = {
     deleteShortDesc: string;
     sortAscArrowTitle: (label: string) => string;
     sortDescArrowTitle: (label: string) => string;
+    exportCsv: string;
+    exportCsvTitle: string;
   };
   kanban: {
     emptyColumn: string;
@@ -174,6 +176,7 @@ export type Dictionary = {
     statusSelectLabel: (title: string) => string;
     statusUpdated: string;
     statusUpdateError: string;
+    columnsNavAria: string;
   };
   projectDetail: {
     badgeCompleted: string;
@@ -359,6 +362,8 @@ export type Dictionary = {
     autoBackupHint: string;
     backupsCardTitle: string;
     backupsEmpty: string;
+    backupsSummary: (count: number, totalSize: string, lastStamp: string) => string;
+    backupsStaleWarning: string;
     backupsDownloadTitle: (name: string) => string;
     backupsRestoreTitle: (name: string) => string;
     backupsSafetyTag: string;
@@ -758,6 +763,26 @@ export type Dictionary = {
       inProjectCurrency: string;
       method: string;
       note: string;
+    };
+    projectHeaders: {
+      project: string;
+      client: string;
+      status: string;
+      type: string;
+      entityType: string;
+      taxRate: string;
+      billingType: string;
+      currency: string;
+      deadline: string;
+      units: string;
+      hours: string;
+      base: string;
+      extras: string;
+      cost: string;
+      paid: string;
+      debt: string;
+      tax: string;
+      notes: string;
     };
   };
   misc: {

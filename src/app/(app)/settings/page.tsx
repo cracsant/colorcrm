@@ -18,7 +18,7 @@ import { RevokeSessionsButton } from "@/components/revoke-sessions-button";
 import { buttonVariants } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { getAuthConfig } from "@/lib/auth";
-import { listBackups } from "@/lib/backup";
+import { getBackupsOverview } from "@/lib/backup";
 import { getServerDictionary } from "@/lib/i18n/server";
 import type { Locale } from "@/lib/i18n/types";
 import { getBackupsDir, getDbPath } from "@/lib/paths";
@@ -35,13 +35,26 @@ function formatStamp(mtime: number, locale: Locale): string {
   }).format(new Date(mtime));
 }
 
+function formatSize(bytes: number, locale: Locale): string {
+  if (bytes >= 1024 * 1024) {
+    const mb = (bytes / (1024 * 1024)).toFixed(1);
+    return locale === "en" ? `${mb} MB` : `${mb.replace(".", ",")} МБ`;
+  }
+  const kb = Math.max(1, Math.round(bytes / 1024));
+  return locale === "en" ? `${kb} KB` : `${kb} КБ`;
+}
+
 export default async function SettingsPage() {
   const { locale, dict } = await getServerDictionary();
   const t = dict.settings;
 
   const dbPath = getDbPath();
   const backupsDir = getBackupsDir();
-  const backups = listBackups();
+  const {
+    backups,
+    totalBytes: totalBackupsBytes,
+    latestStale: latestBackupStale,
+  } = getBackupsOverview();
   const pending = getPendingRestore();
   const restoreResult = getRestoreResult();
   const auth = getAuthConfig();
@@ -137,7 +150,24 @@ export default async function SettingsPage() {
             {backupItems.length === 0 ? (
               <p className="text-sm text-muted">{t.backupsEmpty}</p>
             ) : (
-              <BackupList items={backupItems} />
+              <>
+                <div className="mb-3 flex flex-wrap items-center justify-between gap-2 rounded-lg border border-border/70 bg-surface-2/60 px-3 py-2 text-xs text-muted">
+                  <span>
+                    {t.backupsSummary(
+                      backupItems.length,
+                      formatSize(totalBackupsBytes, locale),
+                      backupItems[0].mtimeLabel,
+                    )}
+                  </span>
+                  {latestBackupStale ? (
+                    <span className="inline-flex items-center gap-1 font-medium text-warning">
+                      <AlertTriangle className="h-3.5 w-3.5 shrink-0" />
+                      {t.backupsStaleWarning}
+                    </span>
+                  ) : null}
+                </div>
+                <BackupList items={backupItems} />
+              </>
             )}
             <p className="mt-3 text-xs text-muted">{t.backupsRestoreHint}</p>
           </CardContent>

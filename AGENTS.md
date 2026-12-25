@@ -73,7 +73,7 @@ src/
 │   ├── api/
 │   │   ├── auth/           # login (rate-limit), logout, check, revoke-all
 │   │   ├── backup/         # download (снимок/копия .db) и import (валидация/превью)
-│   │   ├── export/payments # экспорт CSV (защищён авторизацией, локализуется RU/EN)
+│   │   ├── export/         # payments и projects — экспорт CSV (авторизация, RU/EN)
 │   │   └── health/         # 200 OK без данных (для Docker HEALTHCHECK)
 │   ├── manifest.ts         # PWA-манифест (/manifest.webmanifest)
 │   ├── layout.tsx

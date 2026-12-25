@@ -28,7 +28,7 @@ export default async function LoginPage({
   const { dict } = await getServerDictionary();
 
   return (
-    <main className="relative flex h-dvh w-full flex-col items-center justify-center overflow-y-auto overscroll-y-contain bg-chrome px-4 pt-[max(1.5rem,env(safe-area-inset-top))] pb-[max(1.5rem,env(safe-area-inset-bottom))]">
+    <main className="relative flex h-dvh w-full flex-col items-center overflow-y-auto overscroll-y-contain bg-chrome px-4 pt-[max(1.5rem,env(safe-area-inset-top))] pb-[max(1.5rem,env(safe-area-inset-bottom))]">
       {/* Лёгкое нейтрально-холодное студийное свечение сверху */}
       <div
         aria-hidden="true"
@@ -39,7 +39,7 @@ export default async function LoginPage({
         <LanguageSwitcher variant="compact" />
       </div>
 
-      <div className="relative z-10 w-full max-w-sm rounded-2xl border border-border-strong bg-surface p-6 shadow-[0_24px_80px_-16px_rgba(0,0,0,0.85),inset_0_1px_0_rgba(255,255,255,0.06)]">
+      <div className="relative z-10 my-auto w-full max-w-sm rounded-2xl border border-border-strong bg-surface p-6 shadow-[0_24px_80px_-16px_rgba(0,0,0,0.85),inset_0_1px_0_rgba(255,255,255,0.06)]">
         <div className="mb-6 flex items-center gap-3">
           <div className="flex h-10 w-10 items-center justify-center rounded-xl border border-border bg-surface-2 shadow-[inset_0_1px_0_rgba(255,255,255,0.05)]">
             <ColorCrmLogo className="h-6 w-6" />

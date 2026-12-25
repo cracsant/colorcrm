@@ -60,6 +60,12 @@ export function AppSidebar({
                   : "text-muted hover:bg-surface/80 hover:text-text",
               )}
             >
+              {active ? (
+                <span
+                  aria-hidden="true"
+                  className="absolute bottom-1.5 left-0 top-1.5 w-0.5 rounded-full bg-accent"
+                />
+              ) : null}
               <span className="flex items-center gap-2.5">
                 <Icon
                   className={cn(
@@ -107,6 +113,12 @@ export function AppSidebar({
               : "text-muted hover:bg-surface/80 hover:text-text",
           )}
         >
+          {settingsActive ? (
+            <span
+              aria-hidden="true"
+              className="absolute bottom-1.5 left-0 top-1.5 w-0.5 rounded-full bg-accent"
+            />
+          ) : null}
           <Settings
             className={cn(
               "h-4 w-4 transition-colors",

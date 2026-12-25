@@ -72,3 +72,17 @@ export function listBackups(): BackupFile[] {
 
   return files.sort((a, b) => b.mtime - a.mtime);
 }
+
+const BACKUP_STALE_MS = 48 * 60 * 60 * 1000;
+
+export function getBackupsOverview(nowMs: number = Date.now()): {
+  backups: BackupFile[];
+  totalBytes: number;
+  latestStale: boolean;
+} {
+  const backups = listBackups();
+  const totalBytes = backups.reduce((sum, item) => sum + item.size, 0);
+  const latest = backups[0];
+  const latestStale = latest != null && nowMs - latest.mtime > BACKUP_STALE_MS;
+  return { backups, totalBytes, latestStale };
+}

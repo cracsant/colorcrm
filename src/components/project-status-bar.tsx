@@ -12,7 +12,7 @@ import {
 import { updateProjectStatus } from "@/lib/actions/projects";
 import { getProjectStatusLabel, PROJECT_STATUSES, STATUS_DOT_CLASS } from "@/lib/constants";
 import { formatTimestampSmart } from "@/lib/dates";
-import { useI18n } from "@/lib/i18n/client";
+import { useI18n, useTodayIso } from "@/lib/i18n/client";
 import { cn } from "@/lib/utils";
 
 export function ProjectStatusBar({
@@ -30,6 +30,7 @@ export function ProjectStatusBar({
 }) {
   const router = useRouter();
   const { locale, dict } = useI18n();
+  const currentYear = Number(useTodayIso().slice(0, 4));
   const p = dict.projectDetail;
   const [override, setOverride] = useState<{
     baseStatus: string;
@@ -82,8 +83,8 @@ export function ProjectStatusBar({
     });
   }
 
-  const createdDate = formatTimestampSmart(createdAt, undefined, locale);
-  const statusDate = formatTimestampSmart(changedAt, undefined, locale);
+  const createdDate = formatTimestampSmart(createdAt, currentYear, locale);
+  const statusDate = formatTimestampSmart(changedAt, currentYear, locale);
 
   return (
     <div className="rounded-xl border border-border bg-surface p-3.5 shadow-[inset_0_1px_0_rgba(255,255,255,0.04)]">

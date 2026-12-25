@@ -28,7 +28,8 @@ Dockerfile
 *.log
 coverage
 docs
-CLAUDE.md
+AGENTS.md
+LICENSE
 README.md
 TASKS.md
 assets

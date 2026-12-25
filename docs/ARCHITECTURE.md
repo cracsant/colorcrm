@@ -77,7 +77,7 @@ ColorCRM — self-hosted веб-приложение для одного вла�
 | Tailwind + компоненты в стиле shadcn/ui | Аккуратная нейтрально-графитовая вёрстка без тяжёлого UI-кита |
 | Серверные таблицы + URL-фильтры | Простые списки без клиентского состояния и табличной библиотеки |
 | Нативные формы + Server Actions + zod | Единая валидация на сервере, минимум зависимостей |
-| date-fns | Даты, интервалы, локаль `ru`, учёт `TZ` |
+| date-fns | Даты, интервалы, локали `ru` / `en-US`, учёт `TZ` |
 | Vitest | Тесты чистых функций, бэкапов, восстановления и авторизации |
 | Docker (multi-stage `node:26-trixie-slim`) | Воспроизводимая multi-arch поставка (`amd64`/`arm64`) без root |
 
@@ -100,11 +100,14 @@ crm/
 │   │   │   └── settings/
 │   │   ├── login/page.tsx            # Страница входа /login
 │   │   ├── api/
-│   │   │   ├── auth/login/route.ts   # Вход + in-memory rate-limit по IP
-│   │   │   ├── auth/logout/route.ts  # Выход (очистка cookie)
+│   │   │   ├── auth/
+│   │   │   │   ├── login/route.ts    # Вход + in-memory rate-limit по IP
+│   │   │   │   ├── logout/route.ts   # Выход (очистка cookie)
+│   │   │   │   ├── check/route.ts    # Проверка активной сессии для клиента
+│   │   │   │   └── revoke-all/       # Ротация .auth-secret («Выйти везде»)
 │   │   │   ├── backup/download/      # Скачивание снимка текущей БД или копии из /data/backups
 │   │   │   ├── backup/import/        # Валидация и staging загруженного .db (предпросмотр)
-│   │   │   ├── export/payments/      # Экспорт CSV (защищён авторизацией)
+│   │   │   ├── export/payments/      # Экспорт CSV (защищён авторизацией, RU/EN)
 │   │   │   └── health/route.ts       # 200 OK без данных (для Docker HEALTHCHECK)
 │   │   ├── manifest.ts               # PWA-манифест (/manifest.webmanifest)
 │   │   ├── layout.tsx
@@ -112,20 +115,25 @@ crm/
 │   ├── components/
 │   │   ├── ui/                       # Базовые UI-компоненты
 │   │   ├── forms/                    # Диалоги создания и редактирования
-│   │   └── ...                       # Доменные компоненты (в т.ч. LoginForm, LogoutButton)
+│   │   └── ...                       # Доменные компоненты (MobileTabBar, GlobalSearch, LanguageSwitcher и др.)
 │   └── lib/
 │       ├── db/                       # Подключение, PRAGMA, checkpoint/close, schema, migrate
-│       ├── actions/                  # Server Actions (все с assertActionAuth + zod)
+│       ├── actions/                  # Server Actions (все с assertActionAuth + zod + locale)
+│       ├── i18n/                     # Типизированные словари RU/EN, LocaleProvider (useTodayIso)
 │       ├── queries/                  # Серверные выборки
-│       ├── validation/               # zod-схемы
-│       ├── auth.ts                   # Конфиг, .auth-secret, HMAC-токены, rate-limit
+│       ├── validation/               # zod-схемы (RU/EN)
+│       ├── auth.ts                   # Конфиг, .auth-secret, HMAC-токены, rate-limit, CSRF
 │       ├── auth-server.ts            # Гарды для layout, Server Actions и route handlers
+│       ├── http.ts                   # Потоковое чтение тела с жёстким лимитом байт
 │       ├── backup.ts                 # Резервные копии и ротация (30 + 5)
 │       ├── backup-scheduler.ts       # Ежедневный автобэкап в 04:00 по TZ
 │       ├── backup-transfer.ts        # Консистентный экспорт снимка и 2-шаговый импорт .db
 │       ├── restore.ts                # Отложенное восстановление с проверкой quick_check
-│       ├── money.ts                  # Минорные единицы, форматирование
-│       ├── dates.ts                  # ISO-даты, дедлайны
+│       ├── search.ts                 # Многословный поиск, ранжирование, сниппеты, подсветка
+│       ├── sorting.ts                # Чистые функции сортировки таблицы проектов
+│       ├── dashboard-logic.ts        # Группировка экрана «Сегодня» и сортировка дебиторки
+│       ├── money.ts                  # Минорные единицы, форматирование (RU/EN)
+│       ├── dates.ts                  # ISO-даты, дедлайны (RU/EN)
 │       └── derived.ts                # Вычисляемые показатели (долг, налог, итоги года)
 ├── drizzle/                          # SQL-миграции (копируются в Docker-образ)
 ├── docs/                             # Документация
@@ -133,10 +141,14 @@ crm/
 ├── scripts/                          # audit-exports, backup, build-icons, migrate, seed
 ├── Dockerfile                        # Multi-stage образ (node:26-trixie-slim, non-root, a+rX /app)
 ├── docker-compose.example.yml        # Образец конфигурации для сервера (user: "1000:1000")
-├── .github/workflows/
-│   └── docker-publish.yml            # CI verify + multi-arch публикация в ghcr.io
+├── .github/
+│   ├── workflows/
+│   │   ├── ci.yml                    # CI format:check + verify на push в main и PR
+│   │   └── docker-publish.yml        # CI verify + multi-arch публикация в ghcr.io
+│   └── dependabot.yml                # Еженедельные проверки обновлений
+├── AGENTS.md
+├── LICENSE
 ├── TASKS.md
-├── CLAUDE.md
 └── package.json
 ```
 

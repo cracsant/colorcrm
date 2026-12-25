@@ -5,9 +5,13 @@
 #      chmod 600 docker-compose.yml
 # 2. Задайте уникальный CRM_PASSWORD (избегайте символа $ или экранируйте как $$)
 #    и при желании CRM_USERNAME (если убрать — вход будет только по паролю).
-# 3. Создайте папку данных (под вашим пользователем 1000:1000 — sudo chown не нужен):
-#      mkdir -p ./data
-#    Если ваш UID/GID отличается (проверьте командой `id`), укажите его в `user:` ниже.
+# 3. Заранее создайте папку данных ДО `docker compose up -d`:
+#      - в домашней папке под своим пользователем (1000:1000):
+#          mkdir -p ./data
+#      - в /srv или при работе под root/sudo:
+#          sudo mkdir -p ./data && sudo chown -R 1000:1000 ./data
+#    Если ваш UID:GID отличается (проверьте командой `id`), укажите его в `user:` ниже.
+#    Флаг `create_host_path: false` защищает от молчаливого создания `./data` от root демоном Docker.
 # 4. Запустите:
 #      docker compose up -d
 #
@@ -19,7 +23,7 @@ services:
     image: ghcr.io/cracsant/colorcrm:latest
     container_name: colorcrm
     restart: unless-stopped
-    # Запуск от стандартного UID:GID Linux-пользователя (1000:1000), чтобы не делать chown ./data.
+    # Запуск от стандартного UID:GID Linux-пользователя (1000:1000).
     # При обновлении со старой установки (где ./data принадлежит 1001:1001) оставьте строку
     # закомментированной или выполните: sudo chown -R 1000:1000 ./data
     user: "1000:1000"
@@ -39,4 +43,8 @@ services:
     ports:
       - "127.0.0.1:3000:3000"
     volumes:
-      - ./data:/data
+      - type: bind
+        source: ./data
+        target: /data
+        bind:
+          create_host_path: false

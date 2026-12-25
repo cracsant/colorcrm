@@ -26,7 +26,7 @@
 
 **Контекст:** нужен быстрый CRUD-интерфейс и серверная логика без отдельного API.
 
-**Решение:** Next.js 15 App Router, TypeScript strict. Чтение — Server Components, запись — Server Actions.
+**Решение:** Next.js 15 App Router, TypeScript strict *(обновлено в v4.5.2 до Next.js 16)*. Чтение — Server Components, запись — Server Actions.
 
 **Последствия:**
 - Один проект вместо фронта и бэка.
@@ -282,7 +282,7 @@
 **Решение:**
 - **Отказ от Windows-портативки.** C#-лаунчер, `package-portable.mjs`, `.bat`-скрипты, `/api/shutdown` и `docs/PORTABLE.md` удалены. Единственный способ продакшен-поставки — multi-arch Docker-образ `ghcr.io/cracsant/colorcrm` (`linux/amd64`, `linux/arm64`), запускаемый через Docker Compose за reverse proxy (Caddy).
 - **SQLite остаётся.** Один пользователь → SQLite в WAL-режиме на volume `./data:/data`, без переезда на PostgreSQL.
-- **Авторизация без новых зависимостей и таблиц пользователей.** Учётные данные задаются в `docker-compose.yml` (`CRM_USERNAME` + `CRM_PASSWORD`), в `Dockerfile` по умолчанию зашиты `CRM_REQUIRE_AUTH=true` и `CRM_DATA_DIR=/data`. Секрет подписи сессий автогенерируется в `/data/.auth-secret` (`0600`), а HMAC-ключ cookie привязан к `.auth-secret` + текущим `CRM_USERNAME`/`CRM_PASSWORD` (смена пароля автоматически разлогинивает все устройства). Защита эшелонирована: Node.js `middleware.ts` + проверки в `(app)/layout.tsx`, всех Server Actions и `/api/export/payments`; rate-limit по IP на `/api/auth/login`.
+- **Авторизация без новых зависимостей и таблиц пользователей.** Учётные данные задаются в `docker-compose.yml` (`CRM_USERNAME` + `CRM_PASSWORD`), в `Dockerfile` по умолчанию зашиты `CRM_REQUIRE_AUTH=true` и `CRM_DATA_DIR=/data`. Секрет подписи сессий автогенерируется в `/data/.auth-secret` (`0600`), а HMAC-ключ cookie привязан к `.auth-secret` + текущим `CRM_USERNAME`/`CRM_PASSWORD` (смена пароля автоматически разлогинивает все устройства). Защита эшелонирована: Node.js `middleware.ts` *(в v4.5.2 перенесён в `proxy.ts`)* + проверки в `(app)/layout.tsx`, всех Server Actions и `/api/export/payments`; rate-limit по IP на `/api/auth/login`.
 - **Надёжность 24/7.** Ежедневный автобэкап в 04:00 (по `TZ`), перехват `SIGTERM`/`SIGINT` с `wal_checkpoint(TRUNCATE)` и закрытием SQLite, автоматический перезапуск контейнера при восстановлении из бэкапа в UI, `/api/health` и PWA-манифест.
 
 **Последствия:**

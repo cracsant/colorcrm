@@ -41,14 +41,16 @@ git switch dev
 ## Что не попадает в git и Docker-образ
 
 - В `.gitignore`: `node_modules/`, `.next/`, `dist/`, `data/`, `.tmp-*/`, `*.db*`, `.env*`, реальный `docker-compose.yml` с паролем.
-- В `.dockerignore`: `.git`, `node_modules`, `.next`, `data`, `*.db*`, `.env*`, `docker-compose*.yml`, `docs`, `scripts`. В образ никогда не попадают пользовательские базы, бэкапы и секреты.
+- В `.dockerignore`: `.git`, `node_modules`, `.next`, `data`, `*.db*`, `.env*`, `docker-compose*.yml`, `docs`, `AGENTS.md`, `LICENSE`, `scripts`. В образ никогда не попадают пользовательские базы, бэкапы и секреты.
 
 ## GitHub Actions и `ghcr.io`
 
 Удалённый репозиторий (`origin`): `https://github.com/cracsant/colorcrm`.
 
+На каждый `push` в `main` и `pull_request` запускается `.github/workflows/ci.yml` (`format:check` + `verify`).
+
 При пуше тега `vX.Y.Z` автоматически запускается `.github/workflows/docker-publish.yml`:
-1. Джоба `verify` прогоняет `npm ci --ignore-scripts` и `npm run verify` (typecheck + lint + test + build).
+1. Джоба `verify` прогоняет `npm ci --ignore-scripts`, `npm run format:check` и `npm run verify` (typecheck + lint + test + build).
 2. Джоба `docker` (после зелёного `verify`) собирает multi-arch образ (`linux/amd64`, `linux/arm64`) и публикует в **`ghcr.io/cracsant/colorcrm`** с тегами:
    - `:vX.Y.Z`
    - `:vX.Y`

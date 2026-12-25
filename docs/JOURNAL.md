@@ -4,6 +4,25 @@
 
 ---
 
+## v4.6.1 (2026-12-26) — Гигиена репозитория, `AGENTS.md`, Docker Compose и CI
+
+**Задача.** Упорядочить структуру и документацию репозитория, убрать устаревшие статические файлы, защитить развёртывание Docker от молчаливого создания `./data` под `root` и усилить CI.
+
+**Что сделано:**
+- **Агентский контекст и документация:**
+  - `CLAUDE.md` заменён на кросс-агентный стандарт `AGENTS.md` (без дублирования версионного лога), обновлены ссылки в `.dockerignore`, `README.md`, `docs/ARCHITECTURE.md` и `docs/QUALITY.md`.
+  - Актуализированы `docs/SECURITY.md`, `docs/ARCHITECTURE.md`, `docs/UI.md`, `docs/PRODUCT.md`, `docs/CONVENTIONS.md`, `docs/DECISIONS.md`, `docs/RELEASES.md`, `docs/ROADMAP.md` и сокращён `TASKS.md` (без дублирования архива M1–M22).
+- **Docker Compose и права `./data`:**
+  - В `docker-compose.example.yml`, `docs/SELFHOST.md` и `README.md` переведён `volumes` на long-синтаксис с `bind: { create_host_path: false }` — Docker больше не создаст `./data` от `root:root`, если каталог забыли создать заранее; в `docs/SELFHOST.md` явно разделены варианты домашней папки (`~/colorcrm`) и `/srv/colorcrm` с `sudo chown -R 1000:1000`.
+- **Чистка, окончания строк и CI:**
+  - Удалены неиспользуемые статические дубли `public/ColorCRM.ico` и `public/ColorCRM.svg` (вместе с упоминаниями в `scripts/build-icons.mjs` и `PUBLIC_EXACT_PATHS` в `src/lib/auth.ts`).
+  - Закреплены единые окончания строк `LF` в `.gitattributes` (`eol=lf`) и `.prettierrc` (`"endOfLine": "lf"`), нормализованы 18 текстовых файлов с `CRLF`.
+  - Добавлены `LICENSE` (MIT), `.github/workflows/ci.yml` (`format:check` + `verify` на `push` в `main` и PR), `.github/dependabot.yml` и шаг `npm run format:check` в `.github/workflows/docker-publish.yml`.
+
+**Проверки:** `npm run format:check`, `npm run verify` (214 тестов в 15 файлах), `npm run audit:exports`, `npm audit --omit=dev` (0 уязвимостей), проверка локальной сборки Docker-образа.
+
+---
+
 ## v4.6.0 (2026-12-23) — Переработка поиска, функциональные исправления и UX (M23)
 
 **Задача.** Устранить баги бизнес-логики и взаимодействия, выявленные сквозным функциональным аудитом, и переработать глобальный поиск проектов, чтобы дропдаун не пропадал после паузы ввода на `/projects` и поддерживал многословный поиск с заметками.

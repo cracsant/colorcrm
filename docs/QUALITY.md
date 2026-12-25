@@ -79,16 +79,16 @@ npm run audit:exports # поиск неиспользуемых экспорто
 
 ## Тестовая база
 
-- В репозитории **15 тестовых файлов (214 тестов)**: `money`, `dates`, `derived`, `dashboard-logic`, `search`, `sorting`, `validation`, `backup`, `backup-scheduler`, `backup-transfer`, `csv`, `restore`, `auth`, `http`, `i18n`.
+- Тестовые модули: `money`, `dates`, `derived`, `dashboard-logic`, `search`, `sorting`, `validation`, `backup`, `backup-scheduler`, `backup-transfer`, `csv`, `restore`, `auth`, `http`, `i18n`.
 - Чистые функции в БД не ходят.
 - Тесты бэкапов, восстановления и авторизации работают только во временных каталогах и удаляют их за собой.
 - Рабочая база (`./data/crm.db` или `Documents/ColorCRM/crm.db`) в тестах не участвует никогда.
 
 ## CI
 
-В репозитории настроен `.github/workflows/docker-publish.yml`:
-- при пуше тега `v*.*.*` (или ручном `workflow_dispatch`) сначала выполняется `npm run verify`;
-- после зелёного `verify` собирается multi-arch Docker-образ (`linux/amd64`, `linux/arm64`) и публикуется в `ghcr.io/cracsant/colorcrm`.
+В репозитории настроены два workflow в `.github/workflows/`:
+- `ci.yml` — на каждый `push` в `main` и `pull_request` прогоняет `npm run format:check` и `npm run verify`;
+- `docker-publish.yml` — при пуше тега `v*.*.*` (или ручном `workflow_dispatch`) прогоняет `npm run format:check` и `npm run verify`, после чего собирает multi-arch Docker-образ (`linux/amd64`, `linux/arm64`) и публикует в `ghcr.io/cracsant/colorcrm`.
 
 ## Чек-лист перед релизом
 
@@ -104,7 +104,7 @@ npm run audit:exports # поиск неиспользуемых экспорто
 - [ ] двухшаговый импорт `.db` (`POST /api/backup/import` → предпросмотр → подтверждение) и восстановление из бэкапа с автоперезапуском контейнера
 - [ ] мобильная ширина (`375–430 px`): `scrollWidth === clientWidth` (0 px переполнения) на всех экранах
 - [ ] работа за reverse proxy (`X-Forwarded-Host`, `X-Forwarded-Proto`) и Server Actions
-- [ ] `README.md`, `docs/SELFHOST.md`, `CLAUDE.md`, `docs/SECURITY.md` и `docs/JOURNAL.md` актуальны
+- [ ] `README.md`, `docs/SELFHOST.md`, `AGENTS.md`, `docs/SECURITY.md` и `docs/JOURNAL.md` актуальны
 
 ## Аудит репозитория
 

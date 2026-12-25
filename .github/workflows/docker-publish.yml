@@ -17,7 +17,7 @@ permissions:
 
 jobs:
   verify:
-    name: Verify (typecheck, lint, test, build)
+    name: Verify (format, typecheck, lint, test, build)
     runs-on: ubuntu-latest
     steps:
       - name: Checkout
@@ -31,6 +31,9 @@ jobs:
 
       - name: Install dependencies
         run: npm ci --ignore-scripts
+
+      - name: Check formatting
+        run: npm run format:check
 
       - name: Run verify
         run: npm run verify

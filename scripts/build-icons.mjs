@@ -101,9 +101,7 @@ for (const size of sizes) {
 
 const ico = buildIco(frames);
 
-fs.writeFileSync(path.join(root, "public", "ColorCRM.ico"), ico);
 fs.writeFileSync(path.join(root, "src", "app", "favicon.ico"), ico);
-fs.copyFileSync(big, path.join(root, "public", "ColorCRM.svg"));
 
 await sharp(big).resize(512, 512).png().toFile(path.join(root, "public", "ColorCRM-512.png"));
 await sharp(big).resize(256, 256).png().toFile(path.join(root, "src", "app", "icon.png"));
@@ -119,7 +117,7 @@ for (const size of [32, 48, 96, 192]) {
 }
 
 console.log(
-  "✔ Иконки: favicon.ico, ColorCRM.ico (" +
+  "✔ Иконки: favicon.ico (" +
     sizes.join(", ") +
     "), PNG 512/maskable 512/256/180/32/48/96/192",
 );
